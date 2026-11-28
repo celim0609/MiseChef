@@ -213,7 +213,9 @@ export const plannerOrderDestination = (
   const p = point(resolved.recipient);
   // Saved exact times are zero-width constraints; no silent slot extension.
   return {
-    id: `${order.id}_${fulfilment.id}`,
+    // One saved versioned trip is one destination, regardless of item/fulfilment
+    // presentation. Legacy fulfilments keep their existing identity.
+    id: `${order.id}_${fulfilment.tripId || fulfilment.id}`,
     orderId: order.id,
     fulfilmentId: fulfilment.id,
     label: order.orderNumber || order.id,
@@ -248,7 +250,14 @@ export const loadPlannerOrders = async (args) => {
       }
     }
   }
-  return { destinations, truncated: result.size > 100 };
+  // Ambiguous duplicate saved trips need review in their original workflow.
+  // Do not choose one customer-confirmed time on the user's behalf.
+  const counts = new Map();
+  for (const d of destinations) counts.set(d.id, (counts.get(d.id) || 0) + 1);
+  return {
+    destinations: destinations.filter((d) => counts.get(d.id) === 1),
+    truncated: result.size > 100,
+  };
 };
 const authorize = (args) => {
   requireGroupDeliveryBeta(args.projectId);

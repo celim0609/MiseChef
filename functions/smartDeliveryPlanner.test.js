@@ -7,6 +7,7 @@ import {
   planSequence,
   allocatePlannerFees,
   plannerOrderDestination,
+  loadPlannerOrders,
   compareSmartDelivery,
 } from "./smartDeliveryPlanner.js";
 const now = new Date("2026-11-28T00:00:00Z");
@@ -315,4 +316,103 @@ test("provider expiry, pickup substitution and changed route destinations are re
     });
     await assert.rejects(compareSmartDelivery(h.args));
   }
+});
+
+test("saved versioned trip identity rejects duplicate stops before requesting provider quotes", async () => {
+  const h = harness();
+  const day = { id: "day-a", tripId: "trip_v1_shared", method: "delivery", date: input.date, time: "11:10" };
+  const order = { id: "order", storeId: "store", workspaceId: "workspace", delivery: { recipient: { address: "A", latitude: a.latitude, longitude: a.longitude } }, fulfilments: [day, { ...day, id: "day-b" }] };
+  h.data.set("storeOrders/order", order);
+  const destinations = order.fulfilments.map(f => plannerOrderDestination(order, f, input.date, 30));
+  assert.equal(destinations[0].id, destinations[1].id);
+  await assert.rejects(compareSmartDelivery({ ...h.args, input: { ...input, destinations } }), /Duplicate destinations/);
+  assert.equal(h.requests.length, 0);
+  const separate = plannerOrderDestination(order, { ...day, tripId: "trip_v1_explicit_session" }, input.date, 30);
+  assert.notEqual(separate.id, destinations[0].id);
+});
+
+test("Manager is authorized; non-manager, inactive and mismatched memberships cannot quote", async () => {
+  for (const [role, status, workspaceId, allowed] of [
+    ["Manager", "Active", "workspace", true],
+    ["Owner", "Active", "workspace", true],
+    ["Member", "Active", "workspace", false],
+    ["Manager", "Inactive", "workspace", false],
+    ["Manager", "Active", "another", false],
+  ]) {
+    const h = harness();
+    h.args.uid = "staff";
+    h.data.set("workspaceMembers/workspace_staff", { userId: "staff", workspaceId, role, status });
+    if (allowed) assert.equal((await compareSmartDelivery(h.args)).routes.length, 2);
+    else {
+      await assert.rejects(compareSmartDelivery(h.args), /Owner or Manager/);
+      assert.equal(h.requests.length, 0);
+    }
+  }
+});
+
+test("optimized sequence respects each window and cannot recommend an infeasible reordered route", async () => {
+  const h = harness();
+  const result = await compareSmartDelivery({ ...h.args, input: { ...input, destinations: [{ ...a, windowEnd: "11:15" }, b] } });
+  assert.equal(result.routes[1].manual.recommended, true);
+  assert.equal(result.routes[1].optimized.timing.feasible, false);
+  assert.equal(result.routes[1].optimized.recommended, false);
+  assert.deepEqual(result.draft.destinations.map(d => [d.windowStart, d.windowEnd]), [["11:00", "11:15"], ["11:00", "11:30"]]);
+});
+
+test("saved confirmed windows and mid-quotation order or policy changes fail closed", async () => {
+  const savedHarness = () => {
+    const h = harness();
+    const day = { id: "day", tripId: "trip_v1_saved", method: "delivery", date: input.date, time: "11:10" };
+    const order = { id: "order", storeId: "store", workspaceId: "workspace", delivery: { recipient: { address: "A", latitude: a.latitude, longitude: a.longitude } }, fulfilments: [day] };
+    h.data.set("storeOrders/order", order);
+    h.args.input = { ...input, destinations: [plannerOrderDestination(order, day, input.date, 30)] };
+    return h;
+  };
+  const changedWindow = savedHarness();
+  changedWindow.args.input.destinations[0].windowEnd = "11:30";
+  await assert.rejects(compareSmartDelivery(changedWindow.args), /times cannot be changed/);
+  assert.equal(changedWindow.requests.length, 0);
+  for (const source of ["order", "policy"]) {
+    const h = savedHarness();
+    const original = h.args.provider.createQuote;
+    h.args.provider.createQuote = async request => {
+      const raw = await original(request);
+      // Replace rather than mutate: the initial snapshot must remain immutable.
+      if (source === "order") h.data.set("storeOrders/order", { ...h.data.get("storeOrders/order"), revision: 2 });
+      else h.data.set("stores/store", { ...h.data.get("stores/store"), delivery: { ...h.data.get("stores/store").delivery, serviceType: "CAR" } });
+      return raw;
+    };
+    await assert.rejects(compareSmartDelivery(h.args), /changed.*quot|configuration changed/);
+  }
+});
+
+test("comparison expiring during the provider batch is rejected and zero-subsidy rounding conserves every sen", async () => {
+  const h = harness();
+  let elapsed = 0;
+  h.args.clock = () => new Date(now.getTime() + elapsed);
+  const original = h.args.provider.createQuote;
+  h.args.provider.createQuote = async request => {
+    const raw = await original(request);
+    elapsed = h.requests.length === 4 ? 296000 : 0;
+    return raw;
+  };
+  await assert.rejects(compareSmartDelivery(h.args), /expired while quoting/);
+  for (const fees of [[430, 500], [1, 2, 4], [999, 1001, 2003]]) {
+    const route = Math.floor(fees.reduce((a, b) => a + b, 0) / 2);
+    const preview = allocatePlannerFees(fees, route, 3);
+    assert.equal(preview.allocations.reduce((a, b) => a + b, 0), route + 3);
+    assert.equal(preview.merchantExposureMinor, 0);
+    assert.ok(preview.allocations.every(n => Number.isSafeInteger(n) && n >= 0));
+  }
+});
+
+ test("saved selector excludes ambiguous duplicate trip records instead of choosing a confirmed time", async () => {
+  const h = harness();
+  const day = { id: "day-a", tripId: "trip_v1_shared", method: "delivery", date: input.date, time: "11:10" };
+  const order = { storeId: "store", workspaceId: "workspace", delivery: { recipient: { address: "A", latitude: a.latitude, longitude: a.longitude } }, fulfilments: [day, { ...day, id: "day-b", time: "11:11" }, { ...day, id: "separate", tripId: "trip_v1_explicit" }] };
+  const collection = h.args.db.collection;
+  h.args.db.collection = path => path !== "storeOrders" ? collection(path) : { where: () => ({ limit: () => ({ get: async () => ({ size: 1, docs: [{ id: "order", data: () => order }] }) }) }) };
+  const result = await loadPlannerOrders({ ...h.args, date: input.date });
+  assert.deepEqual(result.destinations.map(d => d.id), ["order_trip_v1_explicit"]);
+  assert.equal(result.destinations[0].confirmedTime, "11:10");
 });
