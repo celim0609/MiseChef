@@ -871,3 +871,11 @@ test('every daily time is validated before provider retrieval or payment prepara
   const f=quoteFixture(12.4,1);f.store.delivery.fulfilment.preOrder.deliveryHours={from:'18:00',to:'09:00'};
   await assert.rejects(createStoreDeliveryQuote({...f,slug:'test'}),/hours/i);assert.equal(f.quoteCount(),0);
 });
+
+test('versioned trips use their own accepted fee for same-day sessions and reject duplicated dispatch identities',async()=>{
+ const f=manualFixture(),order=f.db.documents['storeOrders/multi'];
+ order.fulfilments.forEach((day,index)=>Object.assign(day,{tripIdentityVersion:1,tripId:`trip-${index}`,date:order.fulfilments[0].date}));
+ order.deliveryPricingSnapshot={days:[{tripId:'trip-1',date:order.fulfilments[0].date,customerDeliveryFee:50,providerDeliveryFee:40},{tripId:'trip-0',date:order.fulfilments[0].date,customerDeliveryFee:41,providerDeliveryFee:40}]};
+ const p=await previewMerchantDelivery(f.args);assert.equal(p.customerDeliveryFee,41);assert.equal(f.counts().creations,0);
+ order.fulfilments[1].tripId='trip-0';await assert.rejects(previewMerchantDelivery(f.args),/trip identity/);assert.equal(f.counts().creations,0);
+});

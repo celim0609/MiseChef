@@ -17,6 +17,10 @@ import type {
 } from "./types";
 export type ManualLine = {
   inheritSchedule?: boolean;
+  deliverySession?: string;
+  timeOverride?: boolean;
+  inheritCommonTime?: boolean;
+  inheritCommonDelivery?: boolean;
   quantity: number;
   date: string;
   time: string;
@@ -28,6 +32,19 @@ export type ManualLine = {
   selection?: Partial<CartSelection>;
   custom?: { name: string; unitPrice: number; savePrivate?: boolean };
 };
+// Weekly dates stay attached to their selected week. Common delivery fields and
+// time may still be inherited independently; legacy overrides remain untouched.
+export function applyCommonManualSchedule(line: ManualLine, patch: Partial<ManualLine>): ManualLine {
+  if (line.inheritSchedule && !line.deliverySession) return {...line, ...patch};
+  const next = {...line};
+  if (line.inheritCommonTime && !line.timeOverride && !line.deliverySession && patch.time !== undefined) next.time = patch.time;
+  if (line.inheritCommonDelivery) {
+    for (const key of ['method','deliveryArrangement','deliveryAddress','destination'] as const) {
+      if (key in patch) Object.assign(next, {[key]:patch[key]});
+    }
+  }
+  return next;
+}
 // Preview only. Saving and payment confirmation always use the server's catalog and saved amount.
 export function previewManualLines(
   lines: ManualLine[],

@@ -489,6 +489,11 @@ export const fulfilmentContext = async ({ db, provider, uid, orderId, fulfilment
   if (order.payment?.curlecEnvironment === 'test') throw deliveryError('Test payments cannot book a delivery.');
   if (order.groupDelivery || order.delivery?.arrangedExternally === true) throw deliveryError('This delivery is arranged externally. No Lalamove booking is needed.');
   if (!entry || canonicalFulfilmentMethod(order, entry) !== 'delivery') throw deliveryError('Choose a delivery fulfilment.');
+  if (entry.tripIdentityVersion === 1) {
+    if (!entry.tripId || order.fulfilments.filter(day=>day.tripId===entry.tripId).length !== 1) throw deliveryError('Delivery trip identity is inconsistent. Review this order before dispatch.');
+    const prices = order.deliveryPricingSnapshot?.days || order.posDeliveryPricing?.days || order.delivery?.pricing?.days;
+    if (prices?.length && prices.filter(day=>day.tripId===entry.tripId).length !== 1) throw deliveryError('Delivery pricing does not match this trip. Review this order before dispatch.');
+  }
   assertDeliveryEnvironment({ delivery: order.delivery, provider });
   return { ref, order, entry, key: `fulfilmentOperations.${entry.id}` };
 };
@@ -531,7 +536,7 @@ export const dispatchFulfilmentDelivery = async args => {
     const fresh = args.approvedQuote || quoteSnapshot(await provider.createQuote(request));
     assertDispatchQuote(fresh);
     if (!fresh.quotationId || !Number.isFinite(fresh.fee) || fresh.fee < 0 || fresh.currency !== 'MYR' || fresh.stops.length !== 2 || fresh.stops.some(stop => !readString(stop.stopId))) throw deliveryError('Invalid dispatch quotation.');
-    const baselineFee = claim.order.deliveryPricingSnapshot?.days?.find(day => day.date === entry.date)?.providerDeliveryFee;
+    const baselineFee = claim.order.deliveryPricingSnapshot?.days?.find(day => entry.tripId ? day.tripId === entry.tripId : day.date === entry.date)?.providerDeliveryFee;
     if (!args.validateConfirmation && Number.isFinite(baselineFee) && fresh.fee - baselineFee > 5) {
       await ref.update({ [`${key}.dispatch.status`]: 'failed', [`${key}.dispatch.errorCode`]: 'requote_exceeds_absorption_limit' });
       return { status: 'dispatch_blocked_requote' };

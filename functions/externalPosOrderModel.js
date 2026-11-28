@@ -1,3 +1,4 @@
+import { deliveryTripIdentity, mergeDeliveryTripTime, DELIVERY_TRIP_VERSION } from './deliveryTripIdentity.js';
 import { productAllowsFulfilmentDate } from './storeProductAvailability.js';
 import { buildOrderItems, getValidPickupDates, getPickupTimeSlots } from './storePaymentsCore.js';
 import { buildOrderFulfilments } from './storeOrderFulfilments.js';
@@ -63,10 +64,12 @@ export function buildExternalOrderItems(input, checkout, now = new Date(), { own
     for (const scheduledEntry of entries) {
       const original = historicalWeekly ? { ...scheduledEntry, date } : scheduledEntry;
       const dayAddress = input.deliveryDestinations?.[original.date]?.formattedAddress || address;
-      const entry = method === 'delivery' ? {...original, method, pickupLocationId:'', pickupLocationName:'', pickupLocationAddress:'', destination:{formattedAddress:dayAddress}} : original;
-      const key = `${entry.date.replaceAll('-','')}_${entry.time.replace(':','')}`;
-      const day = days.get(key) || {...entry,id:`external_${key}`,allocations:[]};
-      day.allocations.push(...entry.allocations.map(allocation => ({...allocation,itemIndex:index})));
+      const entry = method === 'delivery' ? {...original, method, pickupLocationId:'', pickupLocationName:'', pickupLocationAddress:'', destination:{...(input.deliveryDestinations?.[original.date] || input.destination),formattedAddress:dayAddress}, ...(line?.deliverySession ? {deliverySession:line.deliverySession} : {})} : original;
+      const tripId = method === 'delivery' ? deliveryTripIdentity(entry) : undefined;
+      const key = tripId || `${entry.date.replaceAll('-','')}_${entry.time.replace(':','')}`;
+      const day = days.get(key) || {...entry,id:`external_${key}`, ...(tripId ? {tripId,tripIdentityVersion:DELIVERY_TRIP_VERSION} : {}),allocations:[]};
+      if (tripId) mergeDeliveryTripTime(day, entry.time, entry.deliverySession);
+      day.allocations.push(...entry.allocations.map(allocation => ({...allocation,itemIndex:index,...(tripId ? {requestedTime:entry.time} : {})})));
       days.set(key,day);
     }
   }
