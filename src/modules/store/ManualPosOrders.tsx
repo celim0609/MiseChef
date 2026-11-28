@@ -5,7 +5,7 @@ import "./manualPosOrders.css";
 import PosAddressPicker from './PosAddressPicker';
 import { currentPosQuote, posInitialItemDate, claimPosAdd, type PosDestination, type PosQuote } from './posOrderEntryModel';
 import WhatsAppCustomerActions from "./WhatsAppCustomerActions";
-import { previewManualLines, type ManualLine } from "./manualPosPreview";
+import { previewManualLines, applyCommonManualSchedule, type ManualLine } from "./manualPosPreview";
 import {
   resolveHealthyLunchDay,
   resolvePlanMeal,
@@ -96,7 +96,7 @@ export default function ManualPosOrders({
   const [defaultDestination,setDefaultDestination]=useState<PosDestination>();
   const recentAdds=useRef(new Map<string,number>());
   const mainDefaults = {date:defaultDate,time:defaultTime,method:defaultMethod==='pickup'?'pickup':'delivery',deliveryArrangement:defaultMethod==='store_delivery'?'store' as const:'customer' as const,deliveryAddress:defaultDestination?.formattedAddress || '',...(defaultDestination?{destination:defaultDestination}:{})};
-  const updateMain = (patch:Partial<Line>) => setDraft(d=>({...d,lines:d.lines.map(line=>line.inheritSchedule?{...line,...patch}:line)}));
+  const updateMain = (patch:Partial<Line>) => setDraft(d=>({...d,lines:d.lines.map(line=>applyCommonManualSchedule(line,patch))}));
 
   const [manualOrders, setManualOrders] = useState<StoreOrder[]>([]);
   const pending = manualOrders.filter(
@@ -249,6 +249,8 @@ export default function ManualPosOrders({
         {
           ...mainDefaults,
           inheritSchedule: products.find(product=>product.id===selection?.productId)?.productType!=="weekly_meal_plan",
+          inheritCommonTime: true,
+          inheritCommonDelivery: true,
           quantity: 1,
           date: posInitialItemDate(products.find(product => product.id === selection?.productId), defaultDate, selection?.healthyLunchDate),
           time: defaultTime,
@@ -795,6 +797,8 @@ export default function ManualPosOrders({
                   </label>
                   <details className="manual-item-settings" open={plan?.productType==='weekly_meal_plan' || !line.inheritSchedule ? true : undefined}><summary>Fulfilment &amp; item notes</summary><div className="manual-item-settings-grid">
                   {plan?.productType!=="weekly_meal_plan"&&<label><input type="checkbox" checked={!line.inheritSchedule} onChange={e=>update(i,e.target.checked?{inheritSchedule:false}:{...mainDefaults,inheritSchedule:true})}/> Override main fulfilment for this item</label>}
+                  {line.method==='delivery' && <label><input type="checkbox" checked={Boolean(line.deliverySession)} onChange={e=>update(i,{deliverySession:e.target.checked?`session_${line.time.replace(':','')}`:undefined,inheritSchedule:e.target.checked?false:line.inheritSchedule})}/> Customer requested a separate delivery session</label>}
+                  {line.method==='delivery' && line.deliverySession && <label>Session name (use the same name for meals delivered together)<input className={input} value={line.deliverySession} maxLength={80} pattern="[a-zA-Z0-9_-]+" onChange={e=>update(i,{deliverySession:e.target.value})}/></label>}
                   {line.inheritSchedule&&<p className="manual-muted">Main schedule · {line.date} · {line.time} · {line.method}</p>}
                   <label style={line.inheritSchedule?{display:'none'}:undefined}>
                     {plan?.productType === "weekly_meal_plan" &&
@@ -877,7 +881,7 @@ export default function ManualPosOrders({
                       type="time"
                       step="1800"
                       value={line.time}
-                      onChange={(e) => update(i, { time: e.target.value })}
+                      onChange={(e) => update(i, { time: e.target.value, timeOverride:true, inheritCommonTime:false })}
                     />
                   </label>
                   <label style={line.inheritSchedule?{display:'none'}:undefined}>
@@ -885,7 +889,7 @@ export default function ManualPosOrders({
                     <select
                       className={input}
                       value={line.method === 'delivery' && line.deliveryArrangement === 'store' ? 'store_delivery' : line.method}
-                      onChange={(e) => update(i, { method: e.target.value === 'store_delivery' ? 'delivery' : e.target.value, deliveryArrangement: e.target.value === 'store_delivery' ? 'store' : 'customer' })}
+                      onChange={(e) => update(i, { inheritCommonDelivery:false, method: e.target.value === 'store_delivery' ? 'delivery' : e.target.value, deliveryArrangement: e.target.value === 'store_delivery' ? 'store' : 'customer' })}
                     >
                       <option value="pickup">Pickup</option>
                       <option value="store_delivery">Store delivery · estimate fee</option>
@@ -895,7 +899,7 @@ export default function ManualPosOrders({
                     </select>
                   </label>
                   {line.method === "delivery" && !line.inheritSchedule && (
-                    <PosAddressPicker label={`Delivery address ${i + 1}`} disabled={busy} value={line.destination || { formattedAddress: line.deliveryAddress, latitude: '', longitude: '' }} onChange={destination => update(i, { destination, deliveryAddress: destination.formattedAddress })} />
+                    <PosAddressPicker label={`Delivery address ${i + 1}`} disabled={busy} value={line.destination || { formattedAddress: line.deliveryAddress, latitude: '', longitude: '' }} onChange={destination => update(i, { destination, deliveryAddress: destination.formattedAddress, inheritCommonDelivery:false })} />
                   )}
                   <label>
                     Item notes{" "}

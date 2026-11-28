@@ -52,7 +52,7 @@ test('individual dated menu dishes preserve their configured per-day price and s
 });
 
 test('external delivery keeps weekly allocations, exact times and independent dates without provider configuration',()=>{
- const built=buildExternalOrderItems({fulfilmentMethod:'delivery',deliveryAddress:'  Unit 12, Full Street  ',fulfilmentDate:'2026-10-23',fulfilmentTime:'15:17',selections:[selection,{productId:'rice',quantity:1,selectedOptions:[]}],lineSchedules:[{date:'2026-10-19',time:'12:13'},{date:'',time:''}]},{...checkout,store:{...checkout.store,pickupLocations:[],delivery:{enabled:false}}},now);
+ const built=buildExternalOrderItems({fulfilmentMethod:'delivery',deliveryAddress:'  Unit 12, Full Street  ',fulfilmentDate:'2026-10-23',fulfilmentTime:'15:17',selections:[selection,{productId:'rice',quantity:1,selectedOptions:[]}],lineSchedules:[{date:'2026-10-19',time:'12:13',deliverySession:'lunch'},{date:'',time:'',deliverySession:'afternoon'}]},{...checkout,store:{...checkout.store,pickupLocations:[],delivery:{enabled:false}}},now);
  assert.equal(built.fulfilmentMethod,'delivery');assert.equal(built.delivery.recipient.address,'Unit 12, Full Street');
  assert.equal(built.fulfilments.length,6);assert.equal(built.fulfilments[0].date,'2026-10-19');assert.equal(built.fulfilments[0].time,'12:13');
  assert.equal(built.fulfilments[5].date,'2026-10-23');assert.equal(built.fulfilments[5].time,'15:17');

@@ -211,3 +211,15 @@ test('cross-day POS preview keeps configured meal exchanges and prices on the so
  const result=previewManualLines([line({date:'2026-11-21',quantity:2,selection})],[plan],[],[],true);
  assert.equal(result.totalMinor,2820);assert.equal(result.rows[0].name,'Monday retained meal');assert.equal(result.days[0].date,'2026-11-21');
 });
+
+test('Weekly Set inherits common time and delivery fields while preserving selected week, explicit sessions and legacy times',async()=>{
+ const {applyCommonManualSchedule}=await import('./manualPosPreview');
+ const weekly={quantity:1,date:'2026-11-30',time:'12:20',method:'pickup',deliveryAddress:'',notes:'',inheritSchedule:false,inheritCommonTime:true,inheritCommonDelivery:true};
+ const patch={date:'2026-12-03',time:'12:21',method:'delivery',deliveryArrangement:'store' as const,deliveryAddress:'Unit 1',destination:{formattedAddress:'Unit 1',placeId:'one',latitude:'4.6',longitude:'101.1'}};
+ const result=applyCommonManualSchedule(weekly,patch);assert.equal(result.date,'2026-11-30');assert.equal(result.time,'12:21');assert.equal(result.method,'delivery');assert.equal(result.destination?.placeId,'one');
+ const additional=applyCommonManualSchedule({...weekly,inheritSchedule:true},patch);assert.equal(additional.date,'2026-12-03');assert.equal(additional.time,'12:21');
+ assert.equal(applyCommonManualSchedule({...weekly,timeOverride:true},patch).time,'12:20');
+ assert.equal(applyCommonManualSchedule({...weekly,deliverySession:'lunch'},patch).time,'12:20');
+ assert.equal(applyCommonManualSchedule({...weekly,inheritCommonTime:undefined},patch).time,'12:20');
+ assert.equal(applyCommonManualSchedule({...weekly,inheritCommonDelivery:false,deliveryAddress:'Unit 2'},patch).deliveryAddress,'Unit 2');
+});

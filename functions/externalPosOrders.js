@@ -93,8 +93,8 @@ export const createExternalPosOrder = async ({ db, uid, input, deliveryProvider,
     if (charge.snapshot) {
       built.posDeliveryPricing = charge.snapshot;
       built.fulfilments = built.fulfilments.map(day => {
-        const quoted = charge.snapshot.days?.find(entry => entry.date === day.date && entry.time === day.time);
-        const address = input.deliveryDestinations?.[day.date] || input.destination;
+        const quoted = charge.snapshot.days?.find(entry => entry.tripId === day.tripId);
+        const address = day.destination || input.deliveryDestinations?.[day.date] || input.destination;
         return { ...day, destination: quoted ? { formattedAddress: quoted.destination.address, latitude: quoted.destination.latitude, longitude: quoted.destination.longitude } : { formattedAddress: readString(address?.formattedAddress) || readString(input.deliveryAddress) } };
       });
     }

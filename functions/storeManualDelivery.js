@@ -9,7 +9,7 @@ const minor = amount => Math.round(amount * 100);
 const validFee = amount => Number.isFinite(amount) && amount >= 0;
 const bookingPricing = (order, entry, fee) => {
   const snapshot = order.deliveryPricingSnapshot;
-  const day = (snapshot?.days || order.delivery?.pricing?.days)?.find(price => price.date === entry.date);
+  const day = (snapshot?.days || order.delivery?.pricing?.days)?.find(price => (entry.tripId ? price.tripId === entry.tripId : price.date === entry.date && (!price.time || price.time === entry.time)));
   const customerDeliveryFee = day?.customerDeliveryFee ?? (order.fulfilments.length === 1
     ? order.totals?.deliveryFee ?? order.delivery?.pricing?.customerDeliveryFee
     : snapshot?.fulfilmentCount === order.fulfilments.length ? snapshot.firstDayFee : undefined);

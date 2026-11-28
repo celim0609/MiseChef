@@ -26,7 +26,7 @@ test('header/browser refinement preserves all existing query, pricing, payment a
 });
 test('browser date, period, search and filter handlers remain unchanged',()=>assert.equal(hash(handlers(browser)),'276bf09a4c086f25e81d004a3fa34b1ae1512ff64053b129cd8ebebb31f2f7bd'));
 test('completed Manual Order, Pending Payments, date logic and existing CSS remain unchanged',()=>{
- for(const [file,expected] of Object.entries({"./ManualPosOrders.tsx":"e7cf3686505d08c7f563aad6eec78d91b3558f39e6e58574002942e2095fbd3f","./UpcomingDateSelector.tsx":"d97f1546b0455f5da1b05b8d1147963a9f6d92f7fe243eeaf9a62d41330dfc30","./orderBrowserModel.ts":"d9b090ed7da88648c57bc58a793203b84116ed951d1ce31badcec2041bb0a614","./services/posHistorySearchService.ts":"2adf9fe058c2caf3da42cdf3484f1258309f20755cc95fd7a379c557ce1dc9bb"}))assert.equal(hash(readFileSync(new URL(file,import.meta.url),'utf8')),expected,file);
+ for(const [file,expected] of Object.entries({"./ManualPosOrders.tsx":"30ec25055b2ab925d157cb6d31426ee13b4b1f8352db25a129742a88a497e668","./UpcomingDateSelector.tsx":"d97f1546b0455f5da1b05b8d1147963a9f6d92f7fe243eeaf9a62d41330dfc30","./orderBrowserModel.ts":"d9b090ed7da88648c57bc58a793203b84116ed951d1ce31badcec2041bb0a614","./services/posHistorySearchService.ts":"2adf9fe058c2caf3da42cdf3484f1258309f20755cc95fd7a379c557ce1dc9bb"}))assert.equal(hash(readFileSync(new URL(file,import.meta.url),'utf8')),expected,file);
  const css=readFileSync(new URL('./posRefinement.css',import.meta.url),'utf8');assert.equal(hash(css.slice(0,css.indexOf('\n/* Shared POS header and order-browser presentation only.'))),'d6b7e47de8ef81dcb2b1070633be562af0e68eac5ea4152bb5815fc3b9da3e1b');
 });
 test('header has a single POS heading, accessible icon controls and a contained New Order menu',()=>{

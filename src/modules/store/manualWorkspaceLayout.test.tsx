@@ -11,7 +11,7 @@ function handlers(text:string){
  const file=ts.createSourceFile('component.tsx',text,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),printer=ts.createPrinter(),values:string[]=[];
  function visit(node:ts.Node){if(ts.isJsxAttribute(node)&&['onChange','onClick','disabled','min','max','step','maxLength','multiple'].includes(node.name.getText(file))){const value=printer.printNode(ts.EmitHint.Unspecified,node,file);if(!/setProductSearch|setProductCategory/.test(value))values.push(value);}ts.forEachChild(node,visit);}visit(file);return values.sort().join('\n');
 }
-test('Manual workspace preserves every existing input, payment, fulfilment and submission handler',()=>assert.equal(hash(handlers(source)),'415e6380242f9e6df2cbfe2ca45c2626e1e04fe1439a7fc0ac1558ae441a7cf4'));
+test('Manual workspace preserves every existing input, payment, fulfilment and submission handler',()=>assert.equal(hash(handlers(source)),'aaed1a6815a8751471454af7013aa6edbff054729544d5baf1e8395e0c58b4e0'));
 test('Pending Payments markup and completed layout remain byte-identical',()=>{
  assert.equal(hash(source.slice(source.indexOf('      {(!refined || (showPending'),source.indexOf('      {saved && ('))),'07e0580a62badfd05168f41e4424e8ebd79886beca8e13009b903340a25501c1');
  const css=readFileSync(new URL('./posRefinement.css',import.meta.url),'utf8');assert.equal(hash(css.slice(0,css.indexOf('\n/* Manual Order workspace only.'))),'23ebc2cc5befed589122c45d203a04e025446a0285d097e1402284cac94bd9ce');

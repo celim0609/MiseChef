@@ -1,0 +1,162 @@
+{
+  "description": "Reported five-day/eight-meal incident; recorded unchanged per-trip fee assumption RM8.60 and RM2 buffer.",
+  "products": [
+    {
+      "id": "mon",
+      "storeId": "s",
+      "workspaceId": "s",
+      "name": "mon",
+      "available": true,
+      "price": 10,
+      "optionGroupIds": [],
+      "availableDay": "mon"
+    },
+    {
+      "id": "tue",
+      "storeId": "s",
+      "workspaceId": "s",
+      "name": "tue",
+      "available": true,
+      "price": 10,
+      "optionGroupIds": [],
+      "availableDay": "tue"
+    },
+    {
+      "id": "wed",
+      "storeId": "s",
+      "workspaceId": "s",
+      "name": "wed",
+      "available": true,
+      "price": 10,
+      "optionGroupIds": [],
+      "availableDay": "wed"
+    },
+    {
+      "id": "thu",
+      "storeId": "s",
+      "workspaceId": "s",
+      "name": "thu",
+      "available": true,
+      "price": 10,
+      "optionGroupIds": [],
+      "availableDay": "thu"
+    },
+    {
+      "id": "fri",
+      "storeId": "s",
+      "workspaceId": "s",
+      "name": "fri",
+      "available": true,
+      "price": 10,
+      "optionGroupIds": [],
+      "availableDay": "fri"
+    },
+    {
+      "id": "plan",
+      "storeId": "s",
+      "workspaceId": "s",
+      "name": "Weekly Set",
+      "available": true,
+      "price": 71.7,
+      "optionGroupIds": [],
+      "productType": "weekly_meal_plan",
+      "weeklyMeals": {
+        "mon": "mon",
+        "tue": "tue",
+        "wed": "wed",
+        "thu": "thu",
+        "fri": "fri"
+      }
+    },
+    {
+      "id": "p",
+      "storeId": "s",
+      "workspaceId": "s",
+      "name": "Additional meal",
+      "available": true,
+      "price": 10,
+      "optionGroupIds": []
+    }
+  ],
+  "lines": [
+    {
+      "method": "delivery",
+      "deliveryArrangement": "store",
+      "deliveryAddress": "Unit 1",
+      "destination": {
+        "placeId": "my-place",
+        "formattedAddress": "Unit 1"
+      },
+      "notes": "",
+      "quantity": 1,
+      "date": "2026-11-30",
+      "time": "12:21",
+      "selection": {
+        "productId": "plan",
+        "selectedOptions": []
+      }
+    },
+    {
+      "method": "delivery",
+      "deliveryArrangement": "store",
+      "deliveryAddress": "Unit 1",
+      "destination": {
+        "placeId": "my-place",
+        "formattedAddress": "Unit 1"
+      },
+      "notes": "",
+      "quantity": 1,
+      "date": "2026-11-30",
+      "time": "12:20",
+      "selection": {
+        "productId": "p",
+        "selectedOptions": []
+      }
+    },
+    {
+      "method": "delivery",
+      "deliveryArrangement": "store",
+      "deliveryAddress": "Unit 1",
+      "destination": {
+        "placeId": "my-place",
+        "formattedAddress": "Unit 1"
+      },
+      "notes": "",
+      "quantity": 1,
+      "date": "2026-12-03",
+      "time": "12:20",
+      "selection": {
+        "productId": "p",
+        "selectedOptions": []
+      }
+    },
+    {
+      "method": "delivery",
+      "deliveryArrangement": "store",
+      "deliveryAddress": "Unit 1",
+      "destination": {
+        "placeId": "my-place",
+        "formattedAddress": "Unit 1"
+      },
+      "notes": "",
+      "quantity": 1,
+      "date": "2026-12-04",
+      "time": "12:20",
+      "selection": {
+        "productId": "p",
+        "selectedOptions": []
+      }
+    }
+  ],
+  "providerFee": 8.6,
+  "bufferMinor": 200,
+  "expected": {
+    "trips": 5,
+    "allocations": 8,
+    "subtotal": 101.7,
+    "provider": 43,
+    "buffer": 10,
+    "delivery": 53,
+    "total": 154.7
+  }
+}

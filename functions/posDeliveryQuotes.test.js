@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import { createPosDeliveryQuote, resolvePosDeliveryCharge } from './posDeliveryQuotes.js';
 const now=new Date('2026-11-04T04:00:00Z');
@@ -71,9 +72,9 @@ test('saved quotes validate exact canonical items, schedule, destination, policy
  ])await assert.rejects(resolvePosDeliveryCharge({...args,...override}),/expired|changed/);
 });
 
-test('same-date different times get separate quotes and fees; provider failures never create a booking or snapshot',async()=>{
+test('explicit same-date sessions get separate quotes and fees; provider failures never create a booking or snapshot',async()=>{
  const f=fixture();
- const request={...input,selections:[input.selections[0],input.selections[0]],lineSchedules:[{date:'2026-11-05',time:'12:00'},{date:'2026-11-05',time:'13:00'}]};
+ const request={...input,selections:[input.selections[0],input.selections[0]],lineSchedules:[{date:'2026-11-05',time:'12:00',deliverySession:'lunch'},{date:'2026-11-05',time:'13:00',deliverySession:'dinner'}]};
  const q=await createPosDeliveryQuote({...f.args,input:request});assert.equal(f.requests.length,2);assert.equal(q.customerDeliveryFee,19);
  const failed=fixture();await assert.rejects(createPosDeliveryQuote({...failed.args,provider:{...failed.args.provider,createQuote:async()=>{throw new Error('Provider unavailable');}}}),/unavailable/);assert.equal(failed.docs.size,0);
 });
@@ -131,4 +132,47 @@ test('isolated manual POS quote retains weekly source while pricing future deliv
  const charge=await resolvePosDeliveryCharge({db:f.args.db,transaction:f.transaction,input:{...manualDeliveryInput(request,catalog.products),posDeliveryQuoteId:q.id},checkout:catalog,built,uid:'manager',fullAccess:true,now:current});assert.equal(charge.fee,9.5);
  await assert.rejects(createPosDeliveryQuote({...args,input:{...request,lines:[{...request.lines[0],date:'2026-11-19'}]}}),/historical workflow/);
  await assert.rejects(createPosDeliveryQuote({...args,authorize:async()=>false}),/Only Owner or Manager/);assert.equal(f.requests.length,1);
+});
+
+test('incident regression: Weekly Set plus three meals on five dates quotes five trips, RM43 provider and RM53 collected',async()=>{
+ const {buildManualOrder,manualDeliveryInput}=await import('./manualPosOrders.js');
+ const f=fixture();const incident=JSON.parse(readFileSync(new URL('./fixtures/deliveryTripIncident.json',import.meta.url),'utf8'));
+ const config={...checkout,products:incident.products,store:{...checkout.store,delivery:{...checkout.store.delivery,fixedDeliveryBuffer:{enabled:true,amountMinor:incident.bufferMinor,maximumExtraCostMinor:500}}}};
+ const request={slug:'store',storeId:'s',workspaceId:'s',source:'whatsapp',customerName:'Regression',lines:incident.lines};
+ const built=buildManualOrder(request,config,now,{owner:true});assert.equal(built.total,101.7);assert.equal(built.fulfilments.length,5);
+ assert.equal(built.fulfilments.flatMap(d=>d.allocations).length,8);assert.deepEqual(built.fulfilments[0].requestedTimes,['12:20','12:21']);
+ const provider={...f.args.provider,createQuote:async request=>{f.requests.push(request);return {quotationId:`q-${f.requests.length}`,expiresAt:'2026-11-04T04:10:00Z',priceBreakdown:{total:String(incident.providerFee),currency:'MYR'},serviceType:'MOTORCYCLE',stops:[]};}};
+ const q=await createPosDeliveryQuote({...f.args,input:request,provider,loadCheckout:async()=>config,buildItems:buildManualOrder,normalizeInput:manualDeliveryInput});
+ assert.equal(f.requests.length,5);assert.equal(q.providerDeliveryFee,43);assert.equal(q.customerDeliveryFee,53);assert.equal(built.total+q.customerDeliveryFee,154.7);
+ const charge=await resolvePosDeliveryCharge({db:f.args.db,transaction:f.transaction,input:manualDeliveryInput({...request,posDeliveryQuoteId:q.id},config.products),checkout:config,built,uid:'manager',fullAccess:true,now});
+ assert.equal(charge.fee,53);assert.equal(charge.snapshot.days.reduce((n,d)=>n+d.collectedBufferMinor,0),1000);
+ assert.deepEqual(charge.snapshot.days.map(d=>d.tripId).sort(),built.fulfilments.map(d=>d.tripId).sort());
+});
+
+test('multiple Manual Order products/quantities share one normalized trip; addresses and explicit sessions stay separate',async()=>{
+ const {buildManualOrder,manualDeliveryInput}=await import('./manualPosOrders.js');
+ const f=fixture();const base={custom:{name:'Meal',unitPrice:12},quantity:3,date:'2026-11-05',time:'12:20',method:'delivery',deliveryArrangement:'store',deliveryAddress:'Unit 1',destination:{placeId:'my-place'},notes:''};
+ const request={slug:'store',storeId:'s',workspaceId:'s',source:'whatsapp',customerName:'Regression',lines:[base,{...base,quantity:5,time:'12:21',deliveryAddress:'  UNIT   1  '}]};
+ const build=r=>buildManualOrder(r,checkout,now,{owner:true});
+ assert.equal(build(request).fulfilments.length,1);assert.equal(build(request).items.length,2);
+ const q=await createPosDeliveryQuote({...f.args,input:request,buildItems:buildManualOrder,normalizeInput:manualDeliveryInput});assert.equal(q.days.length,1);assert.equal(f.requests.length,1);
+ assert.equal(build({...request,lines:[base,{...base,deliveryAddress:'Unit 2'}]}).fulfilments.length,2);
+ const separate={...request,lines:[{...base,deliverySession:'lunch'},{...base,time:'19:00',deliverySession:'dinner'}]};
+ const separateQuote=await createPosDeliveryQuote({...fixture().args,input:separate,buildItems:buildManualOrder,normalizeInput:manualDeliveryInput});assert.equal(separateQuote.days.length,2);
+ assert.throws(()=>build({...request,lines:[base,{...base,time:'19:00'}]}),/review|explicitly/);
+ assert.throws(()=>build({...request,lines:[{...base,deliverySession:'lunch'},{...base,time:'12:21',deliverySession:'lunch'}]}),/review/);
+ const distinct=fixture();await createPosDeliveryQuote({...distinct.args,input:{...request,lines:[base,{...base,deliveryAddress:'Unit 2',destination:{placeId:'second'}}]},buildItems:buildManualOrder,normalizeInput:manualDeliveryInput});assert.equal(distinct.requests.length,2);assert.equal(distinct.requests[1].data.stops[1].address,'Unit 2');
+});
+
+test('explicit customer requested one-minute time differences require review instead of silent merging',async()=>{
+ const {buildManualOrder}=await import('./manualPosOrders.js');
+ const base={custom:{name:'Meal',unitPrice:12},quantity:1,date:'2026-11-05',time:'12:20',method:'delivery',deliveryArrangement:'store',deliveryAddress:'Unit 1',notes:''};
+ assert.throws(()=>buildManualOrder({source:'whatsapp',customerName:'Review',lines:[base,{...base,time:'12:21',timeOverride:true}]},checkout,now,{owner:true}),/review/);
+});
+
+test('Places aliases cannot create duplicate trips and an explicit session named default remains separate',async()=>{
+ const {deliveryTripIdentity}=await import('./deliveryTripIdentity.js');
+ const base={date:'2026-11-30',destination:{formattedAddress:' Unit 1 ',placeId:'alias-one'}};
+ assert.equal(deliveryTripIdentity(base),deliveryTripIdentity({...base,destination:{formattedAddress:'UNIT 1',placeId:'alias-two'}}));
+ assert.notEqual(deliveryTripIdentity(base),deliveryTripIdentity({...base,deliverySession:'default'}));
 });

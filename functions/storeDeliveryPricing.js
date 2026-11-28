@@ -69,7 +69,7 @@ export const calculateDeliveryDayPricing = ({ dayQuotes = [], config, providerFe
     const withBufferMinor = providerMinor + (providerMinor > 0 ? policy?.amountMinor || 0 : 0);
     const cappedMinor = eligibleSubsidy ? Math.min(withBufferMinor, minor(subsidy.maximumCustomerDeliveryCharge || 0)) : withBufferMinor;
     const customerMinor = freeDeliveryApplied ? 0 : cappedMinor;
-    return { date: entry.date, providerDeliveryFee: fee, merchandiseSubtotal: money(subtotalMinor[index]), customerDeliveryFee: money(customerMinor), freeDeliveryApplied,
+    return { ...(entry.tripId ? {tripId:entry.tripId,tripIdentityVersion:entry.tripIdentityVersion} : {}), date: entry.date, providerDeliveryFee: fee, merchandiseSubtotal: money(subtotalMinor[index]), customerDeliveryFee: money(customerMinor), freeDeliveryApplied,
       ...(policy ? { collectedBufferMinor: Math.max(0, customerMinor - providerMinor), maximumExtraCostMinor: policy.maximumExtraCostMinor } : {}) };
   });
   return { days, distanceKm, customerDeliveryFee: money(days.reduce((sum, day) => sum + minor(day.customerDeliveryFee), 0)) };

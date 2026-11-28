@@ -72,9 +72,11 @@ function stripApprovedHistoryAdditions(file, original) {
  }
  return value;
 }
+// Reviewed delivery-trip hotfix exceptions; original baseline pins above remain intact.
+const approvedTripHotfixUpdates = {'functions/storeOrderFulfilments.js': '5d6a83705c50116a253746ce8b5c1fd5f557b89de9f02af2fcf28d98f2f47c42', 'functions/storeDelivery.js': '4047f241b1013b8f5bfeb4939ad46755cb1f28b5929ff1b520f970c8bb27d3a9', 'functions/storeManualDelivery.js': '110317de92bfa3d67face292fbabf4a7a4144ae25e44e3be1a331f8ebf153d26', 'functions/posDeliveryQuotes.js': '185a0af778c449756d5933d3bebfa15370120c9f41a118cb833124dd4a15b183', 'functions/externalPosOrders.js': '1b8c080847e6e53d705db4f023013aaaa1f10f11f2c9c6a01acfe43db5000db3'};
 test('isolated POS release preserves Production gateway, webhook, customer, delivery, Rules and configuration bytes',()=>{
  for(const [file,hash] of Object.entries(unchanged))
-  assert.equal(createHash('sha256').update(stripApprovedHistoryAdditions(file,readFileSync(new URL('../'+file,import.meta.url)))).digest('hex'),approvedPosDiscountUpdates[file] || approvedDeliveryUpdates[file] || hash,file);
+  assert.equal(createHash('sha256').update(stripApprovedHistoryAdditions(file,readFileSync(new URL('../'+file,import.meta.url)))).digest('hex'),approvedTripHotfixUpdates[file] || approvedPosDiscountUpdates[file] || approvedDeliveryUpdates[file] || hash,file);
  for(const file of ['weeklyPosPaymentLink.js','curlecEnvironment.js','groupDelivery.js'])
   assert.equal(existsSync(new URL('./'+file,import.meta.url)),false,file);
  const fixture=new URL('./fixtures/productionWeeklyMenu.json',import.meta.url);

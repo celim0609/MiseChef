@@ -6,7 +6,7 @@ import { calculateDeliveryDayPricing } from './storeDeliveryPricing.js';
 
 const fail = message => { throw new HttpsError('failed-precondition', message); };
 const money = value => Math.round((value + Number.EPSILON) * 100) / 100;
-export const posSlotKey = day => `${day.date}_${day.time}`;
+export const posSlotKey = day => day.tripId || `${day.date}_${day.time}`;
 export const posDeliveryBinding = (input, checkout, built) => createHash('sha256').update(JSON.stringify({
   storeId: checkout.store.id, workspaceId: checkout.store.workspaceId, currency: checkout.store.currency,
   items: built.items, fulfilments: built.fulfilments,
@@ -40,7 +40,7 @@ export async function createPosDeliveryQuote({ db, uid, input, provider, authori
   const resolved = new Map();
   const dayQuotes = [];
   for (const day of deliveryDays) {
-    const choice = input.deliveryDestinations?.[day.date] || input.destination;
+    const choice = input.deliveryDestinations?.[day.tripId] || input.deliveryDestinations?.[day.date] || day.destination || input.destination;
     if (!choice?.placeId || typeof choice.placeId !== 'string' || choice.placeId.length > 300) fail('Select a Malaysian delivery location, or use a manual fee when address search is unavailable.');
     if (!resolved.has(choice.placeId)) resolved.set(choice.placeId, await resolvePlace(choice.placeId));
     const pin = resolved.get(choice.placeId);
@@ -48,10 +48,10 @@ export async function createPosDeliveryQuote({ db, uid, input, provider, authori
     const destination = validateDestination({ ...choice, latitude: pin.latitude, longitude: pin.longitude });
     const quote = quoteSnapshot(await provider.createQuote(buildLalamoveQuoteRequest({ config, pickup, destination, schedule: { mode: 'preorder', date: day.date, time: day.time } })));
     if (!quote.quotationId || quote.serviceType !== config.serviceType || quote.currency !== 'MYR' || !validMoney(quote.fee) || !Number.isFinite(Date.parse(quote.expiresAt)) || Date.parse(quote.expiresAt) <= now.getTime() + 5000) fail('Lalamove returned an invalid or expired quotation.');
-    dayQuotes.push({ key: posSlotKey(day), date: day.date, time: day.time, destination, quote });
+    dayQuotes.push({ key: posSlotKey(day), ...(day.tripId ? {tripId:day.tripId,tripIdentityVersion:day.tripIdentityVersion} : {}), date: day.date, time: day.time, destination, quote });
   }
-  // The existing policy allocates package cents across service days. Slot keys also
-  // distinguish two fulfilment times on the same date without changing the schedule.
+  // The existing policy allocates package cents across service days. Versioned trip keys
+  // distinguish destinations and explicitly requested sessions.
   const deliveryItemIndexes = [...new Set(deliveryDays.flatMap(day => day.allocations.map(allocation => allocation.itemIndex)))].sort((a,b) => a-b);
   const deliveryItems = deliveryItemIndexes.map(index => built.items[index]);
   const pricing = calculateDeliveryDayPricing({ config, pickup, destination: dayQuotes[0].destination, providerFee: dayQuotes[0].quote.fee,
@@ -62,7 +62,7 @@ export async function createPosDeliveryQuote({ db, uid, input, provider, authori
   });
   const days = dayQuotes.map(day => ({ ...day, ...pricing.days.find(price => price.date === day.key), date: day.date }));
   const id = randomUUID();
-  const snapshot = { uid, workspaceId: input.workspaceId, storeId: input.storeId, binding: posDeliveryBinding(input, checkout, built),
+  const snapshot = { tripIdentityVersion: 1, uid, workspaceId: input.workspaceId, storeId: input.storeId, binding: posDeliveryBinding(input, checkout, built),
     expiresAt: new Date(Math.min(...dayQuotes.map(day => Date.parse(day.quote.expiresAt)))).toISOString(),
     customerDeliveryFee: pricing.customerDeliveryFee, providerDeliveryFee: money(days.reduce((sum, day) => sum + day.providerDeliveryFee, 0)),
     days, currency: 'MYR', createdAt: now.toISOString(), purpose: 'pos_estimate_only', environment: provider.environment };
@@ -79,7 +79,7 @@ export async function resolvePosDeliveryCharge({ db, transaction, input, checkou
   if (input.deliveryFeeOverride !== undefined) {
     if (!fullAccess) throw new HttpsError('permission-denied', 'Only Owner or Manager can override a delivery fee.');
     for (const day of built?.fulfilments || []) {
-      const choice = input.deliveryDestinations?.[day.date] || input.destination;
+      const choice = input.deliveryDestinations?.[day.tripId] || input.deliveryDestinations?.[day.date] || day.destination || input.destination;
       const address = choice ? choice.formattedAddress : input.deliveryAddress;
       if (typeof address !== 'string' || !address.trim() || address.length > 1000) fail('Enter a delivery address for every delivery date.');
     }

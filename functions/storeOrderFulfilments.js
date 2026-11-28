@@ -1,3 +1,4 @@
+import {deliveryTripIdentity, DELIVERY_TRIP_VERSION} from './deliveryTripIdentity.js';
 import { isDeliveryTimeWithinHours } from './deliveryTimePolicy.js';
 import { publicMealOptionSnapshot } from './healthyLunchOptions.js';
 import { productAllowsFulfilmentDate } from './storeProductAvailability.js';
@@ -72,7 +73,7 @@ export const buildOrderFulfilments = ({ store, draft, products, groupOrder, getD
       if (!Number.isInteger(selection.quantity) || selection.quantity < 1 || selection.quantity > (owner ? 10000 : 20)) throw new Error('Choose a valid quantity.');
       return { itemIndex, quantity: selection.quantity, ...(weekly ? { componentDay: WEEKLY_DAYS[dayIndex] } : {}) };
     });
-    return { ...(delivery && entry.destination ? { destination: entry.destination } : {}), id: `day_${entry.date.replaceAll('-', '')}`, method: delivery ? 'delivery' : 'pickup', date: entry.date, time: entry.time,
+    return { ...(delivery && (entry.destination || draft.destination) ? {tripId:deliveryTripIdentity({date:entry.date,destination:entry.destination || draft.destination}),tripIdentityVersion:DELIVERY_TRIP_VERSION} : {}), ...(delivery && entry.destination ? { destination: entry.destination } : {}), id: `day_${entry.date.replaceAll('-', '')}`, method: delivery ? 'delivery' : 'pickup', date: entry.date, time: entry.time,
       pickupLocationId: delivery ? '' : location.id, pickupLocationName: delivery ? (store.delivery?.pickup?.name || '') : location.name,
       pickupLocationAddress: delivery ? (store.delivery?.pickup?.address || '') : (location.address || ''), allocations };
   });

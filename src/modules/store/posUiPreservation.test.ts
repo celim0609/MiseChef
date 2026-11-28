@@ -23,14 +23,16 @@ const pins={
   "src/modules/business/accounting.ts": "073f7ea8fac231c58db6658467571d2691205f4bebc216bc3d06bd59cef79813",
   "src/modules/business/dailySalesProjection.ts": "f0bfd9bc160d7ba0ae1fb7b929eb12beb4d11a373fa385d77722e0a1011eb273"
 };
+// Reviewed identity binding and charge-to-trip matching changes only.
+const approvedTripHotfixUpdates: Record<string,string> = {'functions/manualPosOrders.js': '44f8baf539470230ffe3e6ba7a4312057a819d5c56e60275d320a99ee70760ba', 'functions/externalPosOrders.js': '1b8c080847e6e53d705db4f023013aaaa1f10f11f2c9c6a01acfe43db5000db3', 'functions/posDeliveryQuotes.js': '185a0af778c449756d5933d3bebfa15370120c9f41a118cb833124dd4a15b183'};
 test('POS UI refinement preserves accepted financial, delivery, permissions, date and history code bytes',()=>{
- for(const [file,hash] of Object.entries(pins))assert.equal(createHash('sha256').update(readFileSync(new URL('../../../'+file,import.meta.url))).digest('hex'),hash,file);
+ for(const [file,hash] of Object.entries(pins))assert.equal(createHash('sha256').update(readFileSync(new URL('../../../'+file,import.meta.url))).digest('hex'),approvedTripHotfixUpdates[file] || hash,file);
 });
 
-test('Production Manual Order submission, quote, confirmation and permission state stays unchanged',()=>{
+test('Manual Order state pins reviewed common-schedule inheritance; submission and permissions remain protected',()=>{
  const source=readFileSync(new URL('./ManualPosOrders.tsx',import.meta.url),'utf8');
  const originalState=source.slice(source.indexOf('  const [open'),source.indexOf('\n  useEffect(()=>{onPendingCountChange'));
- assert.equal(createHash('sha256').update(originalState).digest('hex'),'41fd1674c25c81b50389a15658f741865c3fbc867b82f22a240667ccc0cf3361');
+ assert.equal(createHash('sha256').update(originalState).digest('hex'),'b7eb3b53e469b48e86c20e942a3d9980c0fbf72673c81baebed5b5b9e19c6ef4');
  assert.ok(!source.includes('WeeklyPosPaymentActions'));
  assert.match(source,/editing\?\.manualOrder\?\.posAddOrder/);
 });

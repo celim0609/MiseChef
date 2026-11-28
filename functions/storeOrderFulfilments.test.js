@@ -308,3 +308,11 @@ test('new delivery payment snapshots normalize Malaysian contact phones while pr
  assert.equal(order.phone,'0123456789');assert.equal(order.delivery.recipient.phoneE164,'+60123456789');
  assert.throws(()=>financial({draft:{...deliveryDraft,phone:'12345678'}}),/recipient phone with country code/);
 });
+
+test('customer delivery quantities and multiple products keep one server trip per local date',()=>{
+ const destination={formattedAddress:'Unit 1',latitude:'4.6',longitude:'101.1'};
+ const deliveryDraft={...draft,fulfilmentMethod:'delivery',destination,fulfilments:[{date:'2026-07-27',time:'12:20',itemIndexes:[0,1]}],selections:[{productId:'mon',quantity:2},{productId:'mon',quantity:5}]};
+ const result=build({draft:deliveryDraft});assert.equal(result.fulfilments.length,1);assert.equal(result.fulfilments[0].allocations.length,2);assert.match(result.fulfilments[0].tripId,/^trip_v1_/);
+ const duplicate={...deliveryDraft,fulfilments:[{date:'2026-07-27',time:'12:20',itemIndexes:[0]},{date:'2026-07-27',time:'12:21',itemIndexes:[1]}]};
+ assert.throws(()=>build({draft:duplicate}),/one valid date/);
+});
