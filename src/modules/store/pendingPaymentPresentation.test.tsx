@@ -36,7 +36,14 @@ test('WeeklyPosPaymentActions.tsx payment state, service calls and permission ca
 });
 
 test('ManualPosOrders.tsx payment state, service calls and permission calculations remain byte-identical',()=>{
- const source=readFileSync(new URL('./ManualPosOrders.tsx',import.meta.url),'utf8');
+ let source=readFileSync(new URL('./ManualPosOrders.tsx',import.meta.url),'utf8');
+ // Normalize only the exact reviewed non-payment additions; keep the original
+ // payment/service/permission baseline hash and fail if any other bytes change.
+ const additions=[
+  ['line=>applyCommonManualSchedule(line,patch)','line=>line.inheritSchedule?{...line,...patch}:line'],
+  ['          inheritCommonTime: true,\n          inheritCommonDelivery: true,\n',''],
+ ];
+ for(const [addition,original] of additions){assert.equal(source.split(addition).length,2);source=source.replace(addition,original);}
  assert.equal(createHash('sha256').update(source.slice(source.indexOf('  const [open'),source.indexOf('  const input ='))).digest('hex'),'0bbf0f1c85c427e1fcd4d573c507bd3263a7d800ce2c4a78da3df57a89acdbe3');
 });
 const manualSource=readFileSync(new URL('./ManualPosOrders.tsx',import.meta.url),'utf8');
