@@ -464,3 +464,11 @@ test("same-day future, future-day and saved exact-time destinations retain sched
   assert.equal(r.individual[0].timing.feasible,true);
   assert.ok(r.draft.destinations[0].kitchenDistanceKm > 0);
 });
+
+ test("comparison ignores client formatted-address and distance metadata after resolving the Place", async () => {
+ const h=harness();h.args.input={...input,destinations:[{...a,formattedAddress:"Untrusted label",kitchenDistanceKm:0}]};
+ const r=await compareSmartDelivery(h.args);
+ assert.equal(r.draft.destinations[0].address,"A");
+ assert.ok(r.draft.destinations[0].kitchenDistanceKm>0);
+ assert.equal(h.requests[0].data.stops[1].address,"A");
+});

@@ -8,7 +8,7 @@ export const plannerLocation = (store, destination) => {
   try { kitchenDistanceKm = deliveryDistanceKm(store.delivery?.pickup, destination); }
   catch { throw new HttpsError('invalid-argument', 'Invalid kitchen or destination coordinates. Select a mapped address or review the Store kitchen pin.'); }
   assertDeliveryDistance(store.delivery, store.delivery.pickup, destination);
-  return { address: destination.formattedAddress || destination.address, latitude: Number(destination.latitude), longitude: Number(destination.longitude), kitchenDistanceKm,
+  return { address: destination.address || destination.formattedAddress, latitude: Number(destination.latitude), longitude: Number(destination.longitude), kitchenDistanceKm,
     coverageNotice: 'Coordinates and Store distance checked. Lalamove confirms route coverage when quoting.' };
 };
 // City Info contains vehicle metadata, not geographical coverage boundaries.
