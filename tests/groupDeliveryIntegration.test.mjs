@@ -38,7 +38,7 @@ after(async () => { await env?.cleanup(); if (app) await deleteApp(app); });
 const smartArgs = () => ({ db, uid:'owner',storeId:'store',workspaceId:'workspace',projectId,
   clock:()=>now,resolvePlace:async placeId=>({address:placeId,latitude:4.641,longitude:placeId==='a'?101.14:101.141}),
   input:{date,pickupTime:'11:00',limits:SMART_DEFAULTS,destinations:['a','b'].map(id=>({id,label:id,placeId:id,windowStart:'11:00',windowEnd:'11:30'}))},
-  provider:{environment:'sandbox',createQuote:async ({data})=>({quotationId:'mock-quote',scheduleAt:data.scheduleAt,serviceType:data.serviceType,expiresAt:'2026-11-01T00:05:00Z',priceBreakdown:{total:data.stops.length===2?'10':'12',currency:'MYR'},stops:data.stops,isRouteOptimized:data.isRouteOptimized})}
+  provider:{environment:'sandbox',getCityInfo:async()=>[{locode:'MY NTL',name:'Northern States Sandbox',services:[{key:'MOTORCYCLE'}]}],createQuote:async ({data})=>({quotationId:'mock-quote',scheduleAt:data.scheduleAt,serviceType:data.serviceType,expiresAt:'2026-11-01T00:05:00Z',priceBreakdown:{total:data.stops.length===2?'10':'12',currency:'MYR'},stops:data.stops,isRouteOptimized:data.isRouteOptimized})}
 });
 const smartStore = () => db.doc('stores/store').update({delivery:{provider:'lalamove',market:'MY',environment:'sandbox',serviceType:'MOTORCYCLE',pickup:{address:'QA kitchen',latitude:4.63,longitude:101.14},fixedDeliveryBuffer:{enabled:true,amountMinor:200,maximumExtraCostMinor:500}}});
 test('Smart Delivery authenticates private review and quotes without changing pilot, orders or financial records',async()=>{
@@ -52,6 +52,14 @@ test('Smart Delivery authenticates private review and quotes without changing pi
  await db.doc('workspaceMembers/workspace_manager').update({status:'Inactive'});
  await assert.rejects(compareSmartDelivery({...smartArgs(),uid:'manager'}),{code:'permission-denied'});
  await assertFails(getDoc(doc(env.authenticatedContext('manager').firestore(),'groupDeliveryRateLimits/smart-delivery-provider')));
+});
+test('Smart Delivery unavailable vehicle fails before quote budget, orders or financial changes',async()=>{
+ await smartStore();const args=smartArgs();let quotes=0;
+ args.provider.getCityInfo=async()=>[{services:[{key:'VAN'}]}];
+ args.provider.createQuote=async()=>{quotes++;throw Error('Quotation must not be requested');};
+ await assert.rejects(compareSmartDelivery(args),/vehicle is not listed/);
+ assert.equal(quotes,0);
+ for(const collection of ['groupDeliveryRateLimits','storeOrders','storePayments','storePaymentEvents'])assert.equal((await db.collection(collection).get()).size,0);
 });
 test('Smart Delivery concurrent quote-budget reservations cannot oversubscribe the provider minute',async()=>{
  await smartStore();await db.doc('groupDeliveryRateLimits/smart-delivery-provider').set({windowStart:now.getTime(),count:24});
