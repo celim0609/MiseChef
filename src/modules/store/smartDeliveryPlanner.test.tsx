@@ -53,6 +53,8 @@ test("internal planner exposes configurable limits and date, without checkout or
     "Maximum route (min)",
     "Manual address",
     "Existing delivery orders",
+    "Find delivery group recommendations",
+    "Recommendation window start",
     "No minimum meal quantity",
     "customer charges stay unchanged",
   ])
@@ -215,4 +217,17 @@ test("resolved destination shows complete address, kitchen distance and honest c
   assert.match(html,/straight-line \(not road distance\)/);
   assert.match(html,/Kitchen-to-destination distance is separate from customer-to-customer grouping/);
   assert.match(html,/Lalamove confirms route coverage when quoting/);
+});
+
+test("recommendations show fees, bounded-search caveat, rejection reasons and disabled expired/stale review",()=>{
+ const now=Date.parse('2026-11-29T00:00:00Z');
+ const q:any={quotationId:'fixture-quote',feeMinor:1200,expiresAt:'2026-11-29T00:05:00Z',sequence:['a','b'],providerOptimized:false,timing:{feasible:true,durationMinutes:24,arrivals:[]},allocations:[700,700],bufferMinor:200,maximumExtraCostMinor:500,merchantExposureMinor:0,totalMinor:1400,savingsMinor:600,providerSavingsMinor:800,economical:true,recommended:true};
+ const comparison:any={createdAt:new Date(now).toISOString(),expiresAt:q.expiresAt,draft:{date:'2026-11-30',pickupTime:'11:00',limits:{},destinations:[{id:'a',label:'Public A',address:'Full A',windowStart:'11:10',windowEnd:'11:10',deliverySession:'lunch'},{id:'b',label:'Public B',address:'Full B',windowStart:'11:22',windowEnd:'11:22'}]},individual:[q,q],routes:[{count:2,individualTotalMinor:2000,manual:q,optimized:null}]};
+ const rec:any={createdAt:new Date(now).toISOString(),fingerprint:'test',criteria:{},groups:[{id:'group',kind:'manual',count:2,savingsMinor:600,durationMinutes:24,expiresAt:q.expiresAt,comparison}],rejected:[{destinations:[{id:'x',label:'Other'}],reason:'Customer windows incompatible'}],eligibleDestinations:2,examined:1,shortlisted:1,quotationBudget:4,truncated:true,notice:'Alternatives may overlap; fixed-duration assumptions.'};
+ const render=(stale=false,time=now)=>renderToStaticMarkup(<componentExports.SmartRecommendationResults recommendations={rec} now={time} stale={stale} busy={false} onReview={()=>{throw Error('Static render must not review');}}/>);
+ const html=render();
+ for(const value of ['Public A','Full A','RM7.00','RM6.00','RM2.00','24 min','Customer windows incompatible','not an exhaustive optimum','Session: lunch'])assert.ok(html.includes(value),value);
+ assert.doesNotMatch(html,/Approve group|Book delivery|Pay now/);
+ assert.match(render(true),/disabled=""/);assert.match(render(false,now+360000),/Expired/);assert.match(render(false,now+360000),/disabled=""/);
+ assert.match(html,/<details[^>]*>[\s\S]*Customer windows incompatible/);
 });

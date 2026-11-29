@@ -6,6 +6,8 @@ import {
   type PlannerDraft,
   type PlannerComparison,
   type PlannerPreview,
+  type RecommendationResult,
+  type DeliveryRecommendation,
 } from "./services/smartDeliveryService";
 const defaults: PlannerLimits = {
   distanceKm: 2,
@@ -35,13 +37,18 @@ const errorMessage = (e: unknown) =>
 export function SmartDeliveryResults({
   result,
   now,
+  initialCount,
+  initialKind = "manual",
 }: {
   result: PlannerComparison;
   now: number;
+  initialCount?: number;
+  initialKind?: "manual" | "optimized";
+  key?: string;
 }) {
   const expired = Date.parse(result.expiresAt) <= now;
-  const [selected, setSelected] = useState(result.routes.length - 1);
-  const [kind, setKind] = useState<"manual" | "optimized">("manual");
+  const [selected, setSelected] = useState(initialCount ? initialCount - 1 : result.routes.length - 1);
+  const [kind, setKind] = useState<"manual" | "optimized">(initialKind);
   const route = result.routes[selected] || result.routes.at(-1)!;
   const selectedKind =
     kind === "optimized" && route.optimized ? "optimized" : "manual";
@@ -317,6 +324,145 @@ export function SmartDeliveryResults({
     </section>
   );
 }
+export function SmartRecommendationResults({
+  recommendations,
+  now,
+  stale,
+  busy,
+  onReview,
+}: {
+  recommendations: RecommendationResult;
+  now: number;
+  stale: boolean;
+  busy: boolean;
+  onReview: (group: DeliveryRecommendation) => void;
+}) {
+  return (
+    <section
+      className="smart-card smart-recommendations"
+      id="smart-delivery-recommendations"
+      aria-label="Smart grouping recommendations"
+    >
+      <h3>Recommended delivery groups</h3>
+      <p className="smart-muted">
+        {recommendations.eligibleDestinations} eligible destinations ·{" "}
+        {recommendations.examined} combinations examined ·{" "}
+        {recommendations.shortlisted} shortlisted · at most{" "}
+        {recommendations.quotationBudget} quotation requests budgeted.
+      </p>
+      <p className="smart-muted">{recommendations.notice}</p>
+      {stale && (
+        <p role="alert" className="smart-warning">
+          Recommendations are stale or could not be verified. Request fresh
+          recommendations before review.
+        </p>
+      )}
+      {recommendations.truncated && (
+        <p className="smart-muted">
+          Bounded search: this is a shortlist, not an exhaustive optimum. Narrow
+          the delivery window for more focused results.
+        </p>
+      )}
+      {!recommendations.groups.length && (
+        <p>
+          No economical, time-compatible groups found in this bounded search.
+        </p>
+      )}
+      {!!recommendations.groups.length && (
+        <div className="smart-table-wrap">
+          <table
+            className="smart-recommendation-table"
+            aria-label="Recommended delivery groups"
+          >
+            <thead>
+              <tr>
+                <th>Destinations / proposed fees</th>
+                <th>Individual / combined</th>
+                <th>Customer saving / buffer</th>
+                <th>Windows / assumed duration</th>
+                <th>Review</th>
+              </tr>
+            </thead>
+            <tbody>
+              {recommendations.groups.map((g, i) => {
+                const route = g.comparison.routes.find(
+                    (r) => r.count === g.count,
+                  )!,
+                  q = g.kind === "optimized" ? route.optimized! : route.manual,
+                  expired = Date.parse(g.expiresAt) <= now;
+                return (
+                  <tr key={g.id}>
+                    <th scope="row">
+                      Alternative {i + 1}
+                      {g.comparison.draft.destinations
+                        .slice(0, g.count)
+                        .map((d, n) => (
+                          <div key={d.id} className="smart-muted smart-break">
+                            {d.label} · {d.windowStart}–{d.windowEnd} MYT ·{" "}
+                            {money(q.allocations[n])}
+                            <br />
+                            {d.address}
+                            {d.deliverySession &&
+                              ` · Session: ${d.deliverySession}`}
+                          </div>
+                        ))}
+                    </th>
+                    <td>
+                      {money(route.individualTotalMinor)} / {money(q.feeMinor)}
+                    </td>
+                    <td>
+                      {money(g.savingsMinor)} / {money(q.bufferMinor)}
+                      <div className="smart-muted">
+                        Exposure {money(q.merchantExposureMinor)}
+                      </div>
+                    </td>
+                    <td>
+                      Compatible under assumptions · {g.durationMinutes} min
+                      <div className="smart-muted">
+                        {expired
+                          ? "Expired · refresh"
+                          : stale
+                            ? "Stale · refresh"
+                            : "Quotation available"}
+                      </div>
+                    </td>
+                    <td>
+                      <button
+                        disabled={busy || stale || expired}
+                        onClick={() => onReview(g)}
+                      >
+                        Review / adjust alternative {i + 1}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <details className="smart-quote-details">
+        <summary>Rejected combinations and search evidence</summary>
+        {recommendations.rejected.length ? (
+          recommendations.rejected.map((r, i) => (
+            <p key={i} className="smart-muted smart-break">
+              {r.destinations.map((d) => d.label).join(" + ") || "Comparison"}:{" "}
+              {r.reason}
+            </p>
+          ))
+        ) : (
+          <p>No rejected combinations in this search.</p>
+        )}
+        <p className="smart-muted">
+          Quote IDs, expiry, route sequence and individual evidence appear in
+          the existing comparison after Review. Review creates no approval,
+          charge or booking.
+        </p>
+      </details>
+    </section>
+  );
+}
+
 export default function SmartDeliveryPlanner({
   storeId,
   workspaceId,
@@ -340,6 +486,10 @@ export default function SmartDeliveryPlanner({
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false),
     [now, setNow] = useState(Date.now());
+  const [recommendations,setRecommendations]=useState<RecommendationResult>();
+  const [recommendationsStale,setRecommendationsStale]=useState(false);
+  const [recommendationWindow,setRecommendationWindow]=useState({start:"11:00",end:"14:00"});
+  const [reviewedRoute,setReviewedRoute]=useState<{count:number;kind:"manual"|"optimized"}>();
   const session = useRef(crypto.randomUUID());
   const generation = useRef(0);
   useEffect(() => {
@@ -349,6 +499,8 @@ export default function SmartDeliveryPlanner({
   useEffect(() => {
     generation.current++;
     setResult(undefined);
+    setRecommendations(undefined);
+    setReviewedRoute(undefined);
     setOrders([]);
     setDraft({
       date: tomorrow(),
@@ -360,10 +512,19 @@ export default function SmartDeliveryPlanner({
       generation.current++;
     };
   }, [storeId, workspaceId]);
+  useEffect(()=>{
+    if(!recommendations) return;
+    let active=true;
+    const check=()=>void api.checkRecommendations(storeId,workspaceId,recommendations.criteria,recommendations.fingerprint).then(r=>{if(active&&!r.current){setRecommendationsStale(true);setResult(undefined);}}).catch(()=>{if(active){setRecommendationsStale(true);setResult(undefined);}});
+    const timer=setInterval(check,15000);
+    return ()=>{active=false;clearInterval(timer);};
+  },[recommendations,storeId,workspaceId]);
   const change = (next: PlannerDraft) => {
     generation.current++;
     setDraft(next);
     setResult(undefined);
+    setReviewedRoute(undefined);
+    setRecommendations(undefined);
     setError("");
     setNotice("Plan changed. Request a fresh comparison.");
   };
@@ -468,6 +629,13 @@ export default function SmartDeliveryPlanner({
             </p>
           </details>
         </div>
+        <section className="smart-card smart-recommendations" aria-label="Find compatible order groups">
+          <h3>Smart grouping from saved orders</h3>
+          <p className="smart-muted">Uses the selected date, kitchen pickup time and planning limits above. Saved exact times and explicit sessions stay unchanged. Equal exact times may be infeasible under fixed travel assumptions. Groups contain 2–5 destinations; no minimum meal quantity.</p>
+          <div className="smart-inline"><label>Recommendation window start · MYT<input aria-label="Recommendation window start" type="time" value={recommendationWindow.start} onChange={e=>{generation.current++;setRecommendationWindow({...recommendationWindow,start:e.target.value});setRecommendations(undefined);setResult(undefined);}}/></label>
+          <label>Recommendation window end · MYT<input aria-label="Recommendation window end" type="time" value={recommendationWindow.end} onChange={e=>{generation.current++;setRecommendationWindow({...recommendationWindow,end:e.target.value});setRecommendations(undefined);setResult(undefined);}}/></label>
+          <button onClick={()=>void run(async()=>{const version=generation.current;setRecommendations(undefined);setResult(undefined);setReviewedRoute(undefined);const r=await api.recommend(storeId,workspaceId,{date:draft.date,pickupTime:draft.pickupTime,limits:draft.limits,windowStart:recommendationWindow.start,windowEnd:recommendationWindow.end});if(version===generation.current){setRecommendations(r);setRecommendationsStale(false);setNotice("Saved-order recommendations ready. Review only; no approval or booking created.");}})}>Find delivery group recommendations</button>{recommendations && <a className="smart-results-link" href="#smart-delivery-recommendations">View {recommendations.groups.length} group alternatives</a>}</div>
+        </section>
         <div className="smart-entry-grid">
           <section className="smart-card">
             <h3>Manual address</h3>
@@ -673,6 +841,7 @@ export default function SmartDeliveryPlanner({
           onClick={() =>
             void run(async () => {
               setResult(undefined);
+              setReviewedRoute(undefined);
               const version = generation.current;
               const r = await api.compare(storeId, workspaceId, draft);
               if (version === generation.current) {
@@ -697,7 +866,17 @@ export default function SmartDeliveryPlanner({
           {notice}
         </p>
       )}
-      {result && <SmartDeliveryResults result={result} now={now} />}
+      {recommendations && <SmartRecommendationResults recommendations={recommendations} now={now} stale={recommendationsStale} busy={busy} onReview={group=>void run(async()=>{
+        const version=generation.current;
+        const check=await api.checkRecommendations(storeId,workspaceId,recommendations.criteria,recommendations.fingerprint);
+        if(version!==generation.current)return;
+        if(!check.current||Date.parse(group.expiresAt)<=Date.now()){setRecommendationsStale(true);setResult(undefined);throw new Error("Orders, Store policy or quotation changed. Request fresh recommendations.");}
+        const comparison={...group.comparison,draft:{...group.comparison.draft,destinations:group.comparison.draft.destinations.slice(0,group.count)},individual:group.comparison.individual.slice(0,group.count),routes:group.comparison.routes.filter(r=>r.count<=group.count)};
+        setDraft(comparison.draft);
+        setReviewedRoute({count:group.count,kind:group.kind});setResult(comparison);
+        setNotice("Reviewing a non-binding alternative. Adjusting the plan requires fresh quotations; customer times stay unchanged.");
+      })}/>}
+      {result && <SmartDeliveryResults key={`${result.createdAt}-${reviewedRoute?.count}-${reviewedRoute?.kind}`} result={result} now={now} initialCount={reviewedRoute?.count} initialKind={reviewedRoute?.kind} />}
     </main>
   );
 }

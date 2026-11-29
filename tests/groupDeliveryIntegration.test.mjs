@@ -2,6 +2,7 @@ import { createStripeSingleMerchantAdapter } from '../functions/paymentProviders
 import { createStorePayment, handleStorePaymentWebhook } from '../functions/storePayments.js';
 import { updateStoreOrderFulfilment } from '../functions/storeFulfilment.js';
 import { listGroupDeliveryReview, getGroupDeliveryReview, estimateGroupDelivery, approveGroupDelivery } from '../functions/groupDeliveryReview.js';
+import { recommendSmartDelivery, checkSmartDeliveryRecommendations } from '../functions/smartDeliveryRecommendations.js';
 import { compareSmartDelivery, SMART_DEFAULTS } from '../functions/smartDeliveryPlanner.js';
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
@@ -61,6 +62,22 @@ test('Smart Delivery unavailable vehicle fails before quote budget, orders or fi
  assert.equal(quotes,0);
  for(const collection of ['groupDeliveryRateLimits','storeOrders','storePayments','storePaymentEvents'])assert.equal((await db.collection(collection).get()).size,0);
 });
+test('Smart recommendations quote existing saved trips, retain paid records and invalidate changed sources',async()=>{
+ await smartStore();
+ for(const [i,time]of ['11:10','11:22','11:34'].entries())await db.doc(`storeOrders/recommend-${i}`).set({storeId:'store',workspaceId:'workspace',orderNumber:`QA-${i}`,payment:{status:'paid',amountMinor:5000},fulfilments:[{id:'day',tripId:`trip-${i}`,date,time,method:'delivery',deliveryArrangement:'store',destination:{formattedAddress:`Public QA ${i}`,latitude:4.641+i*0.001,longitude:101.14}}]});
+ const before=(await db.collection('storeOrders').get()).docs.map(d=>d.data());
+ const args={...smartArgs(),input:{date,pickupTime:'11:00',windowStart:'11:00',windowEnd:'12:00',limits:SMART_DEFAULTS}};
+ const result=await recommendSmartDelivery(args);
+ assert.ok(result.groups.some(g=>g.count===3));assert.ok(result.quotationBudget<=26);assert.ok(result.shortlisted<=2);
+ assert.deepEqual((await db.collection('storeOrders').get()).docs.map(d=>d.data()),before);
+ for(const collection of ['storePayments','storePaymentEvents','deliveryGroups'])assert.equal((await db.collection(collection).get()).size,0);
+ assert.equal((await checkSmartDeliveryRecommendations({...args,fingerprint:result.fingerprint})).current,true);
+ await db.doc('stores/store').update({'delivery.fixedDeliveryBuffer.amountMinor':333});
+ assert.equal((await checkSmartDeliveryRecommendations({...args,fingerprint:result.fingerprint})).current,false);
+ await assert.rejects(recommendSmartDelivery({...args,uid:'customer'}),{code:'permission-denied'});
+ await assert.rejects(recommendSmartDelivery({...args,projectId:'misechef-fa4bf'}));
+});
+
 test('Smart Delivery concurrent quote-budget reservations cannot oversubscribe the provider minute',async()=>{
  await smartStore();await db.doc('groupDeliveryRateLimits/smart-delivery-provider').set({windowStart:now.getTime(),count:24});
  const r=await Promise.allSettled([compareSmartDelivery(smartArgs()),compareSmartDelivery(smartArgs())]);

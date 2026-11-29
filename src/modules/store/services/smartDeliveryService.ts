@@ -17,6 +17,8 @@ export type PlannerDestination = {
   coverageNotice?: string;
   orderId?: string;
   fulfilmentId?: string;
+  tripId?: string;
+  deliverySession?: string;
   confirmedTime?: string;
   windowStart: string;
   windowEnd: string;
@@ -79,6 +81,9 @@ export type PlannerComparison = {
   arrivalBasis: string;
   pricingNotice: string;
 };
+export type RecommendationCriteria = Omit<PlannerDraft, "destinations"> & {windowStart:string;windowEnd:string};
+export type DeliveryRecommendation = {id:string;kind:"manual"|"optimized";count:number;savingsMinor:number;durationMinutes:number;windowCompatible:boolean;expiresAt:string;comparison:PlannerComparison;selectedCount:number};
+export type RecommendationResult = {createdAt:string;fingerprint:string;criteria:RecommendationCriteria;groups:DeliveryRecommendation[];rejected:Array<{destinations:Array<{id:string;label:string}>;reason:string}>;eligibleDestinations:number;examined:number;shortlisted:number;quotationBudget:number;truncated:boolean;notice:string};
 async function call<T>(
   storeId: string,
   workspaceId: string,
@@ -92,6 +97,8 @@ async function call<T>(
   ).data;
 }
 export const smartDeliveryService = {
+  recommend: (storeId:string,workspaceId:string,criteria:RecommendationCriteria) => call<RecommendationResult>(storeId,workspaceId,{action:"recommend",criteria}),
+  checkRecommendations: (storeId:string,workspaceId:string,criteria:RecommendationCriteria,fingerprint:string) => call<{current:boolean}>(storeId,workspaceId,{action:"checkRecommendations",criteria,fingerprint}),
   search: (
     storeId: string,
     workspaceId: string,

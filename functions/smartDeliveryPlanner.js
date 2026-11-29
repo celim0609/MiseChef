@@ -219,6 +219,8 @@ export const plannerOrderDestination = (
     // presentation. Legacy fulfilments keep their existing identity.
     id: `${order.id}_${fulfilment.tripId || fulfilment.id}`,
     orderId: order.id,
+    ...(fulfilment.tripId ? {tripId:fulfilment.tripId} : {}),
+    ...(fulfilment.deliverySession ? {deliverySession:fulfilment.deliverySession} : {}),
     fulfilmentId: fulfilment.id,
     label: order.orderNumber || order.id,
     ...p,

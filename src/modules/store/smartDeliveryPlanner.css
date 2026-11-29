@@ -249,3 +249,8 @@
     align-items: flex-end;
   }
 }
+.smart-recommendations { margin: 12px 0; }
+.smart-recommendation-table { white-space: normal !important; min-width: 720px; table-layout: fixed; }
+.smart-recommendation-table th:first-child { width: 34%; }
+.smart-recommendation-table th, .smart-recommendation-table td { vertical-align: top; overflow-wrap: anywhere; }
+.smart-results-link { color: var(--pos-ink); text-decoration: underline; }

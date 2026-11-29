@@ -1,3 +1,4 @@
+import { recommendSmartDelivery, checkSmartDeliveryRecommendations } from "./smartDeliveryRecommendations.js";
 import { plannerLocation, plannerQuotationProvider } from "./smartDeliveryLocations.js";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { defineSecret } from "firebase-functions/params";
@@ -62,6 +63,8 @@ export const planMiseChefSmartDelivery = groupDeliveryCall(
         date: request.data.date,
         limits: request.data.limits,
       });
+    if (request.data?.action === "checkRecommendations") return checkSmartDeliveryRecommendations({ ...args, projectId, input: request.data.criteria, fingerprint: request.data.fingerprint });
+    if (request.data?.action === "recommend") return recommendSmartDelivery({ ...args, projectId, input: request.data.criteria, provider: plannerQuotationProvider(createRuntimeLalamoveProvider()) });
     const places = createGroupDeliveryPlaces();
     if (request.data?.action === "search") {
       plannerLocation(store, store.delivery?.pickup);
