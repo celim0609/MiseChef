@@ -231,3 +231,12 @@ test("recommendations show fees, bounded-search caveat, rejection reasons and di
  assert.match(render(true),/disabled=""/);assert.match(render(false,now+360000),/Expired/);assert.match(render(false,now+360000),/disabled=""/);
  assert.match(html,/<details[^>]*>[\s\S]*Customer windows incompatible/);
 });
+
+ test("freshness polling only runs while at least one recommendation quotation remains active",()=>{
+ const current=Date.parse("2026-11-29T00:00:00Z");
+ const active={groups:[{expiresAt:"2026-11-29T00:01:00Z"}]} as any;
+ assert.equal(componentExports.hasActiveRecommendationQuotes(undefined,current),false);
+ assert.equal(componentExports.hasActiveRecommendationQuotes({groups:[]} as any,current),false);
+ assert.equal(componentExports.hasActiveRecommendationQuotes(active,current),true);
+ assert.equal(componentExports.hasActiveRecommendationQuotes(active,current+60000),false);
+});

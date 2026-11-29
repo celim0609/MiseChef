@@ -324,6 +324,8 @@ export function SmartDeliveryResults({
     </section>
   );
 }
+export const hasActiveRecommendationQuotes = (recommendations: RecommendationResult | undefined, now: number) => Boolean(recommendations?.groups.some(group => Date.parse(group.expiresAt) > now));
+
 export function SmartRecommendationResults({
   recommendations,
   now,
@@ -513,9 +515,12 @@ export default function SmartDeliveryPlanner({
     };
   }, [storeId, workspaceId]);
   useEffect(()=>{
-    if(!recommendations) return;
+    if(!recommendations || !hasActiveRecommendationQuotes(recommendations,Date.now())) return;
     let active=true;
-    const check=()=>void api.checkRecommendations(storeId,workspaceId,recommendations.criteria,recommendations.fingerprint).then(r=>{if(active&&!r.current){setRecommendationsStale(true);setResult(undefined);}}).catch(()=>{if(active){setRecommendationsStale(true);setResult(undefined);}});
+    const check=()=>{
+      if(!hasActiveRecommendationQuotes(recommendations,Date.now())){clearInterval(timer);return;}
+      void api.checkRecommendations(storeId,workspaceId,recommendations.criteria,recommendations.fingerprint).then(r=>{if(active&&!r.current){clearInterval(timer);setRecommendationsStale(true);setResult(undefined);}}).catch(()=>{if(active){clearInterval(timer);setRecommendationsStale(true);setResult(undefined);}});
+    };
     const timer=setInterval(check,15000);
     return ()=>{active=false;clearInterval(timer);};
   },[recommendations,storeId,workspaceId]);

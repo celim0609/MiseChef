@@ -17,7 +17,7 @@ The compact recommendation table shows destinations, proposed individual fees, i
 - At most 100 Store orders / 1,000 fulfilments inspected; the eligible pool is capped at 24 destinations.
 - At most 200 combinations, across group sizes 2 through the configured maximum (hard cap five); at most 120 permutations per combination.
 - At most two shortlisted comparisons / 26 budgeted quotation calls. Existing transactional provider-minute reservation remains authoritative. Partial results are explicitly flagged when the budget is reached.
-- Full source/Store fingerprints are checked after generation, every 15 seconds while results are visible, and before Review. A failed check disables review and clears the selected comparison. Date, window, pickup and planning edits clear recommendations. Quote expiry disables review independently.
+- Full source/Store fingerprints are checked after generation, every 15 seconds while results are visible, and before Review. A failed check disables review and clears the selected comparison. Polling stops for empty results, after all quotes expire, or after a failed/stale check. Date, window, pickup and planning edits clear recommendations. Quote expiry disables review independently.
 - This is a bounded shortlist, not an exhaustive packing optimum. Groups may overlap; no simultaneous dispatch plan is created.
 
 ## Validation and limitations
