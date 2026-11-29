@@ -1,3 +1,4 @@
+import StoreOverrideAuthorization from './StoreOverrideAuthorization';
 import {usePosPromotions} from './usePosPromotions';
 import ManualDiscountControl, {previewPosDiscount, type ManualDiscount} from './ManualDiscountControl';
 import WeeklyPosPaymentActions, { type WeeklyLinkProvider } from './WeeklyPosPaymentActions';
@@ -530,7 +531,7 @@ export default function ManualPosOrders({
             <PasteOrderButton workspaceId={workspaceId} storeId={storeId} slug={slug} products={posProducts} sets={sets} disabled={busy} onApply={pasted=>{setDraft(pasted);setFeeMode(pasted.deliveryFeeOverride?'manual':'estimate');setDeliveryQuote(null);}} />
             </div><details className="manual-order-guidance"><summary>Order guidance</summary><p className="manual-muted">
               Save as Pending Payment. Confirm only after payment is actually
-              received. {posFullAccess ? "Owner and Manager can record any fulfilment date and time, including special school deliveries outside Delivery Hours and historical orders. Record the agreed arrangement in remarks." : "Preorders start tomorrow; immediate Walk-in stays available under Add Order."} Choose store delivery for a quote or use customer-arranged delivery.
+              received. {posFullAccess ? "Owners can confirm special dates and hours with an audit reason. Managers need explicit Store authorization for operational overrides. Provider restrictions still apply." : "Preorders start tomorrow; immediate Walk-in stays available under Add Order."} Choose store delivery for a quote or use customer-arranged delivery.
             </p></details>
             <div className="manual-workspace-grid"><div className="manual-workspace-left">
             <fieldset disabled={busy} className="manual-section manual-grid manual-customer-fields">
@@ -1156,6 +1157,7 @@ export default function ManualPosOrders({
                   <label>Audit reason / agreed fee reference<input disabled={busy} maxLength={240} value={draft.deliveryFeeOverride?.reason || ''} onChange={e => setDraft({ ...draft, deliveryFeeOverride: { amount: draft.deliveryFeeOverride?.amount ?? NaN, reason: e.target.value } })} /></label>
                 </>}
               </fieldset>}
+              <StoreOverrideAuthorization workspaceId={workspaceId} storeId={storeId} />
               <ManualDiscountControl value={draft.manualDiscount} onChange={manualDiscount=>setDraft({...draft,manualDiscount})} items={preview.rows.map(row=>row.pricingItem)} authorized={posFullAccess && currency==="MYR"} promotions={promotionState.promotions} now={promotionState.now} disabled={busy || !promotionState.ready || preview.totalMinor===null} />
               {!promotionState.ready && <p role="status">{promotionState.error || "Loading automatic promotion pricing…"}</p>}
               {discountPreview.error && <p role="alert">{discountPreview.error}</p>}

@@ -1,9 +1,9 @@
+import { operationalAccess, operationalWarnings, confirmOperationalOverride, assertFutureOperationalSlot, hasOperationalBooking } from './storeOperationalOverrides.js';
+import { deliveryTripIdentity } from './deliveryTripIdentity.js';
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { assertOperator } from './externalPosOrders.js';
 import { canonicalFulfilmentDestination, canonicalFulfilmentView, normalizeDeliveryPhone } from './storeFulfilmentCanonical.js';
-import { isDeliveryTimeWithinHours } from './deliveryTimePolicy.js';
-import { getPickupTimeSlots } from './storePaymentsCore.js';
 
 const fail = (message, code = 'invalid-argument') => { throw new HttpsError(code, message); };
 const id = value => typeof value === 'string' && /^[\w-]{1,150}$/.test(value);
@@ -17,9 +17,6 @@ const assertKeys = (value, allowed) => {
   if (!value || typeof value !== 'object' || Array.isArray(value)
     || Object.keys(value).some(key => !allowed.includes(key))) fail('Unsupported order edit field.');
 };
-const bookingBlocksEdit = operation => Boolean(operation?.providerOrder?.orderId || operation?.providerOrder?.driverId || operation?.providerOrder?.shareLink)
-  || ![undefined, '', 'not_requested'].includes(operation?.dispatch?.status)
-  || ![undefined, '', 'not_started'].includes(operation?.lifecycle?.state);
 
 function assertEditable(order) {
   if (order.weeklyDayPos && order.payment?.status !== 'paid') fail('Cancel the pending Weekly POS order before changing it.', 'failed-precondition');
@@ -32,8 +29,7 @@ function assertEditable(order) {
 function editableSlots(order, now) {
   if (!order.fulfilments?.length && (order.weeklyFulfilments?.length
     || order.items?.some(item => item.weeklyPlanSnapshot || item.healthyLunchSnapshot?.date))) return [];
-  const bookingLocked = order.activeFulfilmentDeliveries === true || bookingBlocksEdit(order.delivery)
-    || Object.values(order.fulfilmentOperations || {}).some(bookingBlocksEdit);
+  const bookingLocked = hasOperationalBooking(order);
   return (order.fulfilments?.length ? order.fulfilments : [null]).flatMap(day => {
     const view = canonicalFulfilmentView(order, day);
     if (!view.date || (view.method === 'delivery' && order.delivery?.fulfilmentMode === 'instant')) return [];
@@ -53,20 +49,32 @@ function isFutureSlot(slot, time, now) {
     && Number.isFinite(instant.getTime()) && instant.getTime() > now.getTime();
 }
 
-export function validateConfirmedSlotTime(store, slot, time, now) {
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) fail('Choose a valid time.');
-  if (!isFutureSlot(slot, time, now)) fail('Choose a future fulfilment time.');
-  if (slot.method === 'delivery') {
-    const hours = store.delivery?.fulfilment?.preOrder?.deliveryHours || { from: '00:00', to: '23:59' };
-    if (!isDeliveryTimeWithinHours(time, hours)) fail('Choose a delivery time within the configured delivery hours.');
-  } else if (!getPickupTimeSlots(store, slot.date, now).includes(time)) {
-    fail('Choose an available pickup time for the original date.');
-  }
+async function manageStoreOverridePermission({ db, uid, input }) {
+  assertKeys(input, ['action', 'storeId', 'workspaceId', 'managerOverrides', 'permissionRevision', 'override']);
+  if (!id(input.storeId) || !id(input.workspaceId)) fail('Choose a valid Store.');
+  return db.runTransaction(async tx => {
+    const store = (await tx.get(db.collection('stores').doc(input.storeId))).data();
+    if (!store || store.workspaceId !== input.workspaceId) fail('Store ownership mismatch.', 'permission-denied');
+    const access = await operationalAccess({ db, uid, workspaceId: input.workspaceId, storeId: input.storeId, transaction: tx });
+    if (input.managerOverrides !== undefined) {
+      if (!access.owner) fail('Only an Owner can authorize Manager overrides.', 'permission-denied');
+      if (typeof input.managerOverrides !== 'boolean' || input.permissionRevision !== access.revision) fail('Authorization changed. Reload the Store.', 'failed-precondition');
+      const reason = clean(input.override?.reason, 500, 'authorization reason', 1);
+      if (input.override?.confirmed !== true) fail('Confirm the authorization change.');
+      tx.set(access.ref, { managerOverrides: input.managerOverrides, actor: uid, at: FieldValue.serverTimestamp() });
+      tx.create(access.ref.collection('editAudit').doc(), { actor: uid, at: FieldValue.serverTimestamp(), reason,
+        changes: [{ field: 'Store Manager operational overrides', before: String(access.managerOverrides), after: String(input.managerOverrides) }] });
+      return { changed: true };
+    }
+    return { canOverride: access.canOverride, canManageOverrides: access.owner,
+      managerOverrides: access.managerOverrides, permissionRevision: access.revision };
+  });
 }
 
 export async function editStoreOrder({ db, uid, input, now = new Date() }) {
   if (!uid) fail('Sign in to edit orders.', 'unauthenticated');
-  assertKeys(input, ['orderId', 'revision', 'changes']);
+  if (input?.action === 'permissions') return manageStoreOverridePermission({ db, uid, input });
+  assertKeys(input, ['orderId', 'revision', 'changes', 'override', 'financialReviewConfirmed', 'managerOverrides', 'permissionRevision']);
   if (!id(input.orderId)) fail('Choose a valid order.');
   const ref = db.collection('storeOrders').doc(input.orderId);
   const privateRef = ref.collection('editPrivate').doc('notes');
@@ -77,13 +85,25 @@ export async function editStoreOrder({ db, uid, input, now = new Date() }) {
     if (!order) fail('Order not found.', 'not-found');
     await assertOperator({ db, uid, workspaceId: order.workspaceId, financial: true, transaction: tx });
     assertEditable(order);
+    const access = await operationalAccess({ db, uid, workspaceId: order.workspaceId, storeId: order.storeId, transaction: tx });
     const privateNotes = (await tx.get(privateRef)).data()?.notes || '';
     const revision = snap.updateTime.valueOf();
     const slots = editableSlots(order, now);
     const customerRemarks = order.customerRemarks ?? (order.orderSource === 'online' && !order.manualOrder && !order.externalOrder ? order.notes || '' : '');
+    if (input.managerOverrides !== undefined) {
+      if (!access.owner) fail('Only an Owner can authorize Manager overrides.', 'permission-denied');
+      if (typeof input.managerOverrides !== 'boolean' || input.changes !== undefined || input.revision !== revision
+        || input.permissionRevision !== access.revision) fail('Authorization changed. Reopen the editor.', 'failed-precondition');
+      const reason = clean(input.override?.reason, 500, 'authorization reason', 1);
+      if (input.override?.confirmed !== true) fail('Confirm the authorization change.');
+      tx.set(access.ref, { managerOverrides: input.managerOverrides, actor: uid, at: FieldValue.serverTimestamp() });
+      tx.create(audit.doc(), { actor: uid, at: FieldValue.serverTimestamp(), reason,
+        changes: [{ field: 'Store Manager operational overrides', before: String(access.managerOverrides), after: String(input.managerOverrides) }] });
+      return { changed: true };
+    }
     if (input.changes === undefined) {
       const history = await tx.get(audit.orderBy('at', 'desc').limit(10));
-      return { revision, customerName: order.customerName || '', phone: order.phone || '', customerRemarks, internalNotes: privateNotes, slots,
+      return { revision, canOverride: access.canOverride, canManageOverrides: access.owner, managerOverrides: access.managerOverrides, permissionRevision: access.revision, customerName: order.customerName || '', phone: order.phone || '', customerRemarks, internalNotes: privateNotes, slots,
         audit: history.docs.map(doc => {
           const { at, ...entry } = doc.data();
           return { id: doc.id, ...entry, at: at.toDate().toISOString() };
@@ -94,6 +114,7 @@ export async function editStoreOrder({ db, uid, input, now = new Date() }) {
     assertKeys(changes, ['customerName', 'phone', 'customerRemarks', 'internalNotes', 'slots']);
     const patch = {};
     const diff = [];
+    const warnings = [];
     function record(field, before, after) {
       if (before === after) return false;
       diff.push({ field, before, after });
@@ -115,32 +136,40 @@ export async function editStoreOrder({ db, uid, input, now = new Date() }) {
       const store = (await tx.get(db.collection('stores').doc(order.storeId))).data();
       if (!store || store.workspaceId !== order.workspaceId) fail('Store settings are unavailable.', 'failed-precondition');
       for (const edit of changes.slots) {
-        assertKeys(edit, ['id', 'time', 'address']);
+        assertKeys(edit, ['id', 'date', 'time', 'address']);
         const slot = slots.find(slot => slot.id === edit.id);
         if (!slot) fail('Choose a valid order slot.');
+        const date = 'date' in edit ? clean(edit.date, 10, 'date', 10) : slot.date;
         const time = 'time' in edit ? clean(edit.time, 5, 'time', 5) : slot.time;
         const address = 'address' in edit ? clean(edit.address, 500, 'delivery address', 5) : slot.address;
         if ('address' in edit && slot.method !== 'delivery') fail('Only delivery orders have a delivery address.');
+        const dateChanged = record(`${slot.date} ${slot.id} date`, slot.date, date);
         const timeChanged = record(`${slot.date} ${slot.id} time`, slot.time, time);
         const addressChanged = record(`${slot.date} ${slot.id} address`, slot.address, address);
-        if ((timeChanged || addressChanged) && slot.blocked) fail('This fulfilment is locked. Coordinate any delivery changes manually.', 'failed-precondition');
-        if (timeChanged) {
-          validateConfirmedSlotTime(store, slot, time, now);
+        if ((dateChanged || timeChanged || addressChanged) && slot.blocked) fail('This fulfilment is locked. Coordinate any delivery changes manually.', 'failed-precondition');
+        if (dateChanged || timeChanged) {
+          assertFutureOperationalSlot(store, { ...slot, date, time }, now);
+          warnings.push(...operationalWarnings(store, { ...slot, date, time }, now, { changedDate: dateChanged }));
+          if (dateChanged && !access.canOverride) fail('An Owner must authorize Manager rescheduling for this Store.', 'permission-denied');
           if ((patch.fulfilments || order.fulfilments || []).some(day => day.id !== slot.id
-            && day.date === slot.date && day.time === time && day.method === slot.method)) {
-            fail('Another fulfilment already uses this time on the original date.');
-          }
+            && day.date === date && day.time === time && day.method === slot.method)) fail('Another fulfilment already uses this date and time.');
         }
         if (addressChanged) {
           if (!/[\p{L}\p{N}]/u.test(address) || /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/.test(address)) {
             fail('Enter a valid delivery address.');
           }
+          if (input.financialReviewConfirmed !== true) fail('Confirm financial review of the original delivery fee before changing the address.', 'failed-precondition');
           patch.deliveryFeeReviewRequired = true;
+          diff.push({ field: `${slot.id} delivery fee review`, before: '', after: 'Financial review confirmed; original paid fee preserved, follow-up review required' });
         }
-        if (!timeChanged && !addressChanged) continue;
+        if (!dateChanged && !timeChanged && !addressChanged) continue;
         if (order.fulfilments?.length) {
           patch.fulfilments = (patch.fulfilments || order.fulfilments).map(day => day.id === slot.id ? {
-            ...day, ...(timeChanged ? { time } : {}),
+            ...day, ...(dateChanged ? { date } : {}), ...(timeChanged ? { time,
+              ...(day.requestedTimes ? { requestedTimes: [time] } : {}),
+              ...(day.allocations ? { allocations: day.allocations.map(allocation => ({ ...allocation, ...('requestedTime' in allocation ? { requestedTime: time } : {}) })) } : {})
+            } : {}),
+            ...(day.tripId && (dateChanged || addressChanged) ? { tripId: deliveryTripIdentity({ date, destination: { formattedAddress: address }, deliverySession: day.deliverySession }) } : {}),
             ...(addressChanged ? {
               ...(order.manualOrder ? { notes: address } : {}),
               destination: {
@@ -150,9 +179,10 @@ export async function editStoreOrder({ db, uid, input, now = new Date() }) {
             } : {})
           } : day);
         } else if (slot.method === 'pickup') {
-          patch.pickupTime = time;
+          if (dateChanged) patch.pickupDate = date;
+          if (timeChanged) patch.pickupTime = time;
         } else {
-          if (timeChanged) patch['delivery.schedule'] = { ...order.delivery?.schedule, date: slot.date, time };
+          if (dateChanged || timeChanged) patch['delivery.schedule'] = { ...order.delivery?.schedule, date, time, timeZone: 'Asia/Kuala_Lumpur' };
           if (addressChanged) {
             const { latitude, longitude, ...recipient } = order.delivery?.recipient || {};
             patch['delivery.recipient'] = { ...recipient, address };
@@ -160,11 +190,16 @@ export async function editStoreOrder({ db, uid, input, now = new Date() }) {
         }
       }
     }
+    if (patch.fulfilments) {
+      const trips = patch.fulfilments.map(day => day.tripId).filter(Boolean);
+      if (new Set(trips).size !== trips.length) fail('This reschedule would merge delivery trips. Use separate explicit sessions.');
+    }
+    const override = confirmOperationalOverride(access, warnings, input.override);
     if (!diff.length) return { changed: false };
     const { internalNotes, ...publicPatch } = patch;
     if (internalNotes !== undefined) tx.set(privateRef, { notes: internalNotes });
     tx.update(ref, { ...publicPatch, updatedAt: now.toISOString() });
-    tx.create(audit.doc(), { actor: uid, at: FieldValue.serverTimestamp(), changes: diff });
+    tx.create(audit.doc(), { actor: uid, at: FieldValue.serverTimestamp(), changes: diff, ...(override || {}) });
     tx.create(db.collection('storeOrderTimeline').doc(), {
       orderId: ref.id, workspaceId: order.workspaceId, storeId: order.storeId,
       type: 'fulfilment_status', label: 'Order details edited', actingUserId: uid, createdAt: FieldValue.serverTimestamp()

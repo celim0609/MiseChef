@@ -397,6 +397,7 @@ test('manual multi-day order transactions serialize duplicate saves, edits, paym
     {selection:{productId:'burrito',selectedOptions:[]},quantity:2,date:'2026-10-20',time:'12:00',method:'pickup'},
     {custom:{name:'Off-menu soup',unitPrice:5,savePrivate:true},quantity:1,date:'2026-10-20',time:'12:00',method:'pickup',notes:'No salt'}]};
   await db.collection('workspaces').doc(workspaceId).set({ownerId:uid,subscriptionPlan:'professional',subscriptionStatus:'active'});
+  await db.collection('stores').doc(workspaceId).set(store);
   try {
     const args={db,uid,input,now,loadCheckout:async()=>({store,products,optionGroups:[],sets:[]})};
     const results=await Promise.all([saveManualPosOrder(args),saveManualPosOrder(args)]);
@@ -585,7 +586,7 @@ test('manual store delivery saves a server quotation into pending totals and con
  try {
   await db.collection('workspaces').doc(workspaceId).set({ownerId:uid,subscriptionPlan:'professional',subscriptionStatus:'active'});
   await db.collection('stores').doc(workspaceId).set({workspaceId,slug:workspaceId,name:'Disposable manual delivery Store',currency:'MYR',pickupLocations:[{id:'counter',name:'Counter',address:'QA pickup'}],delivery:{enabled:true,provider:'lalamove',environment:'sandbox',market:'MY',serviceType:'MOTORCYCLE',pickup:{address:'QA pickup',latitude:'4.6',longitude:'101.1'},freeDelivery:{enabled:false}}});
-  const input={workspaceId,storeId:workspaceId,slug:workspaceId,source:'whatsapp',customerName:'Disposable QA',phone:'',notes:'',requestId:'manual-quoted-request-12345',manualPos:true,lines:[{custom:{name:'QA custom meal',unitPrice:12},quantity:2,date:'2099-01-01',time:'00:01',method:'delivery',deliveryArrangement:'store',deliveryAddress:'QA unit 2',destination:{placeId:'qa-place',formattedAddress:'QA unit 2',latitude:'0',longitude:'0'},notes:''}]};
+  const input={override:{confirmed:true,reason:'Agreed QA special schedule'},workspaceId,storeId:workspaceId,slug:workspaceId,source:'whatsapp',customerName:'Disposable QA',phone:'',notes:'',requestId:'manual-quoted-request-12345',manualPos:true,lines:[{custom:{name:'QA custom meal',unitPrice:12},quantity:2,date:'2099-01-01',time:'00:01',method:'delivery',deliveryArrangement:'store',deliveryAddress:'QA unit 2',destination:{placeId:'qa-place',formattedAddress:'QA unit 2',latitude:'0',longitude:'0'},notes:''}]};
   let bookings=0;
   const provider={environment:'sandbox',createQuote:async()=>({quotationId:'qa-quote',expiresAt:new Date(Date.now()+300000).toISOString(),serviceType:'MOTORCYCLE',priceBreakdown:{total:9.5,currency:'MYR'},stops:[]}),createOrder:()=>{bookings++;}};
   const quote=await createPosDeliveryQuote({db,uid,input,provider,authorize:assertOperator,loadCheckout:loadStoreCheckoutData,buildItems:buildManualOrder,normalizeInput:manualDeliveryInput,resolvePlace:async()=>({latitude:4.61,longitude:101.11})});
@@ -610,7 +611,7 @@ test('POS cancel and soft-delete enforce roles, preserve financial/provider reco
   await db.collection('workspaces').doc(workspaceId).set({ownerId:owner,subscriptionPlan:'professional',subscriptionStatus:'active'});
   await db.collection('stores').doc(workspaceId).set(store);
   for(const [userId,role]of[[manager,'Manager'],[chef,'Chef']])await db.collection('workspaceMembers').doc(`${workspaceId}_${userId}`).set({workspaceId,userId,status:'Active',role});
-  const create=async suffix=>saveManualPosOrder({db,uid:owner,loadCheckout:async()=>({store,products:[],sets:[],optionGroups:[]}),input:{workspaceId,storeId:workspaceId,slug:workspaceId,source:'whatsapp',customerName:'Disposable QA',requestId:`pos-management-${suffix}-123456`,lines:[{custom:{name:'QA meal',unitPrice:12},quantity:2,date:'2020-01-01',time:'00:01',method:'pickup',notes:''}]}});
+  const create=async suffix=>saveManualPosOrder({db,uid:owner,loadCheckout:async()=>({store,products:[],sets:[],optionGroups:[]}),input:{override:{confirmed:true,reason:'Historical QA schedule'},workspaceId,storeId:workspaceId,slug:workspaceId,source:'whatsapp',customerName:'Disposable QA',requestId:`pos-management-${suffix}-123456`,lines:[{custom:{name:'QA meal',unitPrice:12},quantity:2,date:'2020-01-01',time:'00:01',method:'pickup',notes:''}]}});
   const paid=await create('paid'),unpaid=await create('unpaid'),cancelled=await create('cancelled');
   await confirmManualPosPayment({db,uid:owner,input:{orderId:paid.orderId,received:true,expectedRevision:1,amountMinor:2400,method:'cash',reference:'Disposable synthetic QA'}});
   const paidRef=db.collection('storeOrders').doc(paid.orderId),before=(await paidRef.get()).data();
@@ -663,7 +664,7 @@ test('Phase 1 edits preserve paid multi-day snapshots and keep the audit private
       destination: { formattedAddress: 'Original synthetic address', latitude: '4.5', longitude: '101.1', deliveryInstructions: 'Ring bell' }
     }))
   };
-  const edit = (uid, input = {}) => editStoreOrder({ db, uid, now, input: { orderId: ref.id, ...input } });
+  const edit = (uid, input = {}) => editStoreOrder({ db, uid, now, input: { orderId: ref.id, financialReviewConfirmed: true, ...input } });
   try {
     await db.collection('workspaces').doc(workspaceId).set({ ownerId, subscriptionPlan: 'professional', subscriptionStatus: 'active' });
     await db.collection('stores').doc(workspaceId).set({ workspaceId, country: 'MY' });
@@ -676,7 +677,7 @@ test('Phase 1 edits preserve paid multi-day snapshots and keep the audit private
     await assert.rejects(edit('unrelated-user'), { code: 'permission-denied' });
     const { revision } = await edit(ownerId);
     await assert.rejects(edit(managerId, { revision, changes: { total: 0 } }), { code: 'invalid-argument' });
-    await assert.rejects(edit(managerId, { revision, changes: { slots: [{ id: 'slot-0', date: '2026-08-26' }] } }), { code: 'invalid-argument' });
+    await assert.rejects(edit(managerId, { revision, changes: { slots: [{ id: 'slot-0', date: '2026-02-30' }] } }), { code: 'invalid-argument' });
     await assert.rejects(edit(managerId, { revision, changes: { slots: [{ id: 'slot-0', time: '99:99' }] } }), { code: 'invalid-argument' });
     await edit(managerId, { revision, changes: {
       customerName: 'Updated name', phone: '0191234567', customerRemarks: 'Pack separately', internalNotes: 'Staff only',
@@ -893,7 +894,7 @@ test('Weekly POS custom fulfilment and Stripe lifecycle retain one immutable pen
         productType: 'weekly_meal_plan', price: 100, available: true, weeklyMenuVersion: 2,
         weeklyWeeks: { week1: { startMonday: '2026-11-16', meals: Object.fromEntries(['mon','tue','wed','thu','fri'].map(day => [day, meal])) } } }),
     ]);
-    const input = { workspaceId, storeId: workspaceId, slug: workspaceId, source: 'walk_in', weeklyDayPos: true,
+    const input = { override:{confirmed:true,reason:'Agreed Weekly POS schedule'}, workspaceId, storeId: workspaceId, slug: workspaceId, source: 'walk_in', weeklyDayPos: true,
       requestId: 'weekly-stripe-order-123', customerName: 'Test Customer', expectedSubtotalMinor: 4400,
       lines: [{ selection, quantity: 2, date: serviceDate, time: '12:30', method: 'pickup' }] };
     const save = (uid, order = input) => saveManualPosOrder({ db, uid, input: order, now });
@@ -964,7 +965,8 @@ test('Weekly POS custom fulfilment and Stripe lifecycle retain one immutable pen
     assert.equal((await db.collection('storeOrderTimeline').where('orderId', '==', orderId).where('type', '==', 'payment_received').get()).size, 1);
 
     const manualInput = { ...input, requestId: 'weekly-manual-order-123', lines: [{ ...input.lines[0], date: '2026-11-22' }] };
-    const pendingManual = await save(manager, manualInput);
+    await db.collection('stores').doc(workspaceId).collection('orderManagement').doc('permissions').set({managerOverrides:true});
+    const pendingManual = await save(manager, {...manualInput,override:{confirmed:true,reason:'Agreed Sunday QA schedule'}});
     await confirmManualPosPayment({ db, uid: owner, now, input: { orderId: pendingManual.orderId,
       expectedRevision: 1, received: true, amountMinor: 4400, method: 'cash', reference: 'Sunday cash receipt' } });
     const manualOrder = (await db.collection('storeOrders').doc(pendingManual.orderId).get()).data();
@@ -1299,7 +1301,8 @@ test('Add Order ordinary and mixed carts preserve snapshots with historical isol
       input: { ...past, historicalReason: 'Ordinary historical product', expectedSubtotalMinor: 3600 } });
     assert.equal(ordinaryArchive.historical, true);
     assert.equal((await db.collection('storeProducts').doc(planId).get()).data().available, false);
-    const pending = { ...base, posAddOrder: true, requestId: 'ordinary-pending-request-1234', expectedSubtotalMinor: 3600,
+    await db.collection('stores').doc(workspaceId).collection('orderManagement').doc('permissions').set({managerOverrides:true});
+    const pending = { ...base, override:{confirmed:true,reason:'Agreed QA same-day order'}, posAddOrder: true, requestId: 'ordinary-pending-request-1234', expectedSubtotalMinor: 3600,
       lines: [{ selection: burger, quantity: 2, date: '2026-11-21', time: '12:00', method: 'pickup', notes: '' }] };
     await assert.rejects(saveManualPosOrder({ db, uid: staff, input: pending, now }), /Only Owner or Manager/);
     const results = await Promise.all([1, 2].map(() => saveManualPosOrder({ db, uid: manager, input: pending, now })));
@@ -1390,4 +1393,98 @@ test('confirmed order edits after cutoff preserve paid weekly and mixed past/fut
     await save({ customerRemarks: 'Legacy weekly remarks' });
     assert.deepEqual((await ref.get()).data().weeklyFulfilments, fulfilments);
   } finally { await deleteApp(app); }
+});
+
+test('Owner delegates Store overrides explicitly; paid rescheduling, financial review and revocation are server enforced', async () => {
+  const { editStoreOrder } = await import('../functions/storeOrderEdits.js');
+  const { saveManualPosOrder } = await import('../functions/manualPosOrders.js');
+  const { initializeTestEnvironment, assertFails } = await import('@firebase/rules-unit-testing');
+  const { doc, setDoc, getDoc } = await import('firebase/firestore');
+  const projectId = 'demo-misechef-store-payment-rules';
+  const app = initializeApp({ projectId }, 'owner-operational-overrides');
+  const env = await initializeTestEnvironment({projectId});
+  const db = getFirestore(app), workspaceId = 'qa-owner-operational-overrides';
+  const owner = `${workspaceId}-owner`, manager = `${workspaceId}-manager`, chef = `${workspaceId}-chef`;
+  const ref = db.collection('storeOrders').doc(workspaceId);
+  const now = new Date('2026-11-29T15:34:00Z');
+  const confirmation = {confirmed:true, reason:'Agreed school delivery outside normal hours'};
+  const original = {workspaceId, storeId:workspaceId, orderSource:'online', fulfilmentStatus:'New', fulfilmentMethod:'delivery',
+    customerName:'Synthetic customer', total:42, totals:{grandTotal:42}, payment:{status:'paid',amountMinor:4200},
+    items:[{weeklyPlanSnapshot:{startMonday:'2026-11-30'},lineTotal:30}], deliveryPricingSnapshot:{total:12},
+    fulfilments:[{id:'future',date:'2026-11-30',time:'17:30',method:'delivery',allocations:[{itemIndex:0,quantity:1}],
+      destination:{formattedAddress:'Synthetic address',latitude:'4.5',longitude:'101.1'}}]};
+  const store = {id:workspaceId, workspaceId, name:'Synthetic override Store', country:'MY', currency:'MYR', orderDays:[], earliestPickupDays:1,
+    orderCutoffTime:'17:00', delivery:{fulfilment:{preOrder:{enabled:true,earliestDays:1,orderDays:[],deliveryHours:{from:'09:00',to:'18:00'}}}}};
+  const edit = (uid, input = {}) => editStoreOrder({db,uid,now,input:{orderId:ref.id,...input}});
+  const save = async (uid, changes, extra={}) => edit(uid,{revision:(await edit(uid)).revision,changes,...extra});
+  const permissionRef = db.collection('stores').doc(workspaceId).collection('orderManagement').doc('permissions');
+  async function delegate(enabled) {
+    const details = await edit(owner);
+    return edit(owner,{revision:details.revision,permissionRevision:details.permissionRevision,managerOverrides:enabled,override:confirmation});
+  }
+  try {
+    await db.collection('workspaces').doc(workspaceId).set({ownerId:owner,subscriptionPlan:'professional',subscriptionStatus:'active'});
+    for (const [uid,role] of [[manager,'Manager'],[chef,'Chef']]) await db.collection('workspaceMembers').doc(`${workspaceId}_${uid}`).set({userId:uid,workspaceId,role,status:'Active'});
+    await db.collection('stores').doc(workspaceId).set(store);
+    const policyInput = {action:'permissions',workspaceId,storeId:workspaceId};
+    const policyState = await editStoreOrder({db,uid:owner,input:policyInput,now});
+    assert.equal(policyState.canManageOverrides,true);
+    await assert.rejects(editStoreOrder({db,uid:manager,input:{...policyInput,managerOverrides:true,permissionRevision:policyState.permissionRevision,override:confirmation},now}),{code:'permission-denied'});
+    await editStoreOrder({db,uid:owner,input:{...policyInput,managerOverrides:false,permissionRevision:policyState.permissionRevision,override:confirmation},now});
+    assert.equal((await permissionRef.collection('editAudit').get()).size,1);
+    await ref.set(original);
+    assert.equal((await edit(owner)).canOverride,true);
+    assert.equal((await edit(manager)).canOverride,false);
+    await assert.rejects(edit(chef),{code:'permission-denied'});
+    await save(manager,{customerRemarks:'No date revalidation'});
+    await save(manager,{slots:[{id:'future',time:'17:45'}]});
+    await assert.rejects(save(manager,{slots:[{id:'future',date:'2026-12-01'}]},{override:confirmation}),{code:'permission-denied'});
+    await assert.rejects(save(owner,{slots:[{id:'future',date:'2026-12-01',time:'22:00'}]}),e=>e.details.kind==='operational-override');
+    await save(owner,{slots:[{id:'future',date:'2026-12-01',time:'22:00'}]},{override:confirmation});
+    await assert.rejects(save(owner,{slots:[{id:'future',date:'2026-02-30'}]},{override:confirmation}),{code:'invalid-argument'});
+    await assert.rejects(save(owner,{slots:[{id:'future',date:'2026-11-28'}]},{override:confirmation}),{code:'invalid-argument'});
+    await delegate(true);
+    assert.equal((await edit(manager)).canOverride,true);
+    const details = await edit(manager);
+    await assert.rejects(edit(manager,{revision:details.revision,permissionRevision:details.permissionRevision,managerOverrides:true,override:confirmation}),{code:'permission-denied'});
+    await save(manager,{slots:[{id:'future',date:'2026-12-02',time:'23:00'}]},{override:confirmation});
+    await assert.rejects(save(manager,{slots:[{id:'future',address:'New synthetic address'}]}),/financial review/);
+    await save(manager,{slots:[{id:'future',address:'New synthetic address'}]},{financialReviewConfirmed:true});
+    const saved = (await ref.get()).data();
+    assert.equal(saved.deliveryFeeReviewRequired,true);
+    assert.equal(saved.fulfilments[0].destination.latitude,undefined);
+    for (const field of ['payment','total','totals','items','deliveryPricingSnapshot']) assert.deepEqual(saved[field],original[field]);
+    const audit = (await ref.collection('editAudit').get()).docs.map(d=>d.data());
+    const overridden = audit.filter(entry=>entry.reason===confirmation.reason && entry.warnings?.length);
+    assert.equal(overridden.length,2);
+    assert.ok(overridden.every(entry=>entry.actor && entry.at && entry.changes.some(change=>change.before!==change.after)));
+    // Direct writes cannot self-authorize, even for Owner. Only the audited callable may delegate.
+    for (const uid of [owner,manager]) {
+      const client = env.authenticatedContext(uid).firestore();
+      await assertFails(setDoc(doc(client,permissionRef.path),{managerOverrides:true}));
+      await assertFails(getDoc(doc(client,permissionRef.path)));
+    }
+    await delegate(false);
+    await assert.rejects(save(manager,{slots:[{id:'future',time:'22:00'}]},{override:confirmation}),{code:'permission-denied'});
+    await ref.update({fulfilmentOperations:{future:{dispatch:{status:'outcome_unknown'}}}});
+    await assert.rejects(save(owner,{slots:[{id:'future',date:'2026-12-03'}]},{override:confirmation}),{code:'failed-precondition'});
+    await save(owner,{customerRemarks:'Metadata with booking retained'});
+    // Manual POS uses the same private Store delegation, confirmation and audit.
+    const manual = {workspaceId,storeId:workspaceId,slug:workspaceId,source:'phone',requestId:'override-manual-12345678',
+      customerName:'Synthetic customer',lines:[{custom:{name:'Synthetic special',unitPrice:12},quantity:1,
+        date:'2026-12-03',time:'23:00',method:'pickup',notes:''}]};
+    const create = (uid,extra={}) => saveManualPosOrder({db,uid,now,input:{...manual,...extra},loadCheckout:async()=>({store,products:[],sets:[],optionGroups:[]})});
+    await assert.rejects(create(manager,{override:confirmation}),{code:'permission-denied'});
+    await assert.rejects(create(owner),e=>e.details.kind==='operational-override');
+    await delegate(true);
+    const created = await create(manager,{override:confirmation});
+    assert.equal((await create(manager,{override:confirmation})).duplicate,true);
+    const manualRef = db.collection('storeOrders').doc(created.orderId);
+    assert.equal((await manualRef.get()).data().payment.status,'pending');
+    const log = (await manualRef.collection('editAudit').get()).docs[0].data();
+    assert.equal(log.reason,confirmation.reason); assert.equal(log.actor,manager); assert.ok(log.at);
+    assert.equal(log.changes[0].before,'[]');
+    await manualRef.update({'payment.status':'paid'});
+    await assert.rejects(create(owner,{orderId:created.orderId,expectedRevision:1,requestId:'override-paid-edit-123456',override:confirmation}),/Only pending manual/);
+  } finally {await env.cleanup(); await deleteApp(app);}
 });

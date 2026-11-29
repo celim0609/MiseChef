@@ -1,3 +1,4 @@
+import { withOperationalOverride } from '../confirmOperationalOverride';
 import {
   collection,
   doc,
@@ -207,7 +208,7 @@ export const storeOrderService = {
   },
   async saveManualPosOrder(order: Record<string, unknown>) {
     if (!functions) throw new Error('Store ordering is unavailable.');
-    return (await httpsCallable<{order: Record<string, unknown>}, {orderId: string}>(functions, 'saveStoreManualPosOrder')({order})).data;
+    return withOperationalOverride(async override => (await httpsCallable<{order: Record<string, unknown>}, {orderId: string}>(functions!, 'saveStoreManualPosOrder')({order: { ...order, ...(override ? { override } : {}) }})).data);
   },
   async weeklyPosPaymentProviders(storeId: string) {
     if (!functions) return [];

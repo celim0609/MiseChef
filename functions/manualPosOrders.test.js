@@ -50,6 +50,7 @@ const line = (id, date, quantity = 1) => ({
   notes: "",
 });
 const input = () => ({
+  override: { confirmed: true, reason: "Agreed special fulfilment for QA" },
   slug: "gg",
   storeId: "s",
   workspaceId: "s",
@@ -246,7 +247,7 @@ test("Owner set quantity 40 keeps the configured set price and allocation", () =
 });
 // Transactional fake persists dotted updates and rejects duplicate creates, exercising retries.
 function database(initial = {}) {
-  const docs = structuredClone(initial);
+  const docs = structuredClone({ "stores/s": store, ...initial });
   const writes = [];
   let auto = 0;
   const ref = (name, id = `auto${++auto}`) => ({
@@ -352,6 +353,7 @@ test("manual save bounds closed transaction retries and preserves other invalid 
 test("saved Owner and Manager Custom Items above 20 use canonical prices; staff and cross-store requests fail", async () => {
   const { db, docs } = database({
     "workspaces/s": workspace,
+    "stores/s/orderManagement/permissions": { managerOverrides: true },
     "workspaceMembers/s_manager": { workspaceId: "s", userId: "manager", status: "Active", role: "Manager" },
     "workspaceMembers/s_chef": { workspaceId: "s", userId: "chef", status: "Active", role: "Chef" },
     "workspaceMembers/s_inactive": { workspaceId: "s", userId: "inactive", status: "Inactive", role: "Manager" },
@@ -374,7 +376,8 @@ test("Owner and Manager manual orders load unpublished same-store products for q
     for (const quantity of [21, 40, 100, 200]) {
       const { db, docs } = database({
         "workspaces/s": workspace,
-        "workspaceMembers/s_manager": { workspaceId: "s", userId: "manager", status: "Active", role: "Manager" },
+        "stores/s/orderManagement/permissions": { managerOverrides: true },
+    "workspaceMembers/s_manager": { workspaceId: "s", userId: "manager", status: "Active", role: "Manager" },
       });
       const calls = [];
       const result = await saveManualPosOrder({
@@ -396,6 +399,7 @@ test("Manager manual order accepts a hidden Weekly Menu with five fulfilments", 
   const plan = { ...products[0], id: "hidden-week", available: false, price: 60, productType: "weekly_meal_plan", weeklyMeals: Object.fromEntries(days.map(day => [day, day])) };
   const { db, docs } = database({
     "workspaces/s": workspace,
+    "stores/s/orderManagement/permissions": { managerOverrides: true },
     "workspaceMembers/s_manager": { workspaceId: "s", userId: "manager", status: "Active", role: "Manager" },
   });
   const saved = await saveManualPosOrder({
@@ -544,7 +548,8 @@ for (const role of ['owner', 'manager']) {
     test(`${role} records historical, same-day and distant Custom Items without shifting fulfilment dates (${method})`, async () => {
       const { db, docs } = database({
         'workspaces/s': workspace,
-        'workspaceMembers/s_manager': {workspaceId:'s',userId:'manager',status:'Active',role:'Manager'},
+        'stores/s/orderManagement/permissions': { managerOverrides: true },
+    'workspaceMembers/s_manager': {workspaceId:'s',userId:'manager',status:'Active',role:'Manager'},
       });
       const dates = ['2020-01-01', '2026-10-18', '2030-12-31'];
       const result = await saveManualPosOrder({db,uid:role,now,loadCheckout:async()=>checkout,input:{...input(),lines:dates.map(date=>({custom:{name:'Historical special',unitPrice:12},quantity:2,date,time:'00:01',method,deliveryAddress:method==='delivery'?'QA address':'',notes:''}))}});
@@ -642,6 +647,7 @@ test('Owner Add Order prices elapsed rotation meals, exchanges and ordinary prod
 test('Add Order elapsed-meal save enforces server roles, ownership, price and idempotency without provider activity', async () => {
   const catalog = rotationAddOrderCatalog();
   const { db, docs, writes } = database({ 'workspaces/s': workspace,
+    'stores/s/orderManagement/permissions': { managerOverrides: true },
     'workspaceMembers/s_manager': { userId: 'manager', workspaceId: 's', status: 'Active', role: 'Manager' },
     'workspaceMembers/s_staff': { userId: 'staff', workspaceId: 's', status: 'Active', role: 'Chef' },
     'workspaceMembers/s_inactive': { userId: 'inactive', workspaceId: 's', status: 'Inactive', role: 'Manager' },
@@ -698,6 +704,7 @@ test('Add Order mixes expired menu snapshots and ordinary products on independen
 
 test('ordinary Add Order stays pending, is duplicate-safe, and confirms only once with Owner/Manager receipt verification', async () => {
   const { db, docs, writes } = database({ 'workspaces/s': workspace,
+    'stores/s/orderManagement/permissions': { managerOverrides: true },
     'workspaceMembers/s_manager': { userId: 'manager', workspaceId: 's', status: 'Active', role: 'Manager' },
     'workspaceMembers/s_staff': { userId: 'staff', workspaceId: 's', status: 'Active', role: 'Chef' },
     'stores/s': store,

@@ -25,6 +25,8 @@ const pins={
 };
 // Exact reviewed trip-hotfix exceptions; retain the existing Beta baseline pins.
 const approvedTripHotfixUpdates: Record<string,string> = {'functions/manualPosOrders.js': '74c192e45b432436ddf63f5328dc739de28f9c618464c97d5864e78159dc0140', 'functions/externalPosOrders.js': '42fb3bde3735b618fb8f206f9ba48cd5fc1dcf120c154e37382cdcf9af03638b', 'functions/posDeliveryQuotes.js': '746e5efc4731e8fb94c6eb3bab5d08f70329207f46bcb1412e87bcafbc223af8'};
+// Owner override request: exact Manual POS authorization/audit delta; other pins remain unchanged.
+const operationalOverrideUpdates: Record<string,string> = { 'functions/manualPosOrders.js': '2bf48e75069c1ba2ba182d7665341bcdb9d2d44e7e4b827903fd14c912e9ba47' };
 test('POS UI refinement preserves accepted financial, delivery, permissions, date and history code bytes',()=>{
- for(const [file,hash] of Object.entries(pins))assert.equal(createHash('sha256').update(readFileSync(new URL('../../../'+file,import.meta.url))).digest('hex'),approvedTripHotfixUpdates[file] || hash,file);
+ for(const [file,hash] of Object.entries(pins))assert.equal(createHash('sha256').update(readFileSync(new URL('../../../'+file,import.meta.url))).digest('hex'),operationalOverrideUpdates[file] || approvedTripHotfixUpdates[file] || hash,file);
 });

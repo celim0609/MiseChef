@@ -1,3 +1,4 @@
+import { operationalAccess, operationalWarnings, confirmOperationalOverride, hasOperationalBooking } from './storeOperationalOverrides.js';
 import { deliveryTripIdentity, mergeDeliveryTripTime, DELIVERY_TRIP_VERSION } from './deliveryTripIdentity.js';
 import { calculatePosPricing, assertPosPricingExpected } from './storePromotionPricing.js';
 import { isDeliveryTimeWithinHours } from './deliveryTimePolicy.js';
@@ -346,7 +347,14 @@ export async function saveManualPosOrder({
       if (external.exists && external.data().orderId !== input.orderId)
         fail('An order with this external reference already exists. Check View Orders.');
     }
+    const access = await operationalAccess({ db, uid, workspaceId, storeId, transaction: tx });
+    // Use current Store policy inside the transaction; Manager delegation cannot
+    // race a permission change or rely on stale client settings.
+    const currentStore = (await tx.get(db.collection('stores').doc(storeId))).data();
+    if (!currentStore || currentStore.workspaceId !== workspaceId) fail('Store settings are unavailable.');
     const built = buildManualOrder(input, posCheckout, now, { owner: transactionPosFullAccess });
+    const warnings = built.fulfilments.flatMap(day => operationalWarnings(currentStore, day, now, { changedDate: true }));
+    const override = confirmOperationalOverride(access, warnings, input.override);
     if ((input.weeklyDayPos === true || input.posAddOrder === true) && input.expectedSubtotalMinor !== Math.round(built.total * 100))
       fail('Menu pricing changed. Reload the catalog and review the cart.');
     let discountPricing;
@@ -376,6 +384,7 @@ export async function saveManualPosOrder({
         previous.fulfilmentStatus !== "New")
     )
       fail("Only pending manual orders can be edited.");
+    if (previous && (hasOperationalBooking(previous) || Object.keys(previous.fulfilmentCompletion || {}).length)) fail('This fulfilment is locked.');
     if (previous?.promotionCodeSnapshot) fail('Preserve the existing promotion code through its original workflow.');
     if (previous?.manualOrder?.posAddOrder && input.posAddOrder !== true) fail('Reload this Add Order draft before editing.');
     if (previous && Boolean(previous.weeklyDayPos) !== (input.weeklyDayPos === true)) fail('Reload this Weekly POS draft before editing.');
@@ -478,6 +487,8 @@ export async function saveManualPosOrder({
       createdAt: previous?.createdAt || at,
       updatedAt: at,
     };
+    if (override) tx.create(orderRef.collection('editAudit').doc(), { actor: uid, at: FieldValue.serverTimestamp(), ...override,
+      changes: [{ field: 'fulfilments', before: JSON.stringify(previous?.fulfilments || []), after: JSON.stringify(built.fulfilments) }] });
     if (previous) tx.update(orderRef, order);
     else {
       tx.create(orderRef, order);

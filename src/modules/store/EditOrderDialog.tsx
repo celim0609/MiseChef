@@ -1,3 +1,4 @@
+import { withOperationalOverride } from './confirmOperationalOverride';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '../../firebase';
@@ -14,12 +15,16 @@ interface EditSlot {
 
 interface EditDetails {
   revision: string;
+  canOverride: boolean;
+  canManageOverrides: boolean;
+  managerOverrides: boolean;
+  permissionRevision: string;
   customerName: string;
   phone: string;
   customerRemarks: string;
   internalNotes: string;
   slots: EditSlot[];
-  audit: Array<{ id: string; actor: string; at: string; changes: Array<{ field: string; before: string; after: string }> }>;
+  audit: Array<{ id: string; actor: string; at: string; reason?: string; warnings?: string[]; changes: Array<{ field: string; before: string; after: string }> }>;
 }
 
 export function canEditOrderDetails(order: StoreOrder) {
@@ -69,18 +74,19 @@ export default function EditOrderDialog({ orderId, onClose, onSaved }: {
     const slots = draft.slots.flatMap((slot, index) => {
       const before = original.slots[index];
       const changes = {
+        ...(slot.date !== before.date ? { date: slot.date } : {}),
         ...(slot.time !== before.time ? { time: slot.time } : {}),
         ...(slot.address !== before.address ? { address: slot.address } : {})
       };
       return Object.keys(changes).length ? [{ id: slot.id, ...changes }] : [];
     });
     try {
-      await httpsCallable(functions, 'editStoreOrderDetails')({
-        orderId, revision: original.revision, changes: {
+      await withOperationalOverride(async override => httpsCallable(functions!, 'editStoreOrderDetails')({
+        orderId, revision: original.revision, ...(override ? { override } : {}), financialReviewConfirmed: Boolean(addressChanged && reviewAcknowledged), changes: {
           ...Object.fromEntries(fields.filter(field => draft[field] !== original[field]).map(field => [field, draft[field]])),
           ...(slots.length ? { slots } : {})
         }
-      });
+      }));
       onSaved?.();
       onClose();
     } catch (cause) {
@@ -107,6 +113,7 @@ export default function EditOrderDialog({ orderId, onClose, onSaved }: {
           {draft.slots.map((slot, index) => <fieldset key={slot.id} disabled={slot.blocked} className="min-w-0 space-y-2 rounded border p-3">
             <legend className="px-1 text-sm font-bold">{slot.date} · {slot.method}</legend>
             {slot.blocked && <p className="text-sm">This fulfilment is locked because its scheduled time has passed, it is completed, or a delivery booking is active.</p>}
+            <label className="block">Fulfilment date<input type="date" required disabled={!draft.canOverride} className="block w-full rounded border p-2" value={slot.date} onChange={event => updateSlot(index, { date: event.target.value })} /></label>
             <label className="block">Fulfilment time<input type="time" className="block w-full rounded border p-2" value={slot.time} onChange={event => updateSlot(index, { time: event.target.value })} /></label>
             {slot.method === 'delivery' && <label className="block">Delivery address<textarea maxLength={500} className="block w-full rounded border p-2" value={slot.address} onChange={event => {
               setReviewAcknowledged(false);
@@ -116,13 +123,31 @@ export default function EditOrderDialog({ orderId, onClose, onSaved }: {
           {draft.slots.some(slot => slot.method === 'delivery') && <p className="text-sm">Delivery changes may require manual driver coordination.</p>}
           {addressChanged && <label className="flex items-start gap-2 rounded bg-amber-50 p-3 text-sm">
             <input type="checkbox" checked={reviewAcknowledged} onChange={event => setReviewAcknowledged(event.target.checked)} />
-            I’ll review the original delivery fee and coordinate the booking manually.
+            I confirm financial review is required for this address change. Keep the original paid fee and pricing snapshots; coordinate any additional charges and booking separately.
           </label>}
         </fieldset>
+        {draft.canManageOverrides && <label className="block rounded border p-3 text-sm">
+          <input type="checkbox" checked={draft.managerOverrides} disabled={saving} onChange={async event => {
+            const managerOverrides = event.target.checked;
+            const reason = window.prompt('Reason for changing Manager operational override authorization (required):');
+            if (!reason?.trim() || !window.confirm(`${managerOverrides ? 'Authorize' : 'Revoke'} operational overrides for active Managers of this Store?`)) return;
+            setSaving(true); setError('');
+            try {
+              await httpsCallable(functions!, 'editStoreOrderDetails')({ orderId, revision: original?.revision,
+                permissionRevision: draft.permissionRevision, managerOverrides, override: { confirmed: true, reason: reason.trim() } });
+              const { data } = await httpsCallable<{ orderId: string }, EditDetails>(functions!, 'editStoreOrderDetails')({ orderId });
+              setOriginal(data); setDraft(current => current && ({ ...current, canOverride: data.canOverride, managerOverrides: data.managerOverrides, permissionRevision: data.permissionRevision }));
+            } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to update authorization.'); }
+            finally { setSaving(false); }
+          }} /> Allow active Store Managers to confirm operational overrides
+        </label>}
+        {!draft.canOverride && <p className="text-sm">Date rescheduling and exceptions to normal hours require Owner authorization for this Store.</p>}
         {draft.audit.length > 0 && <details className="rounded border p-3 text-sm">
           <summary>Recent edits</summary>
           {draft.audit.map(entry => <div key={entry.id} className="mt-2 break-words">
-            <p>{new Date(entry.at).toLocaleString()} · {entry.actor}</p>
+            <p>{new Date(entry.at).toLocaleString('en-MY', { timeZone: 'Asia/Kuala_Lumpur' })} MYT · {entry.actor}</p>
+            {entry.reason && <p>Reason: {entry.reason}</p>}
+            {entry.warnings?.map(warning => <p key={warning}>{warning}</p>)}
             {entry.changes.map(change => <p key={change.field}>{change.field}: {change.before || '—'} → {change.after || '—'}</p>)}
           </div>)}
         </details>}
