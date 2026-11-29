@@ -1,3 +1,4 @@
+import { plannerLocation, plannerQuotationProvider } from "./smartDeliveryLocations.js";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { defineSecret } from "firebase-functions/params";
 import { getFirestore } from "firebase-admin/firestore";
@@ -53,7 +54,7 @@ export const planMiseChefSmartDelivery = groupDeliveryCall(
       storeId: request.data?.storeId,
       workspaceId: request.data?.workspaceId,
     };
-    await loadReviewStore(args);
+    const store = await loadReviewStore(args);
     await consumeGroupDeliveryRate({ db, uid: request.auth.uid });
     if (request.data?.action === "orders")
       return loadPlannerOrders({
@@ -63,6 +64,7 @@ export const planMiseChefSmartDelivery = groupDeliveryCall(
       });
     const places = createGroupDeliveryPlaces();
     if (request.data?.action === "search") {
+      plannerLocation(store, store.delivery?.pickup);
       const input = request.data.input,
         sessionToken = request.data.sessionToken;
       if (
@@ -74,8 +76,13 @@ export const planMiseChefSmartDelivery = groupDeliveryCall(
       )
         throw new HttpsError("invalid-argument", "Enter an address.");
       return {
-        suggestions: await places.search(input.trim(), "en", sessionToken),
+        suggestions: await places.search(input.trim(), "en", sessionToken, store.delivery?.pickup),
       };
+    }
+    if (request.data?.action === "resolve") {
+      const placeId = request.data.placeId;
+      if (typeof placeId !== "string" || !/^[\w-]{1,160}$/.test(placeId)) throw new HttpsError("invalid-argument", "Select a mapped address.");
+      return plannerLocation(store, await places.resolve(placeId));
     }
     if (request.data?.action !== "compare")
       throw new HttpsError("invalid-argument", "Choose a planner action.");
@@ -83,7 +90,7 @@ export const planMiseChefSmartDelivery = groupDeliveryCall(
       ...args,
       projectId: process.env.GCLOUD_PROJECT || process.env.GOOGLE_CLOUD_PROJECT,
       input: request.data.plan,
-      provider: createRuntimeLalamoveProvider(),
+      provider: plannerQuotationProvider(createRuntimeLalamoveProvider()),
       resolvePlace: (placeId) => places.resolve(placeId),
     });
   },

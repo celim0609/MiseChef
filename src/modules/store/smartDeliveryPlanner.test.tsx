@@ -196,3 +196,23 @@ test("comparison separates provider cost, allocation, assumptions, exposure and 
     /optimized-quote|qa-quote/,
   );
 });
+
+test("resolved destination shows complete address, kitchen distance and honest coverage notice", () => {
+  const seeded = { ...React, useState(initial: any) {
+    return React.useState(initial && typeof initial === "object" && "destinations" in initial ? {
+      ...initial, destinations: [{ id: "public", label: "Public destination", address: "33, Complete Resolved Street, District, State, Malaysia", kitchenDistanceKm: 168.21437, coverageNotice: "Lalamove confirms route coverage when quoting.", windowStart: "11:00", windowEnd: "11:30" }],
+    } : initial);
+  } };
+  const exports = {} as typeof PlannerModule;
+  new Function("require", "exports", compiled)((name: string) => {
+    if (name === "react") return seeded;
+    if (name === "./services/smartDeliveryService") return {smartDeliveryService: {search:noNetwork,resolve:noNetwork,orders:noNetwork,compare:noNetwork}};
+    throw new Error(`Unexpected dependency ${name}`);
+  }, exports);
+  const html = renderToStaticMarkup(<exports.default storeId="store" workspaceId="workspace" />);
+  assert.match(html,/33, Complete Resolved Street, District, State, Malaysia/);
+  assert.match(html,/168\.21/);
+  assert.match(html,/straight-line \(not road distance\)/);
+  assert.match(html,/Kitchen-to-destination distance is separate from customer-to-customer grouping/);
+  assert.match(html,/Lalamove confirms route coverage when quoting/);
+});

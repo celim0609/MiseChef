@@ -172,6 +172,7 @@ const harness = () => {
   const requests = [];
   const provider = {
     environment: "sandbox",
+    async getCityInfo() { return [{name:"Test city",services:[{key:"MOTORCYCLE"},{key:"CAR"}]}]; },
     async createQuote(request) {
       requests.push(request);
       const stops = request.data.isRouteOptimized
@@ -415,4 +416,51 @@ test("comparison expiring during the provider batch is rejected and zero-subsidy
   const result = await loadPlannerOrders({ ...h.args, date: input.date });
   assert.deepEqual(result.destinations.map(d => d.id), ["order_trip_v1_explicit"]);
   assert.equal(result.destinations[0].confirmedTime, "11:10");
+});
+
+test("quotation coordinates reuse checkout precision normalization without changing selected pins", async () => {
+  const h = harness();
+  h.args.resolvePlace = async () => ({ ...a, latitude: 3.2307571999999998 });
+  h.args.input = { ...input, destinations: [a] };
+  const result = await compareSmartDelivery(h.args);
+  assert.equal(h.requests[0].data.stops[1].coordinates.lat, "3.230757199999999");
+  assert.equal(result.draft.destinations[0].latitude, 3.2307571999999998);
+  assert.ok(result.draft.destinations[0].kitchenDistanceKm > 100);
+  assert.equal(h.requests[0].data.sender, undefined);
+  assert.equal(h.requests[0].data.recipients, undefined);
+});
+
+test("preflight enforces Store delivery distance and provider vehicle metadata independently from grouping", async () => {
+  for (const kind of ["distance", "vehicle", "coordinates", "metadata"]) {
+    const h = harness();
+    if (kind === "distance") h.data.get("stores/store").delivery.fulfilment = { preOrder: { maximumDistanceKm: 0.1 } };
+    if (kind === "vehicle") h.args.provider.getCityInfo = async () => [{ services: [{key:"VAN"}] }];
+    if (kind === "coordinates") h.args.resolvePlace = async () => ({...a, latitude: 91});
+    if (kind === "metadata") h.args.provider.getCityInfo = async () => [];
+    await assert.rejects(compareSmartDelivery(h.args));
+    assert.equal(h.requests.length, 0);
+  }
+  const h = harness();
+  h.args.input = { ...input, limits: {...SMART_DEFAULTS,distanceKm:0.1}, destinations:[a] };
+  assert.equal((await compareSmartDelivery(h.args)).routes.length,1);
+  assert.ok((await compareSmartDelivery(h.args)).draft.destinations[0].kitchenDistanceKm > 0.1);
+});
+
+test("same-day future, future-day and saved exact-time destinations retain schedule semantics", async () => {
+  for (const date of ["2026-11-28", "2026-11-30"]) {
+    const h = harness();
+    h.args.input = { ...input, date, destinations:[a] };
+    const r = await compareSmartDelivery(h.args);
+    assert.equal(r.individual.length,1);
+    assert.equal(h.requests[0].data.scheduleAt,`${date}T03:00:00.000Z`);
+  }
+  const h = harness();
+  const day={id:"day",tripId:"trip_saved",method:"delivery",date:input.date,time:"11:10"};
+  const order={id:"order",storeId:"store",workspaceId:"workspace",fulfilments:[day],delivery:{recipient:{address:"Public A",latitude:a.latitude,longitude:a.longitude}}};
+  h.data.set("storeOrders/order",order);
+  h.args.input={...input,destinations:[plannerOrderDestination(order,day,input.date,30)]};
+  const r=await compareSmartDelivery(h.args);
+  assert.equal(r.draft.destinations[0].windowEnd,"11:10");
+  assert.equal(r.individual[0].timing.feasible,true);
+  assert.ok(r.draft.destinations[0].kitchenDistanceKm > 0);
 });

@@ -16,8 +16,8 @@ export const createGroupDeliveryPlaces = ({ accessToken = async () => (await app
     return response.json();
   };
   return {
-    async search(input, language, sessionToken) {
-      const data = await request('places:autocomplete', { input, includedRegionCodes: ['my'], languageCode: language === 'zh-CN' ? 'zh-CN' : 'en', regionCode: 'MY', sessionToken }, 'suggestions.placePrediction.placeId,suggestions.placePrediction.text.text');
+    async search(input, language, sessionToken, bias) {
+      const data = await request('places:autocomplete', { input, includedRegionCodes: ['my'], languageCode: language === 'zh-CN' ? 'zh-CN' : 'en', regionCode: 'MY', sessionToken, ...(bias ? { locationBias: { circle: { center: { latitude: Number(bias.latitude), longitude: Number(bias.longitude) }, radius: 50000 } }, origin: { latitude: Number(bias.latitude), longitude: Number(bias.longitude) } } : {}) }, 'suggestions.placePrediction.placeId,suggestions.placePrediction.text.text');
       return (data.suggestions || []).flatMap(s => s.placePrediction?.placeId ? [{ placeId: s.placePrediction.placeId, label: s.placePrediction.text?.text || '' }] : []);
     },
     async resolve(placeId) {

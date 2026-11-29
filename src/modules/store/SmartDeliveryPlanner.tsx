@@ -31,7 +31,7 @@ const endTime = (start: string, slot: number) => {
   return `${String(Math.floor(v / 60)).padStart(2, "0")}:${String(v % 60).padStart(2, "0")}`;
 };
 const errorMessage = (e: unknown) =>
-  e instanceof Error ? e.message : "Please retry.";
+  e instanceof Error ? `${e.message}${(e as Error & {details?: {requestId?: string}}).details?.requestId ? ` Reference: ${(e as Error & {details: {requestId: string}}).details.requestId}` : ""}` : "Please retry.";
 export function SmartDeliveryResults({
   result,
   now,
@@ -471,6 +471,7 @@ export default function SmartDeliveryPlanner({
         <div className="smart-entry-grid">
           <section className="smart-card">
             <h3>Manual address</h3>
+            <p className="smart-muted">Suggestions favour the configured kitchen. Kitchen-to-destination distance is separate from customer-to-customer grouping. Lalamove confirms route coverage when quoting.</p>
             <div className="smart-inline">
               <label className="smart-grow">
                 Search Malaysian address
@@ -508,22 +509,28 @@ export default function SmartDeliveryPlanner({
                 className="smart-suggestion"
                 key={s.placeId}
                 onClick={() =>
+                  void run(async () => {
+                  const version = generation.current;
+                  const location = await api.resolve(storeId, workspaceId, s.placeId);
+                  if (version !== generation.current) return;
                   add({
                     id: crypto.randomUUID(),
                     label: s.label.slice(0, 120),
                     placeId: s.placeId,
-                    address: s.label,
+                    ...location,
                     windowStart: draft.pickupTime,
                     windowEnd: endTime(
                       draft.pickupTime,
                       draft.limits.slotMinutes,
                     ),
+                  });
                   })
                 }
               >
                 {s.label}
               </button>
             ))}
+            {suggestions.length > 0 && <p className="smart-muted">Powered by Google</p>}
           </section>
           <section className="smart-card">
             <h3>Existing delivery orders</h3>
@@ -599,6 +606,7 @@ export default function SmartDeliveryPlanner({
                   />
                 </label>
                 <p className="smart-muted smart-break">{d.address}</p>
+                {d.kitchenDistanceKm !== undefined && <p className="smart-muted">Kitchen → destination: {d.kitchenDistanceKm.toFixed(2)} km straight-line (not road distance). {d.coverageNotice}</p>}
                 {d.confirmedTime && (
                   <strong>
                     Saved exact time: {d.confirmedTime} MYT · unchanged

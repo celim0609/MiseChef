@@ -1,3 +1,5 @@
+import { lalamoveCoordinate } from "./storeDelivery.js";
+import { plannerLocation, validatePlannerCoverage } from "./smartDeliveryLocations.js";
 import { HttpsError } from "firebase-functions/v2/https";
 import { createHash } from "node:crypto";
 import { loadReviewStore } from "./groupDeliveryReview.js";
@@ -242,9 +244,8 @@ export const loadPlannerOrders = async (args) => {
     if (order.workspaceId !== (store.workspaceId || store.id)) continue;
     for (const day of order.fulfilments || []) {
       try {
-        destinations.push(
-          plannerOrderDestination(order, day, args.date, limits.slotMinutes),
-        );
+        const destination = plannerOrderDestination(order, day, args.date, limits.slotMinutes);
+        destinations.push({ ...destination, ...plannerLocation(store, destination) });
       } catch {
         /* Ineligible saved fulfilments are not selectable. */
       }
@@ -343,12 +344,14 @@ export const compareSmartDelivery = async (args) => {
       });
     }
   }
+  await validatePlannerCoverage(store, pickup, resolved, provider);
+  for (const d of resolved) Object.assign(d, plannerLocation(store, d));
   const draft = validatePlannerDraft(
     { ...input, destinations: resolved },
     clock(),
   );
   const stop = (d) => ({
-    coordinates: { lat: String(d.latitude), lng: String(d.longitude) },
+    coordinates: { lat: lalamoveCoordinate(d.latitude), lng: lalamoveCoordinate(d.longitude) },
     address: d.address,
   });
   const n = draft.destinations.length;

@@ -13,6 +13,8 @@ export type PlannerDestination = {
   label: string;
   placeId?: string;
   address?: string;
+  kitchenDistanceKm?: number;
+  coverageNotice?: string;
   orderId?: string;
   fulfilmentId?: string;
   confirmedTime?: string;
@@ -101,6 +103,8 @@ export const smartDeliveryService = {
       workspaceId,
       { action: "search", input, sessionToken },
     ),
+  resolve: (storeId: string, workspaceId: string, placeId: string) =>
+    call<{ address: string; latitude: number; longitude: number; kitchenDistanceKm: number; coverageNotice: string }>(storeId, workspaceId, { action: "resolve", placeId }),
   orders: (
     storeId: string,
     workspaceId: string,
