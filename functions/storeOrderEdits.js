@@ -2,8 +2,8 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { assertOperator } from './externalPosOrders.js';
 import { canonicalFulfilmentDestination, canonicalFulfilmentView, normalizeDeliveryPhone } from './storeFulfilmentCanonical.js';
-import { assertFutureLalamoveSchedule, validatePreOrderSchedule } from './storeDelivery.js';
-import { getPickupTimeSlots, getValidPickupDates } from './storePaymentsCore.js';
+import { isDeliveryTimeWithinHours } from './deliveryTimePolicy.js';
+import { getPickupTimeSlots } from './storePaymentsCore.js';
 
 const fail = (message, code = 'invalid-argument') => { throw new HttpsError(code, message); };
 const id = value => typeof value === 'string' && /^[\w-]{1,150}$/.test(value);
@@ -29,7 +29,7 @@ function assertEditable(order) {
   }
 }
 
-function editableSlots(order) {
+function editableSlots(order, now) {
   if (!order.fulfilments?.length && (order.weeklyFulfilments?.length
     || order.items?.some(item => item.weeklyPlanSnapshot || item.healthyLunchSnapshot?.date))) return [];
   const bookingLocked = order.activeFulfilmentDeliveries === true || bookingBlocksEdit(order.delivery)
@@ -38,18 +38,28 @@ function editableSlots(order) {
     const view = canonicalFulfilmentView(order, day);
     if (!view.date || (view.method === 'delivery' && order.delivery?.fulfilmentMode === 'instant')) return [];
     const slotId = day?.id || 'single';
-    const blocked = Boolean(order.fulfilmentCompletion?.[slotId]) || bookingLocked;
+    const blocked = Boolean(order.fulfilmentCompletion?.[slotId]) || bookingLocked || !isFutureSlot(view, view.time, now);
     return [{ ...view, id: slotId, blocked }];
   });
 }
 
-function validateTime(store, slot, time, now) {
+// Editing a confirmed date is not a new booking. Keep the saved date and
+// apply only wall-clock hours and future-time restrictions to a time change.
+function isFutureSlot(slot, time, now) {
+  const instant = new Date(`${slot.date}T${time}:00+08:00`);
+  const date = new Date(`${slot.date}T00:00:00Z`);
+  return /^\d{4}-\d{2}-\d{2}$/.test(slot.date) && Number.isFinite(date.getTime())
+    && date.toISOString().slice(0, 10) === slot.date
+    && Number.isFinite(instant.getTime()) && instant.getTime() > now.getTime();
+}
+
+export function validateConfirmedSlotTime(store, slot, time, now) {
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) fail('Choose a valid time.');
+  if (!isFutureSlot(slot, time, now)) fail('Choose a future fulfilment time.');
   if (slot.method === 'delivery') {
-    assertFutureLalamoveSchedule(validatePreOrderSchedule(store, store.delivery || {}, {
-      deliveryDate: slot.date, deliveryTime: time
-    }, now), now.getTime());
-  } else if (!getValidPickupDates(store, now).includes(slot.date) || !getPickupTimeSlots(store, slot.date, now).includes(time)) {
+    const hours = store.delivery?.fulfilment?.preOrder?.deliveryHours || { from: '00:00', to: '23:59' };
+    if (!isDeliveryTimeWithinHours(time, hours)) fail('Choose a delivery time within the configured delivery hours.');
+  } else if (!getPickupTimeSlots(store, slot.date, now).includes(time)) {
     fail('Choose an available pickup time for the original date.');
   }
 }
@@ -69,7 +79,7 @@ export async function editStoreOrder({ db, uid, input, now = new Date() }) {
     assertEditable(order);
     const privateNotes = (await tx.get(privateRef)).data()?.notes || '';
     const revision = snap.updateTime.valueOf();
-    const slots = editableSlots(order);
+    const slots = editableSlots(order, now);
     const customerRemarks = order.customerRemarks ?? (order.orderSource === 'online' && !order.manualOrder && !order.externalOrder ? order.notes || '' : '');
     if (input.changes === undefined) {
       const history = await tx.get(audit.orderBy('at', 'desc').limit(10));
@@ -107,14 +117,15 @@ export async function editStoreOrder({ db, uid, input, now = new Date() }) {
       for (const edit of changes.slots) {
         assertKeys(edit, ['id', 'time', 'address']);
         const slot = slots.find(slot => slot.id === edit.id);
-        if (!slot || slot.blocked) fail('Coordinate with your driver before changing this delivery.', 'failed-precondition');
+        if (!slot) fail('Choose a valid order slot.');
         const time = 'time' in edit ? clean(edit.time, 5, 'time', 5) : slot.time;
         const address = 'address' in edit ? clean(edit.address, 500, 'delivery address', 5) : slot.address;
         if ('address' in edit && slot.method !== 'delivery') fail('Only delivery orders have a delivery address.');
         const timeChanged = record(`${slot.date} ${slot.id} time`, slot.time, time);
         const addressChanged = record(`${slot.date} ${slot.id} address`, slot.address, address);
+        if ((timeChanged || addressChanged) && slot.blocked) fail('This fulfilment is locked. Coordinate any delivery changes manually.', 'failed-precondition');
         if (timeChanged) {
-          validateTime(store, slot, time, now);
+          validateConfirmedSlotTime(store, slot, time, now);
           if ((patch.fulfilments || order.fulfilments || []).some(day => day.id !== slot.id
             && day.date === slot.date && day.time === time && day.method === slot.method)) {
             fail('Another fulfilment already uses this time on the original date.');

@@ -106,8 +106,8 @@ export default function EditOrderDialog({ orderId, onClose, onSaved }: {
           <label className="block">Internal notes<textarea maxLength={500} className="block w-full rounded border p-2" value={draft.internalNotes} onChange={event => setDraft({ ...draft, internalNotes: event.target.value })} /></label>
           {draft.slots.map((slot, index) => <fieldset key={slot.id} disabled={slot.blocked} className="min-w-0 space-y-2 rounded border p-3">
             <legend className="px-1 text-sm font-bold">{slot.date} · {slot.method}</legend>
-            {slot.blocked && <p className="text-sm">This slot is locked. If a driver is involved, coordinate changes with them manually.</p>}
-            <label className="block">Same-day time<input type="time" className="block w-full rounded border p-2" value={slot.time} onChange={event => updateSlot(index, { time: event.target.value })} /></label>
+            {slot.blocked && <p className="text-sm">This fulfilment is locked because its scheduled time has passed, it is completed, or a delivery booking is active.</p>}
+            <label className="block">Fulfilment time<input type="time" className="block w-full rounded border p-2" value={slot.time} onChange={event => updateSlot(index, { time: event.target.value })} /></label>
             {slot.method === 'delivery' && <label className="block">Delivery address<textarea maxLength={500} className="block w-full rounded border p-2" value={slot.address} onChange={event => {
               setReviewAcknowledged(false);
               updateSlot(index, { address: event.target.value });

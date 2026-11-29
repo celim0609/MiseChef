@@ -1,0 +1,13 @@
+# Confirmed fulfilment editing hotfix
+
+Production fingerprint inspected: 45014795b716ca761543f62bb383fdd3bd81bb01. Beta base: 080555846fbd1d3603cbe2597f4ff1f602f97a1e, preserving Smart Delivery Phase 2 unchanged. Production remains approval-only.
+
+The server editor called validatePreOrderSchedule on time changes. This checks getValidPickupDates, which adds one day after the cutoff to the configured earliest booking offset. At 2026-11-29 23:34 MYT, earliestDays=1 and a passed cutoff exclude November 30. This reproduces the exact reported message. It is a booking-policy reuse bug, not UTC parsing of the supplied November 30 17:30 fulfilment. No real customer record was changed to reproduce it; exact order-specific Store settings were not supplied.
+
+Metadata edits already omit unchanged slots in the frontend and do not call date availability on the backend. The fix preserves this and permits explicit unchanged slot values even when locked. Changed time uses explicit +08:00 future validation and delivery hours (or pickup slots), without new-booking cutoff, weekdays, blocked dates or booking horizon. Past scheduled slots become locked, in addition to completion and existing conservative order-wide booking locks. Metadata remains editable on partially fulfilled orders. Fully Completed/Cancelled/deleted/group orders retain existing restrictions. Legacy Weekly Sets without canonical fulfilments stay metadata-only.
+
+Dates are read-only in this restricted editor. Attempts to send any date change, including invalid dates, remain rejected by the backend allowlist; this hotfix does not add rescheduling or repricing. Address changes retain validation, clear stale coordinates and require original fee review. Time/address changes cannot touch locked fulfilments. Paid amounts, payment state, item allocations, pricing snapshots and financial records are outside the mutation allowlist. No pricing or checkout implementation is changed.
+
+Regression coverage: deterministic reproduction of the reported cutoff; future delivery and pickup time edits; operating hours; MYT midnight/equality boundaries; invalid calendar dates; mixed past/future paid Weekly Set slots; metadata after cutoff; unchanged slot no-ops; completed and active-booking locks; unauthorized and stale writes; paid snapshot preservation; legacy weekly metadata; rejection of new dates and financial changes. Existing emulator integration includes audit privacy and booking statuses.
+
+Validation: 773 Functions tests, 548 Store model tests, TypeScript, and Beta-mode Vite build passed locally. Firestore/Storage rules integration and protected CI release results must be recorded after completion. No Production deployment is authorized.

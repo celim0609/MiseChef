@@ -1341,3 +1341,53 @@ test('indexed search reaches orders beyond the creation-history page and paginat
   assert.equal((await root.where('orderId','==',ref.id).get()).size,0);
  } finally {await deleteApp(app);}
 });
+
+test('confirmed order edits after cutoff preserve paid weekly and mixed past/future fulfilments', async () => {
+  const { editStoreOrder } = await import('../functions/storeOrderEdits.js');
+  const app = initializeApp({ projectId: 'demo-misechef-store-payment-rules' }, 'confirmed-edit-cutoff');
+  const db = getFirestore(app);
+  const workspaceId = 'qa-confirmed-edit-cutoff';
+  const uid = `${workspaceId}-owner`;
+  const ref = db.collection('storeOrders').doc(workspaceId);
+  const now = new Date('2026-11-29T15:34:00Z');
+  const original = {
+    workspaceId, storeId: workspaceId, orderSource: 'online', fulfilmentMethod: 'delivery', fulfilmentStatus: 'New',
+    customerName: 'Synthetic customer', payment: { status: 'paid', amountMinor: 4200 }, total: 42,
+    totals: { grandTotal: 42 }, deliveryPricingSnapshot: { total: 12 },
+    items: [{ weeklyPlanSnapshot: { label: 'Weekly Set' }, lineTotal: 30 }],
+    fulfilments: ['2026-11-28', '2026-11-30'].map((date, i) => ({ id: `day-${i}`, date, time: '17:30', method: 'delivery',
+      allocations: [{ itemIndex: 0, quantity: 1 }], destination: { formattedAddress: 'Synthetic address', latitude: '4.5', longitude: '101.1' } }))
+  };
+  const edit = input => editStoreOrder({ db, uid, now, input: { orderId: ref.id, ...input } });
+  const save = async changes => edit({ revision: (await edit({})).revision, changes });
+  try {
+    await db.collection('workspaces').doc(workspaceId).set({ ownerId: uid, subscriptionPlan: 'professional', subscriptionStatus: 'active' });
+    await db.collection('stores').doc(workspaceId).set({ workspaceId, country: 'MY', orderCutoffTime: '17:00', earliestPickupDays: 1,
+      delivery: { fulfilment: { preOrder: { enabled: true, earliestDays: 1, deliveryHours: { from: '09:00', to: '21:00' } } } } });
+    await ref.set(original);
+    assert.deepEqual((await edit({})).slots.map(s => s.blocked), [true, false]);
+    await save({ customerName: 'Updated synthetic customer', customerRemarks: 'New remarks' });
+    await save({ slots: [{ id: 'day-0', time: '17:30' }, { id: 'day-1', time: '17:30' }] });
+    await save({ slots: [{ id: 'day-1', time: '18:00' }] });
+    const saved = (await ref.get()).data();
+    assert.equal(saved.fulfilments[1].time, '18:00');
+    assert.deepEqual(saved.fulfilments[0], original.fulfilments[0]);
+    for (const field of ['payment', 'total', 'totals', 'items', 'deliveryPricingSnapshot']) assert.deepEqual(saved[field], original[field]);
+    for (const changes of [
+      { slots: [{ id: 'day-0', time: '18:00' }] },
+      { slots: [{ id: 'day-0', address: 'Changed address' }] },
+      { slots: [{ id: 'day-1', date: '2026-02-30' }] },
+      { slots: [{ id: 'day-1', time: '22:00' }] },
+      { payment: { status: 'unpaid' } }
+    ]) await assert.rejects(save(changes));
+    await ref.update({ fulfilmentCompletion: { 'day-1': now.toISOString() } });
+    await assert.rejects(save({ slots: [{ id: 'day-1', time: '19:00' }] }));
+    await save({ customerRemarks: 'Metadata still editable' });
+    // Legacy Weekly Sets without canonical slots remain metadata-only.
+    const { fulfilments, ...legacy } = original;
+    await ref.set({ ...legacy, weeklyFulfilments: fulfilments });
+    assert.deepEqual((await edit({})).slots, []);
+    await save({ customerRemarks: 'Legacy weekly remarks' });
+    assert.deepEqual((await ref.get()).data().weeklyFulfilments, fulfilments);
+  } finally { await deleteApp(app); }
+});
