@@ -124,11 +124,13 @@ const lalamoveApiSecret = defineSecret('LALAMOVE_API_SECRET');
 const curlecKeyId = defineSecret('CURLEC_KEY_ID');
 const curlecKeySecret = defineSecret('CURLEC_KEY_SECRET');
 const curlecWebhookSecret = defineSecret('CURLEC_WEBHOOK_SECRET');
-const legacyCurlecKeyId = defineSecret('BETA_CURLEC_LIVE_KEY_ID');
-const legacyCurlecKeySecret = defineSecret('BETA_CURLEC_LIVE_KEY_SECRET');
-const legacyCurlecWebhookSecret = defineSecret('BETA_CURLEC_LIVE_WEBHOOK_SECRET');
-const betaCurlecTestCheckoutEnabled = defineString('BETA_CURLEC_TEST_CHECKOUT_ENABLED', { default: 'false' });
 const isBetaCurlecIsolation = dispatchCompatibilityProject() === 'misechef-beta-fa4bf';
+// Firebase discovers every declared secret, including ones not bound to an
+// endpoint. Do not register Beta-only credentials in the Production manifest.
+const legacyCurlecKeyId = isBetaCurlecIsolation ? defineSecret('BETA_CURLEC_LIVE_KEY_ID') : curlecKeyId;
+const legacyCurlecKeySecret = isBetaCurlecIsolation ? defineSecret('BETA_CURLEC_LIVE_KEY_SECRET') : curlecKeySecret;
+const legacyCurlecWebhookSecret = isBetaCurlecIsolation ? defineSecret('BETA_CURLEC_LIVE_WEBHOOK_SECRET') : curlecWebhookSecret;
+const betaCurlecTestCheckoutEnabled = defineString('BETA_CURLEC_TEST_CHECKOUT_ENABLED', { default: 'false' });
 const curlecOrderSecrets = isBetaCurlecIsolation
   ? [curlecKeyId, curlecKeySecret, legacyCurlecKeyId, legacyCurlecKeySecret]
   : [curlecKeyId, curlecKeySecret];
