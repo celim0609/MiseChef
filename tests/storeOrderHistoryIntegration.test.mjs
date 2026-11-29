@@ -330,7 +330,12 @@ test('Weekly delivery persists one payment, five fulfilments and immutable per-d
   // The unchanged payment boundary uses the Functions default Firestore app.
   const app = initializeApp({ projectId: 'demo-misechef-store-payment-rules' });
   const db = getFirestore(app); const workspaceId = `weekly-delivery-${process.pid}`; const ownerId = `${workspaceId}-owner`;
-  const now = new Date(); const monday = new Date(now.getTime() + 86400000);
+  const now = new Date();
+  // This is a Malaysia booking fixture: after 16:00 UTC, UTC's next Monday
+  // can already be today in MYT and must not be used as a future booking.
+  const malaysiaToday = new Date(now.getTime() + 28800000).toISOString().slice(0, 10);
+  const monday = new Date(`${malaysiaToday}T00:00:00Z`);
+  monday.setUTCDate(monday.getUTCDate() + 1);
   while (monday.getUTCDay() !== 1) monday.setUTCDate(monday.getUTCDate() + 1);
   const dates = Array.from({ length: 5 }, (_, index) => new Date(monday.getTime() + index * 86400000).toISOString().slice(0,10));
   const days = ['mon','tue','wed','thu','fri'];
