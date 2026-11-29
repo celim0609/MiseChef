@@ -1,0 +1,25 @@
+# Isolated confirmed-fulfilment edit hotfix
+
+Base: live Beta `080555846fbd1d3603cbe2597f4ff1f602f97a1e`, including Smart Delivery Phase 2. Protected Beta authority remains `06a37c0d30c47e037994454119a0461955df4ee3`. Production baseline remains `45014795b716ca761543f62bb383fdd3bd81bb01`; this candidate does not deploy or modify Production.
+
+The expanded candidate `d7c60deb0756e9e239464bfad9b38b870e8cb459` is superseded. Its Beta Release run `46281261224` was cancelled while awaiting environment review; it never deployed. This is a fresh branch directly from live Beta, not a revert layered on the expanded candidate.
+
+## Root cause
+
+The existing edit endpoint passed changed delivery times to the new-order `validatePreOrderSchedule` function. That calls `getValidPickupDates`, which adds a day after booking cutoff. With a one-day lead time at 29 November 2026 23:34 MYT, 30 November is excluded for new bookings. Reusing that rule rejected a confirmed fulfilment date during a normal time edit. The error is reproduced deterministically; no real customer order or Store setting was changed.
+
+## Scope
+
+Only `functions/storeOrderEdits.js` and two explanatory strings in `EditOrderDialog.tsx` change at runtime. A same-date time edit validates clock format, future time in MYT (+08:00), and existing delivery operating hours or pickup time slots. It does not revalidate the confirmed date against new-booking cutoff, lead time, weekdays, unavailable dates or booking horizon. No override confirmation or reason is introduced.
+
+Customer details and remarks continue to bypass fulfilment validation. Explicit unchanged slot values are no-ops; changed values on past, completed or booking-locked slots remain blocked. Existing Owner/Manager server authorization, audit records, stale-revision checks, order-wide delivery booking locks, address validation and original delivery-fee review behavior remain intact. Fully Completed/Cancelled/deleted, group and pending-manual workflows retain their existing restrictions.
+
+Dates remain read-only in this editor: the server's existing field allowlist rejects all date mutations, including valid future dates, until a separately scoped rescheduling policy is agreed. Canonical Weekly Set future slots support normal time edits; legacy Weekly Sets without canonical fulfilments retain metadata-only editing. Mixed past/future orders can update metadata and unlocked future slots without changing historical slots.
+
+No Manual POS behavior, Manager grant, authorization screen, operational override setting, permission document, reason prompt, rescheduling feature, pricing snapshot, payment amount, financial record, customer checkout validator, provider booking path, or Smart Delivery Phase 2 implementation is changed. No provider booking is created by editing. Existing normal operating-hour limits remain enforced.
+
+## Regression validation
+
+New focused tests reproduce the cutoff failure, validate tomorrow's time, retain normal hours, cover pickup parity, reject invalid dates/times and test MYT midnight/equality boundaries. New integration coverage checks metadata after cutoff, unchanged slots, paid mixed past/future Weekly Sets, protected historical slots, completion, date-mutation/financial-field rejection, snapshot preservation and legacy Weekly Set metadata. Existing role, booking-lock, audit privacy and paid-order tests are unchanged. No preservation hash, financial test, permission fixture or existing assertion was weakened or repinned.
+
+Validation uses the immutable trusted gate at `9c2173b9f9ae42b1fc09826c57cef46697759452` with `runBetaProtectedTests.mjs`, including TypeScript, all frontend/model and Functions tests, and eight mandatory Firestore/Storage suites. The Beta-mode Vite build is checked separately. Any CI run for this candidate must be validation-only; do not dispatch Beta Release or approve a deployment without further instruction. Signed-in live Beta QA remains pending a separately authorized Beta deployment. Production requires separate explicit approval.
