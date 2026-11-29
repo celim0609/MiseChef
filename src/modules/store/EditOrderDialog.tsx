@@ -69,6 +69,7 @@ export default function EditOrderDialog({ orderId, onClose, onSaved }: {
     const slots = draft.slots.flatMap((slot, index) => {
       const before = original.slots[index];
       const changes = {
+        ...(slot.date !== before.date ? { date: slot.date } : {}),
         ...(slot.time !== before.time ? { time: slot.time } : {}),
         ...(slot.address !== before.address ? { address: slot.address } : {})
       };
@@ -107,6 +108,7 @@ export default function EditOrderDialog({ orderId, onClose, onSaved }: {
           {draft.slots.map((slot, index) => <fieldset key={slot.id} disabled={slot.blocked} className="min-w-0 space-y-2 rounded border p-3">
             <legend className="px-1 text-sm font-bold">{slot.date} · {slot.method}</legend>
             {slot.blocked && <p className="text-sm">This fulfilment is locked because its scheduled time has passed, it is completed, or a delivery booking is active.</p>}
+            <label className="block">Fulfilment date<input type="date" required className="block w-full rounded border p-2" value={slot.date} onChange={event => updateSlot(index, { date: event.target.value })} /></label>
             <label className="block">Fulfilment time<input type="time" className="block w-full rounded border p-2" value={slot.time} onChange={event => updateSlot(index, { time: event.target.value })} /></label>
             {slot.method === 'delivery' && <label className="block">Delivery address<textarea maxLength={500} className="block w-full rounded border p-2" value={slot.address} onChange={event => {
               setReviewAcknowledged(false);

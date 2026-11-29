@@ -681,7 +681,7 @@ test('Phase 1 edits preserve paid multi-day snapshots and keep the audit private
     await assert.rejects(edit('unrelated-user'), { code: 'permission-denied' });
     const { revision } = await edit(ownerId);
     await assert.rejects(edit(managerId, { revision, changes: { total: 0 } }), { code: 'invalid-argument' });
-    await assert.rejects(edit(managerId, { revision, changes: { slots: [{ id: 'slot-0', date: '2026-08-26' }] } }), { code: 'invalid-argument' });
+    await assert.rejects(edit(managerId, { revision, changes: { slots: [{ id: 'slot-0', date: '2026-02-30' }] } }), { code: 'invalid-argument' });
     await assert.rejects(edit(managerId, { revision, changes: { slots: [{ id: 'slot-0', time: '99:99' }] } }), { code: 'invalid-argument' });
     await edit(managerId, { revision, changes: {
       customerName: 'Updated name', phone: '0191234567', customerRemarks: 'Pack separately', internalNotes: 'Staff only',
@@ -1395,4 +1395,63 @@ test('confirmed order edits after cutoff preserve paid weekly and mixed past/fut
     await save({ customerRemarks: 'Legacy weekly remarks' });
     assert.deepEqual((await ref.get()).data().weeklyFulfilments, fulfilments);
   } finally { await deleteApp(app); }
+});
+
+test('Owner and Manager reschedule individual paid Weekly Set fulfilments without booking cutoff or duplicate fees', async () => {
+  const { editStoreOrder } = await import('../functions/storeOrderEdits.js');
+  const { deliveryTripIdentity } = await import('../functions/deliveryTripIdentity.js');
+  const app = initializeApp({projectId:'demo-misechef-store-payment-rules'},'confirmed-date-edits');
+  const db = getFirestore(app), workspaceId='qa-confirmed-date-edits', owner='qa-date-owner', manager='qa-date-manager';
+  const now = new Date('2026-11-29T15:34:00Z');
+  const ref = db.collection('storeOrders').doc(workspaceId);
+  const dates=['2026-11-30','2026-12-01','2026-12-02','2026-12-03','2026-12-04'];
+  const destination={formattedAddress:'Synthetic destination',latitude:'4.5',longitude:'101.1'};
+  const original={workspaceId,storeId:workspaceId,orderSource:'online',fulfilmentStatus:'New',fulfilmentMethod:'delivery',customerName:'Synthetic customer',
+    payment:{status:'paid',amountMinor:10000},total:100,totals:{deliveryFee:25,grandTotal:100},
+    items:[{weeklyPlanSnapshot:{startMonday:dates[0],meals:[]},lineTotal:75}],
+    fulfilments:dates.map((date,i)=>({id:`weekly-${i}`,date,time:'17:30',method:'delivery',destination,
+      tripId:deliveryTripIdentity({date,destination}),tripIdentityVersion:1,requestedTimes:['17:30'],
+      allocations:[{itemIndex:0,quantity:1,componentDay:['mon','tue','wed','thu','fri'][i],requestedTime:'17:30'}]}))};
+  original.deliveryPricingSnapshot={days:original.fulfilments.map(day=>({tripId:day.tripId,date:day.date,customerDeliveryFee:5})),finalDeliveryTotal:25};
+  const edit=(uid,input={})=>editStoreOrder({db,uid,now,input:{orderId:ref.id,...input}});
+  const save=async(uid,changes)=>edit(uid,{revision:(await edit(uid)).revision,changes});
+  try {
+    await db.collection('workspaces').doc(workspaceId).set({ownerId:owner,subscriptionPlan:'professional',subscriptionStatus:'active'});
+    await db.collection('workspaceMembers').doc(`${workspaceId}_${manager}`).set({userId:manager,workspaceId,role:'Manager',status:'Active'});
+    await db.collection('stores').doc(workspaceId).set({workspaceId,country:'MY',orderCutoffTime:'17:00',earliestPickupDays:1,orderDays:[],unavailableDates:['2026-12-05'],
+      delivery:{fulfilment:{preOrder:{enabled:true,orderDays:[],earliestDays:1,unavailableDates:['2026-12-05'],deliveryHours:{from:'09:00',to:'21:00'}}}}});
+    await ref.set(original);
+    await save(manager,{slots:[{id:'weekly-0',date:'2026-12-05',time:'18:00'}]});
+    await save(owner,{slots:[{id:'weekly-1',date:'2026-12-06'}]});
+    const saved=(await ref.get()).data();
+    for(const key of ['payment','total','totals','items','deliveryPricingSnapshot'])assert.deepEqual(saved[key],original[key]);
+    assert.equal(saved.fulfilments.length,5);
+    assert.deepEqual(saved.fulfilments.map(day=>day.id),original.fulfilments.map(day=>day.id));
+    assert.deepEqual(saved.fulfilments.map(day=>day.tripId),original.fulfilments.map(day=>day.tripId));
+    assert.equal(saved.fulfilments[0].date,'2026-12-05');assert.equal(saved.fulfilments[0].time,'18:00');
+    assert.equal(saved.fulfilments[0].allocations[0].requestedTime,'18:00');
+    assert.deepEqual(saved.fulfilments.slice(2),original.fulfilments.slice(2));
+    for(const changes of [
+      {slots:[{id:'weekly-1',date:'2026-12-05',time:'19:00'}]}, // same trip on same date, even at a different time
+      {slots:[{id:'weekly-1',date:'2026-11-28'}]}, {slots:[{id:'weekly-1',date:'2026-02-30'}]},
+      {total:0}, {totals:{deliveryFee:0}}, {payment:{amountMinor:0}}, {slots:[{id:'weekly-1',quantity:2}]}
+    ]) await assert.rejects(save(manager,changes));
+    const audit=(await ref.collection('editAudit').get()).docs.map(d=>d.data());
+    assert.ok(audit.some(entry=>entry.actor===manager&&entry.changes.some(change=>change.before===dates[0]&&change.after==='2026-12-05')));
+    await ref.update({fulfilmentCompletion:{'weekly-0':now.toISOString()}});
+    await assert.rejects(save(owner,{slots:[{id:'weekly-0',date:'2026-12-07'}]}));
+    await ref.update({fulfilmentOperations:{'weekly-1':{dispatch:{status:'outcome_unknown'}}}});
+    await assert.rejects(save(manager,{slots:[{id:'weekly-2',date:'2026-12-07'}]}));
+    await save(manager,{customerRemarks:'Metadata remains editable'});
+    // The same restricted editor supports single saved delivery and pickup dates.
+    const {fulfilments,deliveryPricingSnapshot,...base}=original;
+    for(const method of ['delivery','pickup']) {
+      await ref.set({...base,items:[{productName:'Synthetic meal',lineTotal:75}],fulfilmentMethod:method,pickupDate:dates[0],pickupTime:'17:30',
+        ...(method==='delivery'?{delivery:{schedule:{date:dates[0],time:'17:30',mode:'preorder'},recipient:{address:destination.formattedAddress}}}:{})});
+      await save(manager,{slots:[{id:'single',date:'2026-12-05',time:'18:00'}]});
+      const single=(await ref.get()).data();
+      assert.equal(method==='delivery'?single.delivery.schedule.date:single.pickupDate,'2026-12-05');
+      assert.deepEqual(single.payment,original.payment);assert.deepEqual(single.totals,original.totals);
+    }
+  } finally {await deleteApp(app);}
 });

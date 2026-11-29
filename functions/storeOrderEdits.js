@@ -1,3 +1,4 @@
+import { deliveryTripIdentity } from './deliveryTripIdentity.js';
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { assertOperator } from './externalPosOrders.js';
@@ -115,32 +116,32 @@ export async function editStoreOrder({ db, uid, input, now = new Date() }) {
       const store = (await tx.get(db.collection('stores').doc(order.storeId))).data();
       if (!store || store.workspaceId !== order.workspaceId) fail('Store settings are unavailable.', 'failed-precondition');
       for (const edit of changes.slots) {
-        assertKeys(edit, ['id', 'time', 'address']);
+        assertKeys(edit, ['id', 'date', 'time', 'address']);
         const slot = slots.find(slot => slot.id === edit.id);
         if (!slot) fail('Choose a valid order slot.');
+        const date = 'date' in edit ? clean(edit.date, 10, 'date', 10) : slot.date;
         const time = 'time' in edit ? clean(edit.time, 5, 'time', 5) : slot.time;
         const address = 'address' in edit ? clean(edit.address, 500, 'delivery address', 5) : slot.address;
         if ('address' in edit && slot.method !== 'delivery') fail('Only delivery orders have a delivery address.');
+        const dateChanged = record(`${slot.date} ${slot.id} date`, slot.date, date);
         const timeChanged = record(`${slot.date} ${slot.id} time`, slot.time, time);
         const addressChanged = record(`${slot.date} ${slot.id} address`, slot.address, address);
-        if ((timeChanged || addressChanged) && slot.blocked) fail('This fulfilment is locked. Coordinate any delivery changes manually.', 'failed-precondition');
-        if (timeChanged) {
-          validateConfirmedSlotTime(store, slot, time, now);
-          if ((patch.fulfilments || order.fulfilments || []).some(day => day.id !== slot.id
-            && day.date === slot.date && day.time === time && day.method === slot.method)) {
-            fail('Another fulfilment already uses this time on the original date.');
-          }
-        }
+        if ((dateChanged || timeChanged || addressChanged) && slot.blocked) fail('This fulfilment is locked. Coordinate any delivery changes manually.', 'failed-precondition');
+        if (dateChanged || timeChanged) validateConfirmedSlotTime(store, { ...slot, date }, time, now);
         if (addressChanged) {
           if (!/[\p{L}\p{N}]/u.test(address) || /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/.test(address)) {
             fail('Enter a valid delivery address.');
           }
           patch.deliveryFeeReviewRequired = true;
         }
-        if (!timeChanged && !addressChanged) continue;
+        if (!dateChanged && !timeChanged && !addressChanged) continue;
         if (order.fulfilments?.length) {
           patch.fulfilments = (patch.fulfilments || order.fulfilments).map(day => day.id === slot.id ? {
-            ...day, ...(timeChanged ? { time } : {}),
+            // Stable fulfilment/trip IDs retain the existing paid fee and booking history.
+            ...day, ...(dateChanged ? { date } : {}), ...(timeChanged ? { time,
+              ...(day.requestedTimes ? { requestedTimes: [time] } : {}),
+              ...(day.allocations ? { allocations: day.allocations.map(allocation => ({ ...allocation, ...('requestedTime' in allocation ? { requestedTime: time } : {}) })) } : {})
+            } : {}),
             ...(addressChanged ? {
               ...(order.manualOrder ? { notes: address } : {}),
               destination: {
@@ -150,15 +151,27 @@ export async function editStoreOrder({ db, uid, input, now = new Date() }) {
             } : {})
           } : day);
         } else if (slot.method === 'pickup') {
-          patch.pickupTime = time;
+          if (dateChanged) patch.pickupDate = date;
+          if (timeChanged) patch.pickupTime = time;
         } else {
-          if (timeChanged) patch['delivery.schedule'] = { ...order.delivery?.schedule, date: slot.date, time };
+          if (dateChanged || timeChanged) patch['delivery.schedule'] = { ...order.delivery?.schedule, date, time };
           if (addressChanged) {
             const { latitude, longitude, ...recipient } = order.delivery?.recipient || {};
             patch['delivery.recipient'] = { ...recipient, address };
           }
         }
       }
+    }
+    if (patch.fulfilments) {
+      // Do not merge paid trips or create another fee-bearing fulfilment. Use
+      // current destinations/dates for collision checks, retaining saved fee IDs.
+      const keys = patch.fulfilments.map(day => {
+        const view = canonicalFulfilmentView(order, day);
+        return view.method === 'delivery'
+          ? deliveryTripIdentity({ date: view.date, destination: { formattedAddress: view.address }, deliverySession: day.deliverySession })
+          : `${view.date}_${view.time}_${view.method}`;
+      });
+      if (new Set(keys).size !== keys.length) fail('Another fulfilment already uses this delivery date/address or pickup time. Separate paid trips cannot be merged here.');
     }
     if (!diff.length) return { changed: false };
     const { internalNotes, ...publicPatch } = patch;
