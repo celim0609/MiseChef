@@ -130,7 +130,9 @@ const isBetaCurlecIsolation = dispatchCompatibilityProject() === 'misechef-beta-
 const legacyCurlecKeyId = isBetaCurlecIsolation ? defineSecret('BETA_CURLEC_LIVE_KEY_ID') : curlecKeyId;
 const legacyCurlecKeySecret = isBetaCurlecIsolation ? defineSecret('BETA_CURLEC_LIVE_KEY_SECRET') : curlecKeySecret;
 const legacyCurlecWebhookSecret = isBetaCurlecIsolation ? defineSecret('BETA_CURLEC_LIVE_WEBHOOK_SECRET') : curlecWebhookSecret;
-const betaCurlecTestCheckoutEnabled = defineString('BETA_CURLEC_TEST_CHECKOUT_ENABLED', { default: 'false' });
+const betaCurlecTestCheckoutEnabled = isBetaCurlecIsolation
+  ? defineString('BETA_CURLEC_TEST_CHECKOUT_ENABLED', { default: 'false' })
+  : { value: () => 'false' };
 const curlecOrderSecrets = isBetaCurlecIsolation
   ? [curlecKeyId, curlecKeySecret, legacyCurlecKeyId, legacyCurlecKeySecret]
   : [curlecKeyId, curlecKeySecret];
