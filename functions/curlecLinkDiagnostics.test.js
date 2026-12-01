@@ -165,3 +165,14 @@ test('cancelled link with an associated unresolved payment is not considered saf
  const result=await adapter.retrieveWeeklyPosPayment({...args,providerPaymentId:valid.id});
  assert.notEqual(result.status,'cancelled');assert.notEqual(result.promotionTerminal,true);
 });
+
+test('duplicate-reference rejection in message cannot be stored as non-creation proof',async()=>{
+ const adapter=createCurlecPaymentLinkAdapter('rzp_test_QA','synthetic',{fetchImpl:async()=>response({error:{code:'BAD_REQUEST_ERROR',message:'payment link reference already attempted'}},400)});
+ await assert.rejects(adapter.createPayment(args),error=>error.promotionDefinitelyNotCreated===false);
+});
+test('malformed or empty HTTP error cannot be stored as positive non-creation proof',async()=>{
+ for(const fetchImpl of [async()=>response({},400),async()=>new Response('not json',{status:400})]){
+  const adapter=createCurlecPaymentLinkAdapter('rzp_test_QA','synthetic',{fetchImpl});
+  await assert.rejects(adapter.createPayment(args),error=>error.promotionDefinitelyNotCreated===false);
+ }
+});

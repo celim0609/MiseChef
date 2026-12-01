@@ -212,7 +212,9 @@ export const createCurlecPaymentLinkAdapter = (keyId, keySecret, { fetchImpl = f
       const paymentLink = await response.json().catch(error => { bodyError = error; return {}; });
       if (!response.ok || !readString(paymentLink?.id) || !readString(paymentLink?.short_url)) {
         const error=new CurlecOrderCreationError({ httpStatus: response.status, errorCode: paymentLink?.error?.code, errorDescription: paymentLink?.error?.description || paymentLink?.error?.message });
-        error.promotionDefinitelyNotCreated = [400,401,403,422].includes(response.status) && !/reference|duplicate/i.test(paymentLink?.error?.description || '');
+        const rejectionDescription = readString(paymentLink?.error?.description || paymentLink?.error?.message);
+        error.promotionDefinitelyNotCreated = !bodyError && [400,401,403,422].includes(response.status)
+          && Boolean(rejectionDescription) && !/reference|duplicate/i.test(rejectionDescription);
         if (bodyError) preserveCurlecLinkFailures(error, bodyError);
         throw annotateCurlecLinkError(error, {
           category: !response.ok ? 'provider_http_rejection' : bodyError ? curlecBodyCategory(bodyError) : 'malformed_response',

@@ -180,7 +180,10 @@ export async function manageWeeklyPosPaymentLink({
     try {
       if (curlec && (!claim.newlyClaimed || input.action === 'cancel')) result = await gateway.findWeeklyPosPayment(createArgs);
       if (!result) {
-        if (input.action === 'cancel') fail('No provider link is confirmed. This attempt needs provider reconciliation; cancellation will not create a new link.');
+        const rejection = attempt.creationRejection;
+        if (rejection?.creationId === attempt.creation?.id && rejection?.outcome === 'definitely_not_created'
+          && [400,401,403,422].includes(rejection.httpStatus)) return closeUnpaid(rejection.creationId);
+        if (input.action === 'cancel') fail(`No Curlec link is confirmed for reference mcp_${attemptRef.id.slice(0,32)}. Ask the store Owner to reconcile this historical attempt with Curlec before cancelling. Do not generate a new link or add a phone number merely to cancel.`);
         // Absence during a lookup is not proof that a previous POST failed.
         // Repeat only the original reference, which Curlec enforces as unique.
         if (curlec && attempt.expiresAt * 1000 - now.getTime() < 16 * 60000)
@@ -201,10 +204,23 @@ export async function manageWeeklyPosPaymentLink({
       }
     } catch (error) {
       if (curlec) {
+        if (claim.newlyClaimed && operation === 'create' && creationId && error.promotionDefinitelyNotCreated === true && [400,401,403,422].includes(error.curlecHttpStatus)) {
+          // Persist positive rejection evidence before a recovery GET can fail.
+          // A later cancellation can consume this proof; absence alone never releases an attempt.
+          await runLinkTransaction(db, async tx => {
+            const saved = (await tx.get(ref)).data();
+            const latest = (await tx.get(attemptRef)).data();
+            if (saved?.weeklyPosLink?.attemptId !== attemptRef.id || latest?.creation?.id !== creationId || latest.providerPaymentId) return;
+            tx.update(attemptRef, { creationRejection: { creationId, outcome: 'definitely_not_created',
+              httpStatus: error.curlecHttpStatus, recordedAt: new Date().toISOString() } });
+          });
+        }
+        if (input.action === 'cancel') throw preserveCurlecLinkFailures(new HttpsError('failed-precondition',
+          `Cancellation requires Curlec reconciliation for reference mcp_${attemptRef.id.slice(0,32)}. No new link was created. Ask the store Owner to check the saved attempt and provider status; do not generate a link or add a phone number merely to cancel.`), error);
         result = await recoverCurlecLinkCreation({ originalError: error, operation,
           lookup: () => gateway.findWeeklyPosPayment(createArgs), onDiagnostic, correlationId,
           mode: attempt.curlecEnvironment || gateway.curlecVerificationEnvironment, durationMs: Date.now() - diagnosticStarted });
-        if (!result && claim.newlyClaimed && operation === 'create' && creationId && error.promotionDefinitelyNotCreated === true) {
+        if (!result && claim.newlyClaimed && operation === 'create' && creationId && error.promotionDefinitelyNotCreated === true && [400,401,403,422].includes(error.curlecHttpStatus)) {
           const closed = await closeUnpaid(creationId);
           if (closed.status === 'paid') return closed;
           return { ...closed, message: 'Curlec rejected creation. No payable link was created; review customer details before retrying.' };

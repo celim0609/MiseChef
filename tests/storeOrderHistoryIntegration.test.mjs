@@ -1504,7 +1504,7 @@ test('payment recovery validates before claiming, serializes creation, releases 
  const begun=new Promise(resolve=>{started=resolve;});
  const adapter={provider:'curlec',mode:'payment_link',curlecEnvironment:'test',
   findWeeklyPosPayment:async()=>{lookups++;return null;},
-  createPayment:async()=>{posts++;if(behavior==='reject'){const error=new Error('Definite validation rejection');error.promotionDefinitelyNotCreated=true;throw error;}
+  createPayment:async()=>{posts++;if(behavior==='reject'){const error=new Error('Definite validation rejection');error.promotionDefinitelyNotCreated=true;error.curlecHttpStatus=400;throw error;}
    started();await new Promise(resolve=>{release=resolve;});throw new Error('Response lost');}};
  const create=async()=>{const ref=db.collection('storeOrders').doc();await ref.set({storeId:workspaceId,workspaceId,weeklyDayPos:true,fulfilmentStatus:'New',manualOrder:{revision:1},currency:'MYR',phone:'',total:12,totals:{grandTotal:12},items:[{name:'Synthetic QA',quantity:1}],fulfilments:[{date:'2026-12-02',time:'12:00',method:'pickup'}],payment:{provider:'manual_pos',providerMode:'manual',status:'pending',amountMinor:1200}});return ref;};
  const manage=(ref,action='generate',extra={})=>manageWeeklyPosPaymentLink({db,uid,adapter,sellingWorkspaceId:workspaceId,newCurlecEnvironment:'test',now,input:{orderId:ref.id,action,provider:'curlec',expectedRevision:1,customerEmail:'qa@example.com',customerPhone:'+60123456789',returnUrl:`https://misechef-beta-fa4bf.web.app/store/${workspaceId}`,...extra}});
@@ -1522,11 +1522,30 @@ test('payment recovery validates before claiming, serializes creation, releases 
   behavior='ambiguous';const unresolved=await create();const first=manage(unresolved);const firstCheck=assert.rejects(first,/unresolved/);await begun;
   const previousPosts=posts;await assert.rejects(manage(unresolved),/unresolved/);assert.equal(posts,previousPosts);
   release();await firstCheck;
-  const beforeLookup=lookups;await assert.rejects(manage(unresolved,'cancel'),/unresolved/);assert.equal(posts,previousPosts);assert.ok(lookups>beforeLookup);
-  await assert.rejects(managePosOrder({db,uid,input:{orderId:unresolved.id,action:'delete',reason:'Synthetic ambiguous attempt'},resolvePaymentLink:input=>manage(unresolved,input.action)}),/unresolved/);
+  const beforeLookup=lookups;await assert.rejects(manage(unresolved,'cancel',{customerPhone:''}),/Cancellation requires Curlec reconciliation/);assert.equal(posts,previousPosts);assert.ok(lookups>beforeLookup);
+  await assert.rejects(managePosOrder({db,uid,input:{orderId:unresolved.id,action:'delete',reason:'Synthetic ambiguous attempt'},resolvePaymentLink:input=>manage(unresolved,input.action,{customerPhone:''})}),/Cancellation requires Curlec reconciliation/);
   assert.equal((await unresolved.get()).data().deletedAt,undefined);assert.ok((await unresolved.get()).data().weeklyPosLink);
   // A later definitive rejection does not erase uncertainty from an earlier POST.
   const attemptRef=db.collection('storeCheckoutAttempts').doc((await unresolved.get()).data().weeklyPosLink.attemptId);
   await attemptRef.update({'creation.leaseUntil':0});behavior='reject';await assert.rejects(manage(unresolved),/unresolved/);assert.ok((await unresolved.get()).data().weeklyPosLink);
+ }finally{await deleteApp(app);}
+});
+
+test('Curlec definite rejection survives lookup outage and later cancels without contact or another POST',async()=>{
+ const {manageWeeklyPosPaymentLink}=await import('../functions/weeklyPosPaymentLink.js');
+ const app=initializeApp({projectId:'demo-misechef-store-payment-rules'},`rejection-proof-${process.pid}`),db=getFirestore(app);
+ const workspaceId=`rejection-proof-${process.pid}`,uid=`${workspaceId}-owner`,now=new Date('2026-12-01T00:00:00Z');
+ let posts=0,outage=true;
+ const adapter={provider:'curlec',mode:'payment_link',curlecEnvironment:'test',findWeeklyPosPayment:async()=>{if(outage)throw Error('Synthetic provider outage');return null;},createPayment:async()=>{posts++;throw Object.assign(new Error('Synthetic invalid customer rejection'),{curlecHttpStatus:400,promotionDefinitelyNotCreated:true});}};
+ try{
+  await db.collection('workspaces').doc(workspaceId).set({ownerId:uid,subscriptionPlan:'professional',subscriptionStatus:'active'});
+  await db.collection('stores').doc(workspaceId).set({workspaceId,slug:workspaceId,country:'MY',currency:'MYR',paymentMethods:[{id:'curlec',enabled:true}]});
+  const ref=db.collection('storeOrders').doc();await ref.create({storeId:workspaceId,workspaceId,weeklyDayPos:true,fulfilmentStatus:'New',manualOrder:{revision:1},currency:'MYR',phone:'',total:12,totals:{grandTotal:12},items:[{name:'Synthetic QA',quantity:1}],fulfilments:[{date:'2026-12-02',time:'12:00',method:'pickup'}],payment:{provider:'manual_pos',providerMode:'manual',status:'pending',amountMinor:1200}});
+  const manage=input=>manageWeeklyPosPaymentLink({db,uid,adapter,sellingWorkspaceId:workspaceId,newCurlecEnvironment:'test',now,input:{orderId:ref.id,expectedRevision:1,...input}});
+  await assert.rejects(manage({action:'generate',provider:'curlec',customerEmail:'qa@example.com',customerPhone:'+60123456789',returnUrl:`https://misechef-beta-fa4bf.web.app/store/${workspaceId}`}),/Synthetic provider outage/);
+  const saved=(await ref.get()).data(),attemptRef=db.collection('storeCheckoutAttempts').doc(saved.weeklyPosLink.attemptId),attempt=(await attemptRef.get()).data();
+  assert.equal(attempt.creationRejection.outcome,'definitely_not_created');assert.equal(attempt.creationRejection.creationId,attempt.creation.id);assert.equal(posts,1);
+  outage=false;assert.equal((await manage({action:'cancel'})).status,'cancelled');assert.equal(posts,1);
+  const after=(await ref.get()).data();assert.equal(after.weeklyPosLink,undefined);assert.deepEqual(after.totals,saved.totals);assert.deepEqual(after.items,saved.items);assert.equal(after.payment.amountMinor,1200);assert.equal((await attemptRef.get()).data().closedBy,uid);
  }finally{await deleteApp(app);}
 });
