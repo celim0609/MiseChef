@@ -15,7 +15,7 @@ function useAccess(workspaceId:string){
   void permissions.get(key)!.then(result=>{if(active)setAccess(result);});return()=>{active=false;};
  },[workspaceId]);return access;
 }
-export default function OrderManagementActions({order,onChanged,editOnly=false}:{order:StoreOrder;onChanged?:()=>void;editOnly?:boolean}){
+export default function OrderManagementActions({order,onChanged,editOnly=false,menuItemsOnly=false}:{order:StoreOrder;onChanged?:()=>void;editOnly?:boolean;menuItemsOnly?:boolean}){
  const access=useAccess(order.workspaceId),[action,setAction]=useState<'cancel'|'delete'|null>(null),[reason,setReason]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);const inFlight=useRef(false);
  const [editingOrderId,setEditingOrderId]=useState('');
  const allowed=access.owner||access.manager;
@@ -27,11 +27,11 @@ export default function OrderManagementActions({order,onChanged,editOnly=false}:
  const editable = canEditOrderDetails(order);
  if (editOnly && !editable) return null;
  return <>
-  {editable && <button type="button" className="mt-2 min-h-11 rounded border px-4 text-sm font-bold" onClick={() => setEditingOrderId(order.id)}>Edit Order</button>}
+  {!menuItemsOnly && editable && <button type="button" className="mt-2 min-h-11 rounded border px-4 text-sm font-bold" onClick={() => setEditingOrderId(order.id)}>Edit Order</button>}
   {editingOrderId === order.id && <EditOrderDialog orderId={order.id} onClose={() => setEditingOrderId('')} onSaved={onChanged} />}
-  {!editOnly && <details className="mt-2"><summary className="cursor-pointer rounded border px-3 py-2 text-sm font-bold">More Actions</summary>
+  {!editOnly && <details className="mt-2" open={menuItemsOnly || undefined}><summary hidden={menuItemsOnly} className="cursor-pointer rounded border px-3 py-2 text-sm font-bold">More Actions</summary>
    {!['Completed','Cancelled'].includes(order.fulfilmentStatus)&&<button type="button" onClick={()=>{setAction('cancel');setReason('');setError('');}} className="m-1 rounded border px-3 py-2 text-sm">Cancel Order</button>}
-   {(access.owner||order.payment.status!=='paid')&&<button type="button" onClick={()=>{setAction('delete');setReason('');setError('');}} className="m-1 rounded border border-red-300 px-3 py-2 text-sm text-red-700">Delete Order</button>}
+   {access.owner&&<button type="button" onClick={()=>{setAction('delete');setReason('');setError('');}} className="m-1 rounded border border-red-300 px-3 py-2 text-sm text-red-700">Delete Order</button>}
   </details>}
   {action&&<div className="fixed inset-0 z-[160] flex items-center justify-center overflow-y-auto bg-black/60 p-3"><section role="dialog" aria-modal="true" aria-label={action==='delete'?'Delete order confirmation':'Cancel order confirmation'} className="w-full max-w-lg rounded-xl bg-white p-5 text-slate-950">
    <h3 className="text-lg font-bold">{action==='delete'?'Delete':'Cancel'} {order.orderNumber}?</h3>

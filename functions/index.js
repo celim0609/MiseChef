@@ -2799,7 +2799,11 @@ export const extractStorePosPasteOrder = onCall({ region: REGION, secrets: [gemi
  }
 }));
 
-export const manageStorePosOrder = onCall({region:REGION,timeoutSeconds:30},request=>managePosOrder({db,uid:request.auth?.uid,input:request.data}));
+export const manageStorePosOrder = onCall({region:REGION,secrets:[stripeSecretKey,...curlecOrderSecrets,curlecWebhookSecret],timeoutSeconds:60},request=>managePosOrder({db,uid:request.auth?.uid,input:request.data,
+  resolvePaymentLink: input => manageWeeklyPosPaymentLink({db,uid:request.auth?.uid,input,
+    merchantIdentity:(provider,mode)=>provider==='curlec'?curlecCredentials(mode || (isBetaCurlecIsolation?'test':'live')).curlecKeyId:stripeSecretKey.value(),
+    resolveAdapter:(provider,mode)=>provider==='curlec'&&isBetaCurlecIsolation?betaCurlecAdapter(mode || 'test',true):storePaymentAdapter(provider,{paymentLink:true}),
+    onDiagnostic:diagnostic=>logger.warn('Curlec Weekly POS payment operation diagnostic',diagnostic)})}));
 export const listDeletedStorePosOrders = onCall({region:REGION,timeoutSeconds:30},request=>listDeletedPosOrders({db,uid:request.auth?.uid,input:request.data}));
 
 export const editStoreOrderDetails = onCall({ region: REGION, timeoutSeconds: 30 }, request =>

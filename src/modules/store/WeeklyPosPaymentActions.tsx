@@ -1,3 +1,4 @@
+import { normalizeDeliveryPhone } from '../../../functions/storeFulfilmentCanonical.js';
 import { useRef, useState, type ReactNode } from 'react';
 import { storeOrderService } from './services';
 import type { StoreOrder } from './types';
@@ -20,6 +21,7 @@ export default function WeeklyPosPaymentActions({ order, slug, providers, initia
   const [reference, setReference] = useState('');
   const [selectedProvider, setSelectedProvider] = useState<WeeklyLinkProvider>();
   const [linkProvider, setLinkProvider] = useState<WeeklyLinkProvider>();
+  const [customerPhone, setCustomerPhone] = useState(order.phone || '');
   const [customerEmail, setCustomerEmail] = useState('');
   const [url, setUrl] = useState('');
   const [status, setStatus] = useState<'active' | 'cancelled' | 'paid'>();
@@ -43,12 +45,12 @@ export default function WeeklyPosPaymentActions({ order, slug, providers, initia
   const link = (action: 'generate' | 'cancel') => run(async () => {
     const result = await storeOrderService.manageWeeklyPosPaymentLink({
       orderId: order.id, action, expectedRevision: order.manualOrder?.revision,
-      ...(action === 'generate' ? { provider, ...(provider === 'curlec' && !active ? { customerEmail } : {}), returnUrl: new URL(`/store/${encodeURIComponent(slug)}`, window.location.origin).toString() } : {}),
+      ...(action === 'generate' ? { provider, ...(provider === 'curlec' ? { customerPhone } : {}), ...(provider === 'curlec' && !active ? { customerEmail } : {}), returnUrl: new URL(`/store/${encodeURIComponent(slug)}`, window.location.origin).toString() } : {}),
     });
     setStatus(result.status);
     if (result.status === 'active') setLinkProvider(provider);
     setUrl(result.url || '');
-    if (result.status === 'cancelled') setMessage('Payment link closed. The order remains pending.');
+    if (result.status === 'cancelled') setMessage(result.message || 'Payment link closed. The order remains pending.');
     setShowManual(false);
   });
   const confirm = () => run(async () => {
@@ -76,6 +78,9 @@ export default function WeeklyPosPaymentActions({ order, slug, providers, initia
         {providers.map(option => <option key={option} value={option}>{option === 'curlec' ? 'Curlec' : 'Stripe'}</option>)}
       </select>
     </label>}
+    {!paid && provider === 'curlec' && (!active || !order.payment.providerPaymentId) && <label className="block">Customer phone for Curlec
+      <input type="tel" value={customerPhone} maxLength={40} onChange={event => setCustomerPhone(event.target.value)} className="ml-1 rounded border p-2" disabled={busy} />
+    </label>}
     {!paid && !active && provider === 'curlec' && <label className="block">Customer email for Curlec
       <input type="email" value={customerEmail} maxLength={254} onChange={event => setCustomerEmail(event.target.value)}
         className="ml-1 rounded border p-2" disabled={busy} />
@@ -83,7 +88,7 @@ export default function WeeklyPosPaymentActions({ order, slug, providers, initia
       {compact && !paid && (active || error) && (providers.length > 0 || active) && <button type="button" className={button} disabled={busy} onClick={() => void link('cancel')}>Cancel Payment Link</button>}
     </details>
     {!paid && <div className="flex flex-wrap gap-2">
-      {(providers.length > 0 || active) && <button type="button" className={button} disabled={busy || !slug || (!active && !error && provider === 'curlec' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail.trim()))} onClick={() => void link('generate')}>
+      {(providers.length > 0 || active) && <button type="button" className={button} disabled={busy || !slug || (!active && provider === 'curlec' && !normalizeDeliveryPhone(customerPhone,'MY')) || (!active && !error && provider === 'curlec' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail.trim()))} onClick={() => void link('generate')}>
         {active ? 'Retrieve Payment Link' : 'Generate Payment Link'}
       </button>}
       {!compact && (active || error) && (providers.length > 0 || active) && <button type="button" className={button} disabled={busy} onClick={() => void link('cancel')}>Cancel Payment Link</button>}

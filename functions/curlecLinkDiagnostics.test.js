@@ -6,7 +6,7 @@ import { annotateCurlecLinkError, emitCurlecLinkDiagnostic, getCurlecLinkFailure
 const correlationId = 'a5b3c233-9fe4-4f03-9677-2774106b5201';
 const privateText = 'private@example.test key-secret https://rzp.io/private?token=private Customer Name';
 const order = { id: 'privateOrder', orderNumber: 'QA-PRIVATE', customerEmail: 'private@example.test',
-  customerName: 'Customer Name', currency: 'MYR', payment: { amountMinor: 1290 } };
+  customerName: 'Customer Name', phone: '+60123456789', currency: 'MYR', payment: { amountMinor: 1290 } };
 const args = { order, returnUrl: 'https://misechef-beta-fa4bf.web.app/store/qa', checkoutAccessToken: 'private-token',
   weeklyPosSession: { id: 'a'.repeat(64), revision: 1, expiresAt: 2000000000 } };
 const response = (body, status = 200) => new Response(JSON.stringify(body), { status });
@@ -151,4 +151,17 @@ test('redaction uses an exact field allowlist and never copies arbitrary error o
   assert.deepEqual(records[0], { correlationId: 'unavailable', mode: 'unknown', operation: 'unknown', outcome: 'failed',
     durationMs: 0, category: 'validation_failure', httpStatus: null, providerCode: 'unavailable' });
   assert.doesNotMatch(JSON.stringify(records), /private|Customer|token|credentials|body|email/i);
+});
+
+test('weekly link creation requires a valid contact before making any provider request',async()=>{
+ let calls=0;const adapter=createCurlecPaymentLinkAdapter('rzp_test_QA','synthetic',{fetchImpl:async()=>{calls++;return response(valid);}});
+ for(const phone of ['', 'invalid', '+601'])await assert.rejects(adapter.createPayment({...args,order:{...order,phone}}),/valid Malaysian customer contact/);
+ assert.equal(calls,0);
+ await adapter.createPayment({...args,order:{...order,phone:'0123456789'}});assert.equal(calls,1);
+});
+
+test('cancelled link with an associated unresolved payment is not considered safely unpaid',async()=>{
+ const adapter=createCurlecPaymentLinkAdapter('rzp_test_QA','synthetic',{fetchImpl:async()=>response({...valid,status:'cancelled',amount_paid:0,payments:[{payment_id:'pay_authorized',status:'authorized'}]})});
+ const result=await adapter.retrieveWeeklyPosPayment({...args,providerPaymentId:valid.id});
+ assert.notEqual(result.status,'cancelled');assert.notEqual(result.promotionTerminal,true);
 });

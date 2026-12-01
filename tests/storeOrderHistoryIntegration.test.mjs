@@ -629,7 +629,8 @@ test('POS cancel and soft-delete enforce roles, preserve financial/provider reco
   const after=(await paidRef.get()).data();assert.ok(after.deletedAt);assert.equal(after.fulfilmentStatus,before.fulfilmentStatus);assert.deepEqual(after.payment,before.payment);assert.deepEqual(after.totals,before.totals);assert.deepEqual(after.items,before.items);assert.equal(after.delivery.providerOrder.orderId,'existing-QA-provider-reference');assert.equal(after.delivery.dispatch.status,'created');
   assert.equal((await db.collection('storeOrderTimeline').where('orderId','==',paid.orderId).where('type','==','order_deleted').get()).size,1);
   await assert.rejects(updateStoreOrderFulfilment({db,uid:owner,orderId:paid.orderId,nextStatus:'Ready'}),/deleted/);
-  await managePosOrder({db,uid:manager,input:{...input,orderId:unpaid.orderId}});
+  await assert.rejects(managePosOrder({db,uid:manager,input:{...input,orderId:unpaid.orderId}}),e=>e.code==='permission-denied');
+  await managePosOrder({db,uid:owner,input:{...input,orderId:unpaid.orderId}});
   await assert.rejects(confirmManualPosPayment({db,uid:owner,input:{orderId:unpaid.orderId,received:true,expectedRevision:1,amountMinor:2400,method:'cash',reference:'QA'}}),/deleted/);
   await managePosOrder({db,uid:manager,input:{action:'cancel',orderId:cancelled.orderId,reason:'Customer request'}});
   const cancel=(await db.collection('storeOrders').doc(cancelled.orderId).get()).data();assert.equal(cancel.fulfilmentStatus,'Cancelled');assert.equal(cancel.deletedAt,undefined);assert.equal(cancel.payment.status,'pending');
@@ -1025,7 +1026,7 @@ test('Curlec Weekly POS recovers one link, verifies paid events, closes unpaid l
         postCount++;
         const draft = JSON.parse(options.body);
         assert.equal(draft.customer.email, email);
-        assert.equal(draft.customer.contact, undefined);
+        assert.equal(draft.customer.contact, '+60123456789');
         assert.equal(draft.amount, 4400);
         assert.equal(draft.currency, 'MYR');
         assert.equal(draft.accept_partial, false);
@@ -1097,7 +1098,7 @@ test('Curlec Weekly POS recovers one link, verifies paid events, closes unpaid l
     const order = await createOrder();
     const manage = (ref, uid, action, settings = {}) => manageWeeklyPosPaymentLink({
       db, uid, adapter: testAdapter, newCurlecEnvironment: 'test', sellingWorkspaceId: workspaceId, now, ...settings,
-      input: { orderId: ref.id, action, provider: 'curlec', expectedRevision: 1, customerEmail: email,
+      input: { orderId: ref.id, action, provider: 'curlec', expectedRevision: 1, customerEmail: email, customerPhone: '+60123456789',
         returnUrl: `https://misechef-beta-fa4bf.web.app/store/${workspaceId}`, ...settings.input },
     });
     const availability = (uid, configuredProviders) => manageWeeklyPosPaymentLink({
@@ -1492,4 +1493,40 @@ test('pending ShopeeFood Weekly POS edits retain saved fees, options, schedules 
     await assert.rejects(save(owner,{...input,requestId:'pending-now-paid-123456',expectedRevision:3}),/Only pending manual/);
     assert.equal((await db.collection('storePosDeliveryQuotes').where('workspaceId','==',workspaceId).get()).size,0);
   } finally {await deleteApp(app);}
+});
+
+test('payment recovery validates before claiming, serializes creation, releases definite rejection and never creates during cancellation',async()=>{
+ const {manageWeeklyPosPaymentLink}=await import('../functions/weeklyPosPaymentLink.js');
+ const {managePosOrder}=await import('../functions/posOrderManagement.js');
+ const app=initializeApp({projectId:'demo-misechef-store-payment-rules'},`recovery-safety-${process.pid}`),db=getFirestore(app);
+ const workspaceId=`recovery-safety-${process.pid}`,uid=`${workspaceId}-owner`,now=new Date('2026-12-01T00:00:00Z');
+ let posts=0,lookups=0,behavior='reject',release,started;
+ const begun=new Promise(resolve=>{started=resolve;});
+ const adapter={provider:'curlec',mode:'payment_link',curlecEnvironment:'test',
+  findWeeklyPosPayment:async()=>{lookups++;return null;},
+  createPayment:async()=>{posts++;if(behavior==='reject'){const error=new Error('Definite validation rejection');error.promotionDefinitelyNotCreated=true;throw error;}
+   started();await new Promise(resolve=>{release=resolve;});throw new Error('Response lost');}};
+ const create=async()=>{const ref=db.collection('storeOrders').doc();await ref.set({storeId:workspaceId,workspaceId,weeklyDayPos:true,fulfilmentStatus:'New',manualOrder:{revision:1},currency:'MYR',phone:'',total:12,totals:{grandTotal:12},items:[{name:'Synthetic QA',quantity:1}],fulfilments:[{date:'2026-12-02',time:'12:00',method:'pickup'}],payment:{provider:'manual_pos',providerMode:'manual',status:'pending',amountMinor:1200}});return ref;};
+ const manage=(ref,action='generate',extra={})=>manageWeeklyPosPaymentLink({db,uid,adapter,sellingWorkspaceId:workspaceId,newCurlecEnvironment:'test',now,input:{orderId:ref.id,action,provider:'curlec',expectedRevision:1,customerEmail:'qa@example.com',customerPhone:'+60123456789',returnUrl:`https://misechef-beta-fa4bf.web.app/store/${workspaceId}`,...extra}});
+ try{
+  await db.collection('workspaces').doc(workspaceId).set({ownerId:uid,subscriptionPlan:'professional',subscriptionStatus:'active'});
+  await db.collection('stores').doc(workspaceId).set({workspaceId,slug:workspaceId,country:'MY',currency:'MYR',paymentMethods:[{id:'curlec',enabled:true}]});
+  const rejected=await create(),before=(await rejected.get()).data();
+  await assert.rejects(manage(rejected,'generate',{customerPhone:''}),/valid customer phone/);
+  assert.equal((await rejected.get()).data().weeklyPosLink,undefined);assert.equal(posts,0);
+  assert.equal((await manage(rejected)).status,'cancelled');
+  const after=(await rejected.get()).data();assert.equal(after.weeklyPosLink,undefined);assert.equal(after.payment.amountMinor,1200);assert.deepEqual(after.items,before.items);assert.deepEqual(after.totals,before.totals);
+  const attempts=await db.collection('storeCheckoutAttempts').where('orderId','==',rejected.id).get();assert.equal(attempts.size,1);assert.equal(attempts.docs[0].data().creationOutcome,'definitely_not_created');assert.equal(attempts.docs[0].data().closedBy,uid);
+  assert.equal((await db.collection('storeOrderTimeline').where('orderId','==',rejected.id).get()).size,1);
+  await managePosOrder({db,uid,input:{orderId:rejected.id,action:'delete',reason:'Synthetic rejected creation'}});
+  behavior='ambiguous';const unresolved=await create();const first=manage(unresolved);const firstCheck=assert.rejects(first,/unresolved/);await begun;
+  const previousPosts=posts;await assert.rejects(manage(unresolved),/unresolved/);assert.equal(posts,previousPosts);
+  release();await firstCheck;
+  const beforeLookup=lookups;await assert.rejects(manage(unresolved,'cancel'),/unresolved/);assert.equal(posts,previousPosts);assert.ok(lookups>beforeLookup);
+  await assert.rejects(managePosOrder({db,uid,input:{orderId:unresolved.id,action:'delete',reason:'Synthetic ambiguous attempt'},resolvePaymentLink:input=>manage(unresolved,input.action)}),/unresolved/);
+  assert.equal((await unresolved.get()).data().deletedAt,undefined);assert.ok((await unresolved.get()).data().weeklyPosLink);
+  // A later definitive rejection does not erase uncertainty from an earlier POST.
+  const attemptRef=db.collection('storeCheckoutAttempts').doc((await unresolved.get()).data().weeklyPosLink.attemptId);
+  await attemptRef.update({'creation.leaseUntil':0});behavior='reject';await assert.rejects(manage(unresolved),/unresolved/);assert.ok((await unresolved.get()).data().weeklyPosLink);
+ }finally{await deleteApp(app);}
 });

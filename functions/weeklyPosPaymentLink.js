@@ -1,3 +1,4 @@
+import { normalizeDeliveryPhone } from './storeFulfilmentCanonical.js';
 import { assertCurlecEnvironment } from './curlecEnvironment.js';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { preserveCurlecLinkFailures, recoverCurlecLinkCreation } from './curlecLinkDiagnostics.js';
@@ -66,6 +67,12 @@ export async function manageWeeklyPosPaymentLink({
         || attempt.currency !== order.currency || attempt.expiresAt !== order.weeklyPosLink.expiresAt
         || (input.provider && input.provider !== attempt.provider))
         fail('The payment link requires reconciliation.');
+      if (attempt.provider === 'curlec' && !attempt.providerPaymentId && input.customerPhone) {
+        const customerPhone = normalizeDeliveryPhone(input.customerPhone, 'MY');
+        if (!customerPhone) fail('Enter a valid customer phone number for Curlec.');
+        tx.update(attemptRef, { customerPhone });
+        return { order, attemptRef, attempt: { ...attempt, customerPhone } };
+      }
       return { order, attemptRef, attempt };
     }
     if (input.action === 'cancel') return { status: 'cancelled' };
@@ -87,6 +94,8 @@ export async function manageWeeklyPosPaymentLink({
     const customerEmail = readString(input.customerEmail);
     if (provider === 'curlec' && (customerEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)))
       fail('Enter the customer’s email address for Curlec.');
+    const customerPhone = provider === 'curlec' ? normalizeDeliveryPhone(input.customerPhone || order.phone, 'MY') : '';
+    if (provider === 'curlec' && !customerPhone) fail('Enter a valid customer phone number for Curlec.');
     assertSellingWorkspace(store, sellingWorkspaceId);
     const returnUrl = validateStoreCheckoutReturnUrl(input.returnUrl);
     if (new URL(returnUrl).pathname !== `/store/${encodeURIComponent(readString(store.slug))}`)
@@ -103,7 +112,7 @@ export async function manageWeeklyPosPaymentLink({
     const attempt = {
       orderId: ref.id, storeId: order.storeId, revision: order.manualOrder.revision, provider, mode: activeAdapter.mode,
       amountMinor: order.payment.amountMinor, currency: order.currency, merchantFingerprint: hash(merchant),
-      ...(provider === 'curlec' ? { customerEmail } : {}),
+      ...(provider === 'curlec' ? { customerEmail, customerPhone } : {}),
       ...(environment ? { curlecEnvironment: environment } : {}),
       returnUrl, checkoutAccessToken, expiresAt, createdAt: now.toISOString(),
     };
@@ -130,13 +139,15 @@ export async function manageWeeklyPosPaymentLink({
     fail('The saved payment provider is unavailable.');
   const weeklyPosSession = { id: attemptRef.id, expiresAt: attempt.expiresAt, revision: attempt.revision };
   const createArgs = {
-    order: { ...order, id: ref.id, ...(curlec ? { customerEmail: attempt.customerEmail } : {}) },
+    order: { ...order, id: ref.id, ...(curlec ? { customerEmail: attempt.customerEmail, phone: attempt.customerPhone || order.phone } : {}) },
     returnUrl: attempt.returnUrl, checkoutAccessToken: attempt.checkoutAccessToken, weeklyPosSession,
   };
   let providerPaymentId = attempt.providerPaymentId;
   let checkout = attempt.checkout;
-  const closeUnpaid = () => runLinkTransaction(db, async tx => {
+  const closeUnpaid = creationProof => runLinkTransaction(db, async tx => {
     const saved = (await tx.get(ref)).data();
+    const latestAttempt = (await tx.get(attemptRef)).data();
+    if (creationProof && (latestAttempt?.creation?.id !== creationProof || latestAttempt?.providerPaymentId)) fail('Creation state changed. Retrieve the existing payment attempt.');
     if (saved?.weeklyPosLink?.attemptId !== attemptRef.id) return { status: 'cancelled' };
     if (saved.payment.status === PAYMENT_STATUS.paid) return { status: 'paid' };
     if (readString(saved.payment.providerPaymentId) !== readString(providerPaymentId)) fail('Payment link changed during cancellation.');
@@ -152,7 +163,8 @@ export async function manageWeeklyPosPaymentLink({
       'payment.failureCode': FieldValue.delete(),
       'payment.updatedAt': now.toISOString(), updatedAt: now.toISOString(),
     });
-    tx.update(attemptRef, { closedAt: now.toISOString(), checkout: FieldValue.delete(), checkoutAccessToken: FieldValue.delete(), customerEmail: FieldValue.delete() });
+    tx.update(attemptRef, { closedAt: now.toISOString(), closedBy: uid, ...(creationProof ? { creationOutcome: 'definitely_not_created' } : {}), checkout: FieldValue.delete(), checkoutAccessToken: FieldValue.delete(), customerEmail: FieldValue.delete(), customerPhone: FieldValue.delete() });
+    tx.create(db.collection('storeOrderTimeline').doc(), { orderId: ref.id, workspaceId: order.workspaceId, storeId: order.storeId, type: 'payment_status', label: creationProof ? 'Payment link creation rejected; pending order released' : 'Unpaid payment link closed', actingUserId: uid, attemptId: attemptRef.id, createdAt: FieldValue.serverTimestamp() });
     return { status: 'cancelled' };
   });
   if (!providerPaymentId) {
@@ -161,24 +173,42 @@ export async function manageWeeklyPosPaymentLink({
     if (!curlec && now.getTime() - Date.parse(attempt.createdAt) >= 23 * 3600000)
       fail('Payment link creation requires Stripe reconciliation.');
     let result;
+    let creationId;
     let operation = 'lookup';
     const diagnosticStarted = Date.now();
     const correlationId = randomUUID();
     try {
-      if (curlec && !claim.newlyClaimed) result = await gateway.findWeeklyPosPayment(createArgs);
+      if (curlec && (!claim.newlyClaimed || input.action === 'cancel')) result = await gateway.findWeeklyPosPayment(createArgs);
       if (!result) {
+        if (input.action === 'cancel') fail('No provider link is confirmed. This attempt needs provider reconciliation; cancellation will not create a new link.');
         // Absence during a lookup is not proof that a previous POST failed.
         // Repeat only the original reference, which Curlec enforces as unique.
         if (curlec && attempt.expiresAt * 1000 - now.getTime() < 16 * 60000)
           fail('The Curlec payment link needs provider reconciliation before the order can be changed.');
+        if (curlec && !normalizeDeliveryPhone(createArgs.order.phone, 'MY')) fail('Enter a valid customer phone number to recover this Curlec attempt.');
+        creationId = curlec ? randomUUID() : undefined;
+        const lease = curlec ? await runLinkTransaction(db, async tx => {
+          const saved = (await tx.get(ref)).data();
+          const latest = (await tx.get(attemptRef)).data();
+          if (saved?.weeklyPosLink?.attemptId !== attemptRef.id || !latest || latest.closedAt) fail('Payment attempt changed. Reload the order.');
+          if (latest.providerPaymentId) return { providerPaymentId: latest.providerPaymentId, checkout: latest.checkout };
+          if (latest.creation?.leaseUntil > Date.now()) fail('Payment link creation is in progress. Retrieve this attempt shortly.');
+          tx.update(attemptRef, { creation: { id: creationId, state: 'in_flight', leaseUntil: Date.now() + 90000 } });
+          return null;
+        }) : null;
         operation = 'create';
-        result = await gateway.createPayment(createArgs);
+        result = lease || await gateway.createPayment(createArgs);
       }
     } catch (error) {
       if (curlec) {
         result = await recoverCurlecLinkCreation({ originalError: error, operation,
           lookup: () => gateway.findWeeklyPosPayment(createArgs), onDiagnostic, correlationId,
-          mode: attempt.curlecEnvironment, durationMs: Date.now() - diagnosticStarted });
+          mode: attempt.curlecEnvironment || gateway.curlecVerificationEnvironment, durationMs: Date.now() - diagnosticStarted });
+        if (!result && claim.newlyClaimed && operation === 'create' && creationId && error.promotionDefinitelyNotCreated === true) {
+          const closed = await closeUnpaid(creationId);
+          if (closed.status === 'paid') return closed;
+          return { ...closed, message: 'Curlec rejected creation. No payable link was created; review customer details before retrying.' };
+        }
         if (!result) throw preserveCurlecLinkFailures(new HttpsError('failed-precondition',
           'Curlec link creation is unresolved. Retry this order to recover the same link.'), error);
       } else {
@@ -202,7 +232,7 @@ export async function manageWeeklyPosPaymentLink({
         return true;
       }
       tx.update(ref, { 'payment.providerPaymentId': providerPaymentId });
-      tx.update(attemptRef, { providerPaymentId, checkout, ...(curlec ? { customerEmail: FieldValue.delete() } : {}) });
+      tx.update(attemptRef, { providerPaymentId, checkout, ...(curlec ? { creation: { id: creationId || 'recovered', state: 'bound' } } : {}), ...(curlec ? { customerEmail: FieldValue.delete(), customerPhone: FieldValue.delete() } : {}) });
       return true;
     });
     if (!current) return { status: 'cancelled' };

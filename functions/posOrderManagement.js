@@ -3,19 +3,31 @@ import {FieldValue,FieldPath} from 'firebase-admin/firestore';
 import {assertOperator} from './externalPosOrders.js';
 const id=value=>typeof value==='string'&&/^[\w-]{1,150}$/.test(value)?value:'';
 const deny=()=>{throw new HttpsError('permission-denied','Your role cannot perform this order action.');};
-export async function managePosOrder({db,uid,input,now=new Date()}) {
+export async function managePosOrder({db,uid,input,resolvePaymentLink,now=new Date()}) {
  if(!uid)throw new HttpsError('unauthenticated','Sign in to manage orders.');
  if(!id(input?.orderId)||!['delete','cancel'].includes(input?.action))throw new HttpsError('invalid-argument','Choose an order and action.');
  const reason=typeof input.reason==='string'?input.reason.trim():'';
  if(!reason||reason.length>240)throw new HttpsError('invalid-argument','Enter a reason of 1–240 characters.');
  const ref=db.collection('storeOrders').doc(input.orderId);
+ const before=(await ref.get()).data();
+ if(!before)throw new HttpsError('not-found','Order not found.');
+ const owner=await assertOperator({db,uid,workspaceId:before.workspaceId,financial:true});
+ if(input.action==='delete'&&!owner)deny();
+ const initiallyUnpaid=before.payment?.status!=='paid';
+ if(before.weeklyPosLink&&initiallyUnpaid&&resolvePaymentLink){
+  const result=await resolvePaymentLink({orderId:ref.id,action:'cancel',expectedRevision:before.manualOrder?.revision});
+  if(result.status==='paid')throw new HttpsError('failed-precondition','Payment was captured. The paid order is protected; review it before further action.');
+  if(result.status!=='cancelled')throw new HttpsError('failed-precondition','The payment link is still resolving.');
+ }
+
  return db.runTransaction(async tx=>{
   const snapshot=await tx.get(ref),order=snapshot.data();
   if(!order)throw new HttpsError('not-found','Order not found.');
   const owner=await assertOperator({db,uid,workspaceId:order.workspaceId,financial:true,transaction:tx});
+  if(initiallyUnpaid&&order.payment?.status==='paid')throw new HttpsError('failed-precondition','Payment was captured. Reload and review the paid order.');
   if(order.weeklyPosLink && order.payment.status!=='paid')throw new HttpsError('failed-precondition','Cancel the payment link before changing this order.');
   if(order.groupOrder||order.groupDelivery)throw new HttpsError('failed-precondition','Manage grouped delivery orders through their existing workflow.');
-  if(input.action==='delete'&&!owner&&order.payment?.status==='paid')deny();
+  if(input.action==='delete'&&!owner)deny();
   if(order.deletedAt){if(input.action==='delete')return{duplicate:true,orderId:ref.id};throw new HttpsError('failed-precondition','This order has been deleted.');}
   if(input.action==='cancel'&&order.fulfilmentStatus==='Completed')throw new HttpsError('failed-precondition','Completed orders retain their financial completion. Use the existing refund workflow when required, or soft-delete to hide the order.');
   if(input.action==='cancel'&&order.fulfilmentStatus==='Cancelled')return{duplicate:true,orderId:ref.id};

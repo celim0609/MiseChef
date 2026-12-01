@@ -164,7 +164,7 @@ export const createCurlecPaymentLinkAdapter = (keyId, keySecret, { fetchImpl = f
         if (!captured) throw new CurlecPaymentLookupError();
         return captured;
       }
-      if (['cancelled', 'expired'].includes(link.status) && link.amount_paid === 0)
+      if (['cancelled', 'expired'].includes(link.status) && link.amount_paid === 0 && (!Array.isArray(link.payments) || link.payments.length === 0))
         return { ...result, status: PAYMENT_STATUS.cancelled, promotionTerminal: true };
       if (link.status === 'created' && link.amount_paid === 0)
         return { ...result, status: PAYMENT_STATUS.pending, checkoutSessionStatus: 'open' };
@@ -175,6 +175,7 @@ export const createCurlecPaymentLinkAdapter = (keyId, keySecret, { fetchImpl = f
     },
     async createPayment({ order, returnUrl, checkoutAccessToken, weeklyPosSession }) {
       const customerEmail = readString(order.customerEmail);
+      if (weeklyPosSession && !/^\+60\d{8,11}$/.test(normalizeCurlecContact(order.phone))) throw new Error('A valid Malaysian customer contact is required for Curlec.');
       if (!customerEmail) throw new Error('A valid customer email is required for a Curlec Payment Link.');
       let response;
       try {

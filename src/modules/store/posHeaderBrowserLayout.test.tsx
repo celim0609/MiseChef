@@ -25,8 +25,9 @@ test('header/browser refinement preserves all existing query, pricing, payment a
  assert.equal(hash(source.slice(source.indexOf('      <div hidden={!externalOpen}>'))),'0b53f962c0ce1085fa5b87434e9c0c7c4454482590a197e1ea26eb593596ffdd');
 });
 test('browser date, period, search and filter handlers remain unchanged',()=>assert.equal(hash(handlers(browser)),'276bf09a4c086f25e81d004a3fa34b1ae1512ff64053b129cd8ebebb31f2f7bd'));
-test('completed Manual Order, Pending Payments, date logic and existing CSS remain unchanged',()=>{
- for(const [file,expected] of Object.entries({"./ManualPosOrders.tsx":"cd385d01f384a043a46cb6ed2ed235331e1903808bc225805449a30f96777385","./WeeklyPosPaymentActions.tsx":"ef9704059ed83d4e0ec82ef623316fd16bcdb954b4ad09bbe45484216cfa33ac","./UpcomingDateSelector.tsx":"d97f1546b0455f5da1b05b8d1147963a9f6d92f7fe243eeaf9a62d41330dfc30","./orderBrowserModel.ts":"d9b090ed7da88648c57bc58a793203b84116ed951d1ce31badcec2041bb0a614","./services/posHistorySearchService.ts":"45f7586021bdfea78af6fcc800a7539b50ffa7656207f6c68741836b8375a7b3"}))assert.equal(hash(readFileSync(new URL(file,import.meta.url),'utf8')),expected,file);
+// Exact reviewed payment-recovery UI pins; date, history and CSS pins remain unchanged.
+test('payment recovery UI and unchanged date logic and CSS remain pinned',()=>{
+ for(const [file,expected] of Object.entries({"./ManualPosOrders.tsx":"6e402d0d24e3bb68dcbe6552691fb2157d2cb44d6e1928539e7b76d3bb024925","./WeeklyPosPaymentActions.tsx":"a47627816a0765146bf923fa9c16d6f0a70867a62dfdadb16e66bb92a958201e","./UpcomingDateSelector.tsx":"d97f1546b0455f5da1b05b8d1147963a9f6d92f7fe243eeaf9a62d41330dfc30","./orderBrowserModel.ts":"d9b090ed7da88648c57bc58a793203b84116ed951d1ce31badcec2041bb0a614","./services/posHistorySearchService.ts":"45f7586021bdfea78af6fcc800a7539b50ffa7656207f6c68741836b8375a7b3"}))assert.equal(hash(readFileSync(new URL(file,import.meta.url),'utf8')),expected,file);
  const css=readFileSync(new URL('./posRefinement.css',import.meta.url),'utf8');assert.equal(hash(css.slice(0,css.indexOf('\n/* Shared POS header and order-browser presentation only.'))),'d6b7e47de8ef81dcb2b1070633be562af0e68eac5ea4152bb5815fc3b9da3e1b');
 });
 test('header has a single POS heading, accessible icon controls and a contained New Order menu',()=>{
@@ -43,6 +44,6 @@ test('Owner overflow remains absent for Manager/Staff and retains the original d
  new Function('exports','React','useAccess','useState','useRef',ts.transpileModule(declaration,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText)(module,React,()=>({owner,manager:!owner}),React.useState,React.useRef);
  const render=(compact=true)=>renderToStaticMarkup(React.createElement(module.DeletedOrders,{workspaceId:'s',storeId:'s',compact}));
  assert.equal(render(),'');owner=true;assert.match(render(),/aria-label="Owner options"/);assert.match(render(),/Deleted Orders · Owner only/);assert.ok(!render(false).includes('pos-owner-overflow'));
- assert.equal(hash(management.slice(0,management.indexOf('export function DeletedOrders'))),'630151a94c2219ae2d0f92f705586f56acfc56de46c6bd063ca176d59e8f56ca');
+ assert.equal(hash(management.slice(0,management.indexOf('export function DeletedOrders'))),'f7675c6206d817074df0bef2622c03a4b6a0c9bde568f54bda7f907878250354');
  assert.equal(hash(declaration.slice(declaration.indexOf(' const access='),declaration.indexOf(' const content='))),'44fc56aa719226b56e773a21ab804675c279421e22148807178f40bf57451725');
 });

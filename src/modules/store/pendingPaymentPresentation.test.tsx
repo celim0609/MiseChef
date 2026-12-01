@@ -5,10 +5,11 @@ import {createHash} from 'node:crypto';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import ts from 'typescript';
+import {normalizeDeliveryPhone} from '../../../functions/storeFulfilmentCanonical.js';
 const weekly=readFileSync(new URL('./WeeklyPosPaymentActions.tsx',import.meta.url),'utf8');
 const compiled=ts.transpileModule(weekly,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText;
 const exportsObject:any={};
-new Function('require','exports','React',compiled)((id:string)=>id==='react'?React:{storeOrderService:{}},exportsObject,React);
+new Function('require','exports','React',compiled)((id:string)=>id==='react'?React:{storeOrderService:{},normalizeDeliveryPhone},exportsObject,React);
 const Actions=exportsObject.default;
 const base={id:'pending',orderNumber:'MC-123',currency:'MYR',total:17.90,payment:{status:'pending',amountMinor:1790},manualOrder:{revision:2}};
 const render=(extra:any={},props:any={})=>renderToStaticMarkup(<Actions order={{...base,...extra}} slug="store" providers={[]} compact {...props}/>);
@@ -30,9 +31,9 @@ test('compact expanded manual confirmation uses RM display without changing orde
  const html=renderToStaticMarkup(<Actions order={order} slug="store" providers={[]} compact initialWorkflow="manual"/>);assert.match(html,/I received RM 17.90/);assert.match(html,/Confirm Payment Received/);assert.equal(JSON.stringify(order),before);
 });
 
-test('WeeklyPosPaymentActions.tsx payment state, service calls and permission calculations remain byte-identical',()=>{
+test('WeeklyPosPaymentActions.tsx reviewed contact-validation and recovery state remains pinned',()=>{
  const source=readFileSync(new URL('./WeeklyPosPaymentActions.tsx',import.meta.url),'utf8');
- assert.equal(createHash('sha256').update(source.slice(source.indexOf('  const [showManual'),source.indexOf('  const button ='))).digest('hex'),'92ddb50c700f495466b0e063324df928083c4dcae127c489709f3c44495acaf5');
+ assert.equal(createHash('sha256').update(source.slice(source.indexOf('  const [showManual'),source.indexOf('  const button ='))).digest('hex'),'b5b0187e8ff9bb6ded557b8d57566164f5cced18224ce5b744e07223d42e580c');
 });
 
 test('ManualPosOrders.tsx payment state, service calls and permission calculations remain byte-identical',()=>{
@@ -40,6 +41,7 @@ test('ManualPosOrders.tsx payment state, service calls and permission calculatio
  // Normalize only the exact reviewed non-payment additions; keep the original
  // payment/service/permission baseline hash and fail if any other bytes change.
  const additions=[
+  ["!order.deletedAt && !order.cancelledAt && order.fulfilmentStatus !== 'Cancelled' && ",""],
   ['line=>applyCommonManualSchedule(line,patch)','line=>line.inheritSchedule?{...line,...patch}:line'],
   ['          inheritCommonTime: true,\n          inheritCommonDelivery: true,\n',''],
  ];
@@ -68,8 +70,8 @@ const manualSource=readFileSync(new URL('./ManualPosOrders.tsx',import.meta.url)
 const rowStart=manualSource.indexOf('      {refined && pending.length > 0');
 const rowEnd=manualSource.indexOf('      </div>}\n      {!refined && paid.length',rowStart);
 const rowModule:any={};
-const rowCode=ts.transpileModule(`export default function Rows({pending,canManageWeeklyPayments=true}){const refined=true,weeklyStore={workspaceId:'s',slug:'s'},workspaceId='s',weeklyLinkProviders=[],busy=false;const load=()=>{},setSaved=()=>{},setPay=()=>{},setMethod=()=>{},setReceived=()=>{},setReference=()=>{},setError=()=>{};return <div>${manualSource.slice(rowStart,rowEnd)}</div>}`,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText;
-new Function('exports','React','WeeklyPosPaymentActions',rowCode)(rowModule,React,Actions);
+const rowCode=ts.transpileModule(`export default function Rows({pending,canManageWeeklyPayments=true}){const refined=true,weeklyStore={workspaceId:'s',slug:'s'},workspaceId='s',weeklyLinkProviders=[],busy=false;const onOrderChanged=()=>{},load=()=>{},setSaved=()=>{},setPay=()=>{},setMethod=()=>{},setReceived=()=>{},setReference=()=>{},setError=()=>{};return <div>${manualSource.slice(rowStart,rowEnd)}</div>}`,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText;
+new Function('exports','React','WeeklyPosPaymentActions','OrderManagementActions',rowCode)(rowModule,React,Actions,()=>null);
 const Rows=rowModule.default;
 test('pending row displays its number, amount and status once and retains all seven columns',()=>{
  const order={...base,customerName:'QA',weeklyDayPos:true,fulfilments:[{date:'2026-11-27',time:'12:00'}]};

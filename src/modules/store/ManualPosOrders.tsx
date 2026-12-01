@@ -1,3 +1,4 @@
+import OrderManagementActions from './OrderManagementActions';
 import { normalizeManualOrderSource, restoreManualOrderDraft, manualOrderPricingKey, savedManualDeliveryFee, manualOrderEditFlags } from '../../../functions/manualPosDraft.js';
 import {usePosPromotions} from './usePosPromotions';
 import ManualDiscountControl, {previewPosDiscount, type ManualDiscount} from './ManualDiscountControl';
@@ -116,7 +117,7 @@ export default function ManualPosOrders({
   }, [canManageWeeklyPayments, workspaceId, storeId]);
   const [manualOrders, setManualOrders] = useState<StoreOrder[]>([]);
   const pending = manualOrders.filter(
-    (order) => order.payment.status !== "paid" && (order.payment.status === "pending" || (order.weeklyDayPos && order.weeklyPosLink)),
+    (order) => !order.deletedAt && !order.cancelledAt && order.fulfilmentStatus !== 'Cancelled' && order.payment.status !== "paid" && (order.payment.status === "pending" || (order.weeklyDayPos && order.weeklyPosLink)),
   );
   const paid = manualOrders.filter((order) => order.payment.status === "paid");
   const posProducts = posFullAccess ? products.map((product) => ({ ...product, available: true, healthyLunchBlockedDates: [] })) : products;
@@ -403,6 +404,7 @@ export default function ManualPosOrders({
                 order={order} slug={weeklyStore.slug} providers={weeklyLinkProviders} >
                 {order.payment.status==='pending' && !order.weeklyPosLink && <button type="button" className="manual-secondary" disabled={busy} onClick={()=>void load(order)}>Edit before payment</button>}
                 <button type="button" className="manual-secondary" onClick={() => setSaved(order)}>View details</button>
+                <OrderManagementActions order={order} onChanged={onOrderChanged} menuItemsOnly />
               </WeeklyPosPaymentActions>}
             </> : <button
               disabled={busy}
@@ -420,6 +422,7 @@ export default function ManualPosOrders({
               <div>
                 {(!order.weeklyDayPos || (canManageWeeklyPayments && order.payment.status==='pending' && !order.weeklyPosLink)) && <button type="button" className="manual-secondary" disabled={busy} onClick={()=>void load(order)}>Edit before payment</button>}
                 <button type="button" className="manual-secondary" onClick={() => setSaved(order)}>View details</button>
+                <OrderManagementActions order={order} onChanged={onOrderChanged} menuItemsOnly />
               </div>
             </details>}
           </div>

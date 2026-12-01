@@ -217,10 +217,10 @@ export const storeOrderService = {
   },
   async manageWeeklyPosPaymentLink(input: {
     orderId: string; action: 'generate' | 'cancel'; expectedRevision?: number;
-    provider?: 'curlec' | 'stripe'; returnUrl?: string; customerEmail?: string;
+    provider?: 'curlec' | 'stripe'; returnUrl?: string; customerEmail?: string; customerPhone?: string;
   }) {
     if (!functions) throw new Error('Store payments are unavailable.');
-    return (await httpsCallable<typeof input, { status: 'active' | 'cancelled' | 'paid'; url?: string; expiresAt?: number }>(
+    return (await httpsCallable<typeof input, { status: 'active' | 'cancelled' | 'paid'; message?: string; url?: string; expiresAt?: number }>(
       functions, 'manageStoreWeeklyPosPaymentLink', { timeout: 60000 }
     )(input)).data;
   },
