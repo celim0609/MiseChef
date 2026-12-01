@@ -27,6 +27,8 @@ const pins={
 const approvedTripHotfixUpdates: Record<string,string> = {'functions/manualPosOrders.js': '74c192e45b432436ddf63f5328dc739de28f9c618464c97d5864e78159dc0140', 'functions/externalPosOrders.js': '42fb3bde3735b618fb8f206f9ba48cd5fc1dcf120c154e37382cdcf9af03638b', 'functions/posDeliveryQuotes.js': '746e5efc4731e8fb94c6eb3bab5d08f70329207f46bcb1412e87bcafbc223af8'};
 // Project-specific Curlec secret discovery correction; all other protected pins remain unchanged.
 const curlecSecretScopeUpdates: Record<string,string> = { 'functions/index.js': '1af46cd3a5b7e0599012c84d7f151bfebaeb4a8b23bdef5d7e26453470228bc3' };
+// Pending edit hydration and saved-price retention are the only additional runtime scope.
+const pendingEditUpdates: Record<string,string> = { 'functions/manualPosOrders.js': '37b0e818f3e7cc1cf1f675694616f8f2e818ee3557b4388433216463adcfd082' };
 test('POS UI refinement preserves accepted financial, delivery, permissions, date and history code bytes',()=>{
- for(const [file,hash] of Object.entries(pins))assert.equal(createHash('sha256').update(readFileSync(new URL('../../../'+file,import.meta.url))).digest('hex'),curlecSecretScopeUpdates[file] || approvedTripHotfixUpdates[file] || hash,file);
+ for(const [file,hash] of Object.entries(pins))assert.equal(createHash('sha256').update(readFileSync(new URL('../../../'+file,import.meta.url))).digest('hex'),pendingEditUpdates[file] || curlecSecretScopeUpdates[file] || approvedTripHotfixUpdates[file] || hash,file);
 });

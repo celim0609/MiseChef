@@ -1,3 +1,4 @@
+import { normalizeManualOrderSource, restoreManualOrderDraft, manualOrderPricingKey, savedManualDeliveryFee, manualOrderEditFlags } from '../../../functions/manualPosDraft.js';
 import {usePosPromotions} from './usePosPromotions';
 import ManualDiscountControl, {previewPosDiscount, type ManualDiscount} from './ManualDiscountControl';
 import WeeklyPosPaymentActions, { type WeeklyLinkProvider } from './WeeklyPosPaymentActions';
@@ -139,7 +140,11 @@ export default function ManualPosOrders({
   const deliveryKey = JSON.stringify({ draft: {...draft,manualDiscount:undefined}, storeId, workspaceId });
   const hasStoreDelivery = draft.lines.some(line => line.method === 'delivery' && line.deliveryArrangement === 'store');
   const usableQuote = currentPosQuote(deliveryQuote, quoteKey, deliveryKey, quoteClock);
-  const deliveryFee = hasStoreDelivery ? feeMode === 'manual' ? draft.deliveryFeeOverride?.amount : usableQuote?.customerDeliveryFee : 0;
+  const editingFlags = manualOrderEditFlags(editing);
+  const manualSources = ['whatsapp', 'phone', 'walk_in', 'other', ...(editingFlags.posAddOrder || editingFlags.weeklyDayPos ? ['shopeefood'] : [])];
+  const retainSavedPricing = Boolean(editing && !deliveryQuote && feeMode === (editing.manualOrder?.draft?.deliveryFeeOverride ? 'manual' : 'estimate')
+    && manualOrderPricingKey(draft) === manualOrderPricingKey(editing.manualOrder!.draft));
+  const deliveryFee = retainSavedPricing ? savedManualDeliveryFee(editing!) : hasStoreDelivery ? feeMode === 'manual' ? draft.deliveryFeeOverride?.amount : usableQuote?.customerDeliveryFee : 0;
   const quoteDelivery = async () => {
     if (quotationInFlight.current) return;
     quotationInFlight.current = true;
@@ -148,7 +153,7 @@ export default function ManualPosOrders({
     setQuoting(true); setError('');
     try {
       const input = { ...draft }; delete input.deliveryFeeOverride;
-      const quote = await storeOrderService.quotePosDelivery({ ...input, manualPos: true, workspaceId, storeId, slug });
+      const quote = await storeOrderService.quotePosDelivery({ ...input, ...editingFlags, manualPos: true, workspaceId, storeId, slug });
       setDeliveryQuote(quote); setQuoteKey(key);
     } catch (e) { setError(e instanceof Error ? e.message : 'Unable to estimate delivery.'); }
     finally { quotationInFlight.current = false; setQuoting(false); }
@@ -159,10 +164,10 @@ export default function ManualPosOrders({
     return ()=>clearInterval(timer);
   },[deliveryQuote]);
   useEffect(()=>{
-    if (!open || !hasStoreDelivery || feeMode!=='estimate' || quoting || usableQuote || attemptedQuoteKey.current===deliveryKey || !draft.customerName.trim() || preview.totalMinor===null || !draft.lines.every(line=>line.date && line.time && (line.deliveryArrangement!=='store' || line.destination?.placeId))) return;
+    if (retainSavedPricing || !open || !hasStoreDelivery || feeMode!=='estimate' || quoting || usableQuote || attemptedQuoteKey.current===deliveryKey || !draft.customerName.trim() || preview.totalMinor===null || !draft.lines.every(line=>line.date && line.time && (line.deliveryArrangement!=='store' || line.destination?.placeId))) return;
     const timer=setTimeout(()=>void quoteDelivery(),600);
     return ()=>clearTimeout(timer);
-  },[deliveryKey,open,hasStoreDelivery,feeMode,quoting]);
+  },[deliveryKey,open,hasStoreDelivery,feeMode,quoting,retainSavedPricing]);
   const [pay, setPay] = useState<StoreOrder | null>(null);
   const [reference, setReference] = useState("");
   const [method, setMethod] = useState("bank_transfer");
@@ -190,7 +195,7 @@ export default function ManualPosOrders({
     setCatalogLoading(true);
     setOpen(true);
     setDraft(
-      order ? (structuredClone(order.manualOrder!.draft) as Draft) : pasted || empty(),
+      order ? (restoreManualOrderDraft(order) as Draft) : pasted || empty(),
     );
     setEditing(order || null);
     setProducts([]);
@@ -226,9 +231,9 @@ export default function ManualPosOrders({
       setGroups(groups);
       setPrivateItems(privateItems);
       setDraft(
-        order ? (structuredClone(order.manualOrder!.draft) as Draft) : pasted || empty(),
+        order ? (restoreManualOrderDraft(order) as Draft) : pasted || empty(),
       );
-      const restored = order ? structuredClone(order.manualOrder!.draft) as Draft : pasted || empty();
+      const restored = order ? restoreManualOrderDraft(order) as Draft : pasted || empty();
       const primary = restored.lines.find(line=>line.inheritSchedule) || restored.lines[0];
       setDefaultDate(primary?.date || (fullAccess ? toMalaysiaDateKey() : shiftDateKey(toMalaysiaDateKey(),1)));
       setDefaultTime(primary?.time || '12:00');
@@ -291,16 +296,16 @@ export default function ManualPosOrders({
     setBusy(true);
     setError("");
     try {
-      const input = { ...draft }; delete input.deliveryFeeOverride;
-      if (!promotionState.ready) throw new Error(promotionState.error || 'Wait for promotion pricing to load.');
-      if (discountPreview.error) throw new Error(discountPreview.error);
+      const input = { ...draft, source: normalizeManualOrderSource(draft.source) }; delete input.deliveryFeeOverride;
+      if (!retainSavedPricing && !promotionState.ready) throw new Error(promotionState.error || 'Wait for promotion pricing to load.');
+      if (!retainSavedPricing && discountPreview.error) throw new Error(discountPreview.error);
       const result = await storeOrderService.saveManualPosOrder({
         ...input,
         expectedPosPricing:discountPreview.expectation,
         ...(draft.manualDiscount ? {expectedDiscountMinor:discountPreview.manualAmountMinor} : {}),
         ...(editing?.weeklyDayPos ? {weeklyDayPos:true,expectedSubtotalMinor:preview.totalMinor} : {}),
         ...(hasStoreDelivery && feeMode === "manual" ? { deliveryFeeOverride: draft.deliveryFeeOverride } : {}),
-        ...(hasStoreDelivery && feeMode === "estimate" ? { posDeliveryQuoteId: usableQuote?.id } : {}),
+        ...(hasStoreDelivery && feeMode === "estimate" && !retainSavedPricing ? { posDeliveryQuoteId: usableQuote?.id } : {}),
         workspaceId,
         storeId,
         slug,
@@ -539,13 +544,14 @@ export default function ManualPosOrders({
                 Source{" "}
                 <select
                   className={input}
-                  value={draft.source}
+                  value={manualSources.includes(draft.source) ? draft.source : ''}
                   onChange={(e) =>
                     setDraft({ ...draft, source: e.target.value })
                   }
                 >
-                  {["whatsapp", "phone", "walk_in", "other"].map((s) => (
-                    <option key={s}>{s}</option>
+                  <option value="" disabled>Choose source</option>
+                  {manualSources.map((s) => (
+                    <option key={s} value={s}>{s}</option>
                   ))}
                 </select>
               </label>
@@ -1148,7 +1154,7 @@ export default function ManualPosOrders({
                 <label>Fee source<select value={feeMode} disabled={busy || quoting} onChange={e => setFeeMode(e.target.value as 'estimate' | 'manual')}>
                   <option value="estimate">Lalamove estimate</option>{posFullAccess && <option value="manual">Agreed / manual fee</option>}
                 </select></label>
-                {feeMode === 'estimate' ? <>
+                {retainSavedPricing && feeMode === 'estimate' ? <p role="status">Saved delivery fee retained. Changing items, discounts, addresses or schedules requires a new estimate or agreed fee.</p> : feeMode === 'estimate' ? <>
                   <button type="button" disabled={busy || quoting} onClick={() => void quoteDelivery()}>{quoting ? 'Estimating…' : 'Refresh delivery estimate'}</button>
                   {usableQuote ? <p role="status">Customer charge {displayMoney(Math.round(usableQuote.customerDeliveryFee * 100))} · provider cost {displayMoney(Math.round(usableQuote.providerDeliveryFee * 100))}. Expires {new Date(usableQuote.expiresAt).toLocaleTimeString('en-MY', { timeZone: 'Asia/Kuala_Lumpur' })} MYT.</p> : <p>Refresh after changing items, addresses or schedules.</p>}
                 </> : <>
@@ -1157,15 +1163,15 @@ export default function ManualPosOrders({
                 </>}
               </fieldset>}
               <ManualDiscountControl value={draft.manualDiscount} onChange={manualDiscount=>setDraft({...draft,manualDiscount})} items={preview.rows.map(row=>row.pricingItem)} authorized={posFullAccess && currency==="MYR"} promotions={promotionState.promotions} now={promotionState.now} disabled={busy || !promotionState.ready || preview.totalMinor===null} />
-              {!promotionState.ready && <p role="status">{promotionState.error || "Loading automatic promotion pricing…"}</p>}
-              {discountPreview.error && <p role="alert">{discountPreview.error}</p>}
-              <div className="manual-summary-row"><span>Product subtotal</span><span>{preview.totalMinor === null ? 'Incomplete' : displayMoney(preview.totalMinor)}</span></div>
+              {!retainSavedPricing && !promotionState.ready && <p role="status">{promotionState.error || "Loading automatic promotion pricing…"}</p>}
+              {!retainSavedPricing && discountPreview.error && <p role="alert">{discountPreview.error}</p>}
+              <div className="manual-summary-row"><span>Product subtotal</span><span>{retainSavedPricing ? displayMoney(Math.round((editing!.totals?.merchandiseSubtotal ?? 0) * 100)) : preview.totalMinor === null ? 'Incomplete' : displayMoney(preview.totalMinor)}</span></div>
               <div className="manual-summary-row"><span>Delivery charge</span><span>{deliveryFee === undefined ? 'Estimate required' : displayMoney(Math.round(deliveryFee * 100))}</span></div>
-              <div className="manual-summary-row"><span>Automatic promotions</span><span>−{displayMoney(discountPreview.automaticAmountMinor)}</span></div><div className="manual-summary-row"><span>Manual discount</span><span>−{displayMoney(discountPreview.manualAmountMinor)}</span></div>
+              <div className="manual-summary-row"><span>Automatic promotions</span><span>−{displayMoney(retainSavedPricing ? Math.round((editing!.totals?.automaticDiscountTotal ?? 0) * 100) : discountPreview.automaticAmountMinor)}</span></div><div className="manual-summary-row"><span>Manual discount</span><span>−{displayMoney(retainSavedPricing ? Math.round((editing!.totals?.manualDiscountTotal ?? 0) * 100) : discountPreview.manualAmountMinor)}</span></div>
               <div className="manual-total">
                 <span>Grand total</span>
                 <span>
-                  {preview.totalMinor === null
+                  {retainSavedPricing ? displayMoney(Math.round(editing!.total * 100)) : preview.totalMinor === null
                     ? "Complete item options"
                     : deliveryFee === undefined || !Number.isFinite(deliveryFee) ? "Complete delivery fee" : displayMoney(preview.totalMinor - discountPreview.amountMinor + Math.round(deliveryFee * 100))}
                 </span>
@@ -1187,12 +1193,11 @@ export default function ManualPosOrders({
             <div className="manual-actions">
               <button
                 disabled={
-                  busy || !promotionState.ready || Boolean(discountPreview.error) ||
+                  busy || (!retainSavedPricing && (!promotionState.ready || Boolean(discountPreview.error))) ||
                   !slug ||
                   !draft.lines.length ||
                   !draft.customerName.trim() ||
-                  preview.totalMinor === null ||
-                  preview.totalMinor <= 0 ||
+                  (!retainSavedPricing && (preview.totalMinor === null || preview.totalMinor <= 0)) ||
                   (hasStoreDelivery && (deliveryFee === undefined || !Number.isFinite(deliveryFee) || (feeMode === "manual" && !draft.deliveryFeeOverride?.reason.trim())))
                 }
                 onClick={() => void save()}

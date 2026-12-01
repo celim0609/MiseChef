@@ -1,3 +1,4 @@
+import { normalizeManualOrderSource, manualOrderPricingKey } from './manualPosDraft.js';
 import { deliveryTripIdentity, mergeDeliveryTripTime, DELIVERY_TRIP_VERSION } from './deliveryTripIdentity.js';
 import { calculatePosPricing, assertPosPricingExpected } from './storePromotionPricing.js';
 import { isDeliveryTimeWithinHours } from './deliveryTimePolicy.js';
@@ -47,6 +48,7 @@ const money = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 export const malaysiaDate = (now = new Date()) =>
   new Date(now.getTime() + 28800000).toISOString().slice(0, 10);
 export function buildManualOrder(input, checkout, now = new Date(), { owner = false } = {}) {
+  input = { ...input, source: normalizeManualOrderSource(input.source) };
   if (owner) checkout = { ...checkout, products: checkout.products.map(p => ({ ...p, available: true, healthyLunchBlockedDates: [] })) };
   if (!["whatsapp", "phone", "walk_in", "other"].includes(input.source) && !((input.weeklyDayPos === true || input.posAddOrder === true) && input.source === "shopeefood"))
     fail("Choose a manual order source.");
@@ -306,6 +308,7 @@ export async function saveManualPosOrder({
       "unauthenticated",
       "Sign in to create a manual order.",
     );
+  input = { ...input, source: normalizeManualOrderSource(input?.source) };
   const checkoutStore = await loadCheckout(db, input?.slug);
   const workspaceId = readString(checkoutStore.store.workspaceId);
   const storeId = readString(checkoutStore.store.id) || workspaceId;
@@ -346,6 +349,48 @@ export async function saveManualPosOrder({
       if (external.exists && external.data().orderId !== input.orderId)
         fail('An order with this external reference already exists. Check View Orders.');
     }
+    const existing = input.orderId ? await tx.get(orderRef) : null;
+    const previous = existing?.data();
+    if (
+      input.orderId &&
+      (!previous ||
+        previous.deletedAt ||
+        previous.workspaceId !== workspaceId ||
+        previous.storeId !== storeId ||
+        !previous.manualOrder ||
+        previous.payment.status !== "pending" ||
+        previous.fulfilmentStatus !== "New")
+    )
+      fail("Only pending manual orders can be edited.");
+    if (previous?.promotionCodeSnapshot) fail('Preserve the existing promotion code through its original workflow.');
+    if (previous?.manualOrder?.posAddOrder && input.posAddOrder !== true) fail('Reload this Add Order draft before editing.');
+    if (previous && Boolean(previous.weeklyDayPos) !== (input.weeklyDayPos === true)) fail('Reload this Weekly POS draft before editing.');
+    if (previous?.weeklyPosLink || (previous && previous.payment.provider !== 'manual_pos')) fail('Cancel any payment link before editing this pending order.');
+    if (previous?.manualDiscountSnapshot && !transactionPosFullAccess) throw new HttpsError('permission-denied','Only Owner or Manager can edit a discounted order.');
+    if (previous && input.expectedRevision !== previous.manualOrder.revision)
+      fail("This order changed. Reload before editing.");
+    // A metadata-only pending edit retains the server's saved cart, price,
+    // promotions and delivery snapshot. Quote expiry/catalog drift cannot reprice it.
+    if (previous && !input.posDeliveryQuoteId
+      && Boolean(previous.manualOrder.posAddOrder) === (input.posAddOrder === true)
+      && manualOrderPricingKey(input) === manualOrderPricingKey(previous.manualOrder.draft)) {
+      if ((input.posAddOrder || input.weeklyDayPos) && !transactionPosFullAccess)
+        throw new HttpsError('permission-denied', 'Only Owner or Manager can edit this POS order.');
+      if (!['whatsapp', 'phone', 'walk_in', 'other'].includes(input.source)
+        && !((input.posAddOrder || input.weeklyDayPos) && input.source === 'shopeefood')) fail('Choose a manual order source.');
+      if (!Number.isFinite(previous.total) || previous.payment.amountMinor !== Math.round(previous.total * 100)) fail('The saved payment total requires review.');
+      const customerName = text(input.customerName, 120, true), phone = text(input.phone, 40), notes = text(input.notes, 500);
+      const revision = previous.manualOrder.revision + 1;
+      tx.update(orderRef, { customerName, phone, notes, externalOrder: { ...previous.externalOrder, source: input.source },
+        manualOrder: { ...previous.manualOrder, revision, draft: { ...previous.manualOrder.draft, source: input.source, customerName, phone, notes } },
+        updatedAt: now.toISOString() });
+      tx.create(requestRef, { orderId: orderRef.id, workspaceId, fingerprint, createdAt: now.toISOString() });
+      tx.create(db.collection('storeOrderTimeline').doc(), { orderId: orderRef.id, workspaceId, storeId,
+        type: 'fulfilment_status', label: 'Manual order edited before payment', actingUserId: uid, revision,
+        previousRevision: previous.manualOrder.revision, previousTotal: previous.total, total: previous.total,
+        createdAt: FieldValue.serverTimestamp() });
+      return { orderId: orderRef.id, orderNumber: previous.orderNumber, duplicate: false };
+    }
     const built = buildManualOrder(input, posCheckout, now, { owner: transactionPosFullAccess });
     if ((input.weeklyDayPos === true || input.posAddOrder === true) && input.expectedSubtotalMinor !== Math.round(built.total * 100))
       fail('Menu pricing changed. Reload the catalog and review the cart.');
@@ -364,25 +409,6 @@ export async function saveManualPosOrder({
       const quoted = delivery.snapshot.days?.find(entry => entry.tripId === day.tripId);
       return { ...day, destination: quoted ? { formattedAddress: quoted.destination.address, latitude: quoted.destination.latitude, longitude: quoted.destination.longitude } : { formattedAddress: (day.destination?.formattedAddress || deliveryInput.deliveryDestinations[day.tripId]?.formattedAddress) } };
     });
-    const existing = input.orderId ? await tx.get(orderRef) : null;
-    const previous = existing?.data();
-    if (
-      input.orderId &&
-      (!previous ||
-        previous.deletedAt ||
-        previous.workspaceId !== workspaceId ||
-        !previous.manualOrder ||
-        previous.payment.status !== "pending" ||
-        previous.fulfilmentStatus !== "New")
-    )
-      fail("Only pending manual orders can be edited.");
-    if (previous?.promotionCodeSnapshot) fail('Preserve the existing promotion code through its original workflow.');
-    if (previous?.manualOrder?.posAddOrder && input.posAddOrder !== true) fail('Reload this Add Order draft before editing.');
-    if (previous && Boolean(previous.weeklyDayPos) !== (input.weeklyDayPos === true)) fail('Reload this Weekly POS draft before editing.');
-    if (previous?.weeklyPosLink || (previous && previous.payment.provider !== 'manual_pos')) fail('Cancel any payment link before editing this pending order.');
-    if (previous?.manualDiscountSnapshot && !transactionPosFullAccess) throw new HttpsError('permission-denied','Only Owner or Manager can edit a discounted order.');
-    if (previous && input.expectedRevision !== previous.manualOrder.revision)
-      fail("This order changed. Reload before editing.");
     const reference =
       previous ||
       (await createAvailableOrderReference({

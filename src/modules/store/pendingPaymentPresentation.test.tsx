@@ -43,6 +43,24 @@ test('ManualPosOrders.tsx payment state, service calls and permission calculatio
   ['line=>applyCommonManualSchedule(line,patch)','line=>line.inheritSchedule?{...line,...patch}:line'],
   ['          inheritCommonTime: true,\n          inheritCommonDelivery: true,\n',''],
  ];
+ // Normalize the exact pending-edit restoration delta only. The original
+ // payment confirmation, role authorization and every other state byte stay pinned.
+ const pendingBlock=source.slice(source.indexOf('  const editingFlags ='),source.indexOf('  const deliveryFee ='));
+ assert.ok(pendingBlock.includes('manualOrderPricingKey'));
+ source=source.replace(pendingBlock,'');
+ const pendingChanges=[
+  ['retainSavedPricing ? savedManualDeliveryFee(editing!) : hasStoreDelivery ?', 'hasStoreDelivery ?'],
+  ['...input, ...editingFlags, manualPos: true', '...input, manualPos: true'],
+  ["if (retainSavedPricing || !open || !hasStoreDelivery", "if (!open || !hasStoreDelivery"],
+  ['[deliveryKey,open,hasStoreDelivery,feeMode,quoting,retainSavedPricing]', '[deliveryKey,open,hasStoreDelivery,feeMode,quoting]'],
+  ['const input = { ...draft, source: normalizeManualOrderSource(draft.source) };', 'const input = { ...draft };'],
+  ['if (!retainSavedPricing && !promotionState.ready)', 'if (!promotionState.ready)'],
+  ['if (!retainSavedPricing && discountPreview.error)', 'if (discountPreview.error)'],
+  ['feeMode === "estimate" && !retainSavedPricing ?', 'feeMode === "estimate" ?'],
+ ];
+ for(const [addition,original] of pendingChanges){assert.equal(source.split(addition).length,2);source=source.replace(addition,original);}
+ assert.equal(source.split('restoreManualOrderDraft(order)').length,4);
+ source=source.replaceAll('restoreManualOrderDraft(order)','structuredClone(order.manualOrder!.draft)');
  for(const [addition,original] of additions){assert.equal(source.split(addition).length,2);source=source.replace(addition,original);}
  assert.equal(createHash('sha256').update(source.slice(source.indexOf('  const [open'),source.indexOf('  const input ='))).digest('hex'),'0bbf0f1c85c427e1fcd4d573c507bd3263a7d800ce2c4a78da3df57a89acdbe3');
 });

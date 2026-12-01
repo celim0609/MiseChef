@@ -1455,3 +1455,41 @@ test('Owner and Manager reschedule individual paid Weekly Set fulfilments withou
     }
   } finally {await deleteApp(app);}
 });
+
+test('pending ShopeeFood Weekly POS edits retain saved fees, options, schedules and pending totals without quotes', async()=>{
+  assert.ok(process.env.FIRESTORE_EMULATOR_HOST);
+  const app=initializeApp({projectId:'demo-misechef-store-payment-rules'},'pending-edit-hydration');
+  const db=getFirestore(app),workspaceId='qa-pending-edit-hydration',owner='qa-pending-edit-owner',manager='qa-pending-edit-manager';
+  const ref=db.collection('storeOrders').doc(workspaceId);
+  const dates=['2026-12-02','2026-12-03','2026-12-04'];
+  const lines=dates.map((date,i)=>({selection:{productId:'synthetic-menu',healthyLunchPlanId:'synthetic-menu',healthyLunchDate:date,selectedOptions:[{optionId:'extra'}],selectedMealOptions:[{optionId:'side'}]},quantity:i?1:2,date,time:'11:30',method:'delivery',deliveryArrangement:'store',deliveryAddress:'Synthetic address',destination:{placeId:'synthetic'},notes:''}));
+  const original={workspaceId,storeId:workspaceId,orderSource:'pos',fulfilmentStatus:'New',weeklyDayPos:true,customerName:'Synthetic customer',phone:'',notes:'Original',
+    externalOrder:{source:'shopeefood'},manualOrder:{posAddOrder:true,revision:1,createdBy:owner,draft:{source:'shopeefood',customerName:'Synthetic customer',phone:'',notes:'Original',lines}},
+    items:[{productName:'Synthetic saved menu',quantity:4,lineTotal:55.6,selectedOptions:[{optionId:'extra',priceAdjustment:2}]}],
+    fulfilments:dates.map((date,i)=>({id:`synthetic-${i}`,date,time:'11:30',method:'delivery',allocations:[{itemIndex:0,quantity:i?1:2}]})),
+    totals:{merchandiseSubtotal:55.6,discountTotal:0,deliveryFee:29.4,grandTotal:85,currency:'MYR'},total:85,currency:'MYR',
+    deliveryPricingSnapshot:{mode:'quoted_estimate',customerDeliveryFee:29.4,expiresAt:'2020-01-01T00:00:00Z',days:dates.map(date=>({date,customerDeliveryFee:9.8}))},
+    promotionSnapshot:{synthetic:'saved snapshot'},payment:{provider:'manual_pos',status:'pending',amountMinor:8500,currency:'MYR'}};
+  const now=new Date('2026-12-01T02:00:00Z');
+  const store={id:workspaceId,workspaceId,name:'Synthetic Store',country:'MY',currency:'MYR'};
+  const input={...structuredClone(original.manualOrder.draft),source:' ShopeeFood ',weeklyDayPos:true,posAddOrder:true,workspaceId,storeId:workspaceId,slug:workspaceId,orderId:ref.id,expectedRevision:1,requestId:'pending-hydration-save-123456',customerName:'Updated synthetic',notes:'Updated remarks',total:1};
+  const save=(uid,data=input)=>saveManualPosOrder({db,uid,now,input:data,loadCheckout:async()=>({store,products:[],sets:[],optionGroups:[]})});
+  try {
+    await db.collection('workspaces').doc(workspaceId).set({ownerId:owner,subscriptionPlan:'professional',subscriptionStatus:'active'});
+    await db.collection('workspaceMembers').doc(`${workspaceId}_${manager}`).set({userId:manager,workspaceId,role:'Manager',status:'Active'});
+    await ref.set(original);
+    await save(manager);
+    assert.equal((await save(manager)).duplicate,true);
+    const saved=(await ref.get()).data();
+    assert.equal(saved.externalOrder.source,'shopeefood');assert.equal(saved.manualOrder.draft.source,'shopeefood');assert.equal(saved.manualOrder.revision,2);
+    for(const field of ['items','fulfilments','totals','total','payment','deliveryPricingSnapshot','promotionSnapshot']) assert.deepEqual(saved[field],original[field],field);
+    assert.deepEqual(saved.manualOrder.draft.lines,lines);
+    const concurrent=await Promise.allSettled(['a','b'].map(suffix=>save(manager,{...input,requestId:`pending-concurrent-${suffix}-123456`,expectedRevision:2,notes:`Remark ${suffix}`})));
+    assert.equal(concurrent.filter(result=>result.status==='fulfilled').length,1);assert.equal(concurrent.filter(result=>result.status==='rejected').length,1);
+    await assert.rejects(save(manager,{...input,requestId:'pending-change-cart-123456',expectedRevision:3,lines:lines.map(line=>({...line,quantity:9}))}));
+    await assert.rejects(save(manager,{...input,requestId:'pending-unknown-source-123456',expectedRevision:3,source:'unsupported'}));
+    await ref.update({'payment.status':'paid'});
+    await assert.rejects(save(owner,{...input,requestId:'pending-now-paid-123456',expectedRevision:3}),/Only pending manual/);
+    assert.equal((await db.collection('storePosDeliveryQuotes').where('workspaceId','==',workspaceId).get()).size,0);
+  } finally {await deleteApp(app);}
+});

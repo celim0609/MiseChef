@@ -1,0 +1,19 @@
+// Shared draft projection only; saved financial records remain server-authoritative.
+export const normalizeManualOrderSource = source => typeof source === 'string'
+  ? source.trim().toLowerCase().replace(/[ -]+/g, '_') : '';
+export function restoreManualOrderDraft(order) {
+  const draft = structuredClone(order.manualOrder?.draft || {});
+  return { ...draft, source: normalizeManualOrderSource(draft.source || order.externalOrder?.source),
+    customerName: draft.customerName ?? order.customerName ?? '', phone: draft.phone ?? order.phone ?? '',
+    notes: draft.notes ?? order.notes ?? '', lines: Array.isArray(draft.lines) ? draft.lines : [] };
+}
+const ordered = value => Array.isArray(value) ? value.map(ordered)
+  : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().filter(key => value[key] !== undefined).map(key => [key, ordered(value[key])])) : value;
+export const manualOrderPricingKey = draft => JSON.stringify(ordered({ lines: draft.lines,
+  manualDiscount: draft.manualDiscount ?? null, deliveryFeeOverride: draft.deliveryFeeOverride ?? null }));
+export const savedManualDeliveryFee = order => {
+  const fee = order.totals?.deliveryFee ?? order.deliveryPricingSnapshot?.customerDeliveryFee ?? order.posDeliveryPricing?.customerDeliveryFee;
+  return typeof fee === 'number' && Number.isFinite(fee) && fee >= 0 ? fee : undefined;
+};
+
+export const manualOrderEditFlags = order => ({ ...(order?.weeklyDayPos ? { weeklyDayPos: true } : {}), ...(order?.manualOrder?.posAddOrder ? { posAddOrder: true } : {}) });

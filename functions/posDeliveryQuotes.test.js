@@ -160,3 +160,15 @@ test('Places aliases cannot create duplicate trips and an explicit session named
  assert.equal(deliveryTripIdentity(base),deliveryTripIdentity({...base,destination:{formattedAddress:'UNIT 1',placeId:'alias-two'}}));
  assert.notEqual(deliveryTripIdentity(base),deliveryTripIdentity({...base,deliverySession:'default'}));
 });
+
+test('restored Add Order quote keeps its source context instead of rejecting the saved ShopeeFood source',async()=>{
+ const {buildManualOrder,manualDeliveryInput}=await import('./manualPosOrders.js');
+ const {manualOrderEditFlags}=await import('./manualPosDraft.js');
+ const f=fixture();
+ const draft={source:'shopeefood',customerName:'Synthetic',lines:[{custom:{name:'Synthetic meal',unitPrice:12},quantity:2,date:'2026-11-05',time:'12:00',method:'delivery',deliveryArrangement:'store',deliveryAddress:'Synthetic address',destination:{formattedAddress:'Synthetic address',placeId:'my-place'},notes:''}]};
+ const args={...f.args,input:{...input,...draft},buildItems:buildManualOrder,normalizeInput:manualDeliveryInput};
+ await assert.rejects(createPosDeliveryQuote(args),/Choose a manual order source/);
+ assert.equal(f.requests.length,0);
+ const quote=await createPosDeliveryQuote({...args,input:{...args.input,...manualOrderEditFlags({manualOrder:{posAddOrder:true}})}});
+ assert.equal(quote.customerDeliveryFee,9.5);assert.equal(f.requests.length,1);
+});

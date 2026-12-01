@@ -833,3 +833,40 @@ test('automatic and explicitly stacked POS pricing persists identically for pend
   const before=JSON.stringify(paidOrder);await createExternalPosOrder({db,uid:'owner',input:external,now,loadCheckout:async()=>catalog});assert.equal(JSON.stringify(docs[`storeOrders/${paid.orderId}`]),before);
  }
 });
+
+test('pending Add Order metadata save preserves expired saved fee and all financial snapshots without a new quote or repricing',async()=>{
+ const {db,docs}=database({'workspaces/s':workspace});
+ const request={...input(),source:'shopeefood',posAddOrder:true,expectedSubtotalMinor:2400,manualDiscount:{type:'fixed_amount',value:2,reason:'Saved discount'},expectedDiscountMinor:200,
+  lines:[{custom:{name:'Synthetic item',unitPrice:12},quantity:2,date:'2026-10-19',time:'12:00',method:'delivery',deliveryArrangement:'store',deliveryAddress:'Synthetic address',notes:''}],deliveryFeeOverride:{amount:7.5,reason:'Original agreement'}};
+ const args={db,uid:'owner',now,loadCheckout:async()=>checkout};
+ const first=await saveManualPosOrder({...args,input:request});
+ const original=docs[`storeOrders/${first.orderId}`];
+ delete original.manualOrder.draft.deliveryFeeOverride;
+ original.deliveryPricingSnapshot={mode:'quoted_estimate',customerDeliveryFee:7.5,expiresAt:'2020-01-01T00:00:00Z',quoteSnapshotId:'expired-synthetic-quote'};
+ original.promotionSnapshot={synthetic:'original pricing'};
+ const before=structuredClone(original);
+ const edit={...request,...structuredClone(original.manualOrder.draft),source:' ShopeeFood ',orderId:first.orderId,expectedRevision:1,requestId:'pending-metadata-edit-123456',customerName:'Updated synthetic',notes:'Updated remark'};
+ delete edit.deliveryFeeOverride;
+ const repriced={...checkout,products:checkout.products.map(p=>({...p,price:p.price+100})),promotions:[]};
+ await saveManualPosOrder({...args,loadCheckout:async()=>repriced,input:edit});
+ const saved=docs[`storeOrders/${first.orderId}`];
+ assert.equal(saved.externalOrder.source,'shopeefood');assert.equal(saved.manualOrder.draft.source,'shopeefood');assert.equal(saved.notes,'Updated remark');
+ for(const field of ['items','fulfilments','totals','total','payment','deliveryPricingSnapshot','promotionSnapshot','manualDiscountSnapshot'])assert.deepEqual(saved[field],before[field],field);
+ assert.equal(saved.total,29.5);assert.equal(saved.manualOrder.revision,2);
+ assert.equal((await saveManualPosOrder({...args,input:edit})).duplicate,true);
+ await assert.rejects(saveManualPosOrder({...args,input:{...edit,requestId:'stale-pending-edit-123456'}}),/changed/);
+ await assert.rejects(saveManualPosOrder({...args,input:{...edit,requestId:'changed-cart-pending-123456',expectedRevision:2,expectedSubtotalMinor:3600,lines:[{...edit.lines[0],quantity:3}]}}),/delivery estimate/);
+ saved.payment.status='paid';
+ await assert.rejects(saveManualPosOrder({...args,input:{...edit,requestId:'paid-order-edit-123456',expectedRevision:2}}),/Only pending manual/);
+});
+
+test('unchanged catalog items retain saved prices when the current catalog changes',async()=>{
+ const {db,docs}=database({'workspaces/s':workspace});
+ const args={db,uid:'owner',now,loadCheckout:async()=>checkout};
+ const first=await saveManualPosOrder({...args,input:input()});
+ const before=structuredClone(docs[`storeOrders/${first.orderId}`]);
+ await saveManualPosOrder({...args,loadCheckout:async()=>({...checkout,products:checkout.products.map(p=>({...p,price:p.price+100}))}),input:{...input(),orderId:first.orderId,expectedRevision:1,requestId:'catalog-drift-metadata-123456',notes:'Metadata only'}});
+ const saved=docs[`storeOrders/${first.orderId}`];
+ for(const field of ['items','fulfilments','payment','total','totals','promotionSnapshot'])assert.deepEqual(saved[field],before[field],field);
+ assert.equal(saved.total,51);
+});
