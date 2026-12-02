@@ -166,7 +166,10 @@ const getMerchandiseShares = (order: DailySalesOrder, days: SalesDay[], total: n
       return Math.round(meal?.optionSurchargeUnitMinor || 0) * count(allocation.quantity);
     });
     const base = lineAmounts[itemIndex] - sum(extras);
-    const baseShares = distribute(Math.max(0, base), allocations.map(allocation => count(allocation.quantity)));
+    const meals = allocations.map(allocation => item.weeklyPlanSnapshot?.meals.find(meal => meal.day === allocation.componentDay));
+    const savedMealPrices = meals.every(meal => typeof meal?.price === 'number' && Number.isFinite(meal.price) && meal.price >= 0);
+    const baseShares = distribute(Math.max(0, base), allocations.map((allocation, index) =>
+      count(allocation.quantity) * (savedMealPrices ? minor(meals[index]!.price) : 1)));
     allocations.forEach((allocation, index) => {
       shares[allocation.index] += Math.max(0, baseShares[index] + extras[index]);
     });

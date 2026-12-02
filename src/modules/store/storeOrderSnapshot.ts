@@ -120,6 +120,7 @@ export const normalizeWeeklyFulfilments = (value: unknown): WeeklyFulfilment[] |
 export const normalizeOrderFulfilments = (value: unknown): import('./types').OrderFulfilment[] | undefined => {
   if (!Array.isArray(value)) return undefined;
   return value.filter(entry => entry && typeof entry.id === 'string' && Array.isArray(entry.allocations)).map(entry => ({
+    ...(readString(entry.tripId) ? {tripId: readString(entry.tripId)} : {}),
     ...(readString(entry.notes) ? {notes: readString(entry.notes)} : {}),
     ...(entry.destination ? { destination: { formattedAddress: readString(entry.destination.formattedAddress), latitude: readString(entry.destination.latitude), longitude: readString(entry.destination.longitude), deliveryInstructions: readString(entry.destination.deliveryInstructions) } } : {}),
     id: readString(entry.id), method: entry.method === 'delivery' ? 'delivery' : 'pickup', date: readString(entry.date), time: readString(entry.time),

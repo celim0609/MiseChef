@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { projectDailyDeliveries, projectDailySales, projectOrderSalesRecords, type DailySalesOrder } from './dailySalesProjection';
+import {normalizeOrderFulfilments,normalizeStoreOrderItem} from '../store/storeOrderSnapshot';
 
 const weekly = (): DailySalesOrder => ({
   id: 'weekly-1', total: 60,
@@ -250,5 +251,17 @@ test('separate same-day trips preserve each saved delivery fee in Sales Records'
 test('saved trip identities distinguish equal-time destinations and survive a future time edit',()=>{
  const date='2026-12-03';const order:DailySalesOrder={id:'qa-equal-time-trips',total:36,totals:{deliveryFee:16},items:[{quantity:1,lineTotal:10},{quantity:1,lineTotal:10}],payment:{status:'paid'},fulfilmentStatus:'Completed',fulfilmentMethod:'delivery',fulfilments:['a','b'].map((tripId,itemIndex)=>({id:tripId,tripId,date,time:'12:00',method:'delivery',allocations:[{itemIndex,quantity:1}]})),fulfilmentCompletion:{a:{completedAt:'2026-12-03T04:00:00Z'},b:{completedAt:'2026-12-03T04:00:00Z'}},posDeliveryPricing:{days:[{tripId:'b',date,time:'12:00',providerDeliveryFee:4,customerDeliveryFee:7},{tripId:'a',date,time:'12:00',providerDeliveryFee:6,customerDeliveryFee:9}]}};
  const original=JSON.stringify(order);assert.deepEqual(projectOrderSalesRecords(order).map(row=>row.deliveryMinor),[900,700]);assert.deepEqual(projectDailyDeliveries(order).map(row=>[row.customerFeeMinor,row.quotedCostMinor]),[[900,600],[700,400]]);assert.equal(JSON.stringify(order),original);
+ order.fulfilments=normalizeOrderFulfilments(JSON.parse(JSON.stringify(order.fulfilments)));
+ assert.deepEqual(projectOrderSalesRecords(order).map(row=>row.deliveryMinor),[900,700]);
+ assert.deepEqual(projectDailyDeliveries(order).map(row=>[row.customerFeeMinor,row.quotedCostMinor]),[[900,600],[700,400]]);
  order.fulfilments![0].time='13:00';assert.deepEqual(projectDailyDeliveries(order).map(row=>[row.customerFeeMinor,row.quotedCostMinor]),[[900,600],[700,400]]);
+});
+
+test('reloaded weekly reports use purchased per-day prices and options after an individual date edit',()=>{
+ const days=['mon','tue','wed','thu','fri'] as const;
+ const item=normalizeStoreOrderItem({productName:'Synthetic weekly plan',quantity:1,lineTotal:83.5,weeklyPlanSnapshot:{meals:days.map((day,i)=>({day,productId:'plan',productName:day,price:14.3+i,optionSurchargeUnitMinor:i===0?200:0,selectedMealOptions:i===0?[{optionGroupId:'side',optionGroupName:'Side',optionGroupType:'add_side',optionId:'egg',optionName:'Egg',priceAdjustmentMinor:200}]:[]}))}});
+ const order:DailySalesOrder={id:'qa-weekly-price-report',total:83.5,totals:{discountedMerchandiseTotal:83.5,deliveryFee:0},items:[item],payment:{status:'paid'},fulfilmentStatus:'Completed',fulfilments:days.map((day,i)=>({id:day,date:i===1?'2026-12-12':`2026-12-${String(7+i).padStart(2,'0')}`,time:'12:17',method:'pickup',allocations:[{itemIndex:0,quantity:1,componentDay:day}]})),fulfilmentCompletion:Object.fromEntries(days.map(day=>[day,{completedAt:'2026-12-02T08:00:00Z'}]))};
+ const before=JSON.stringify(order);
+ assert.deepEqual(projectOrderSalesRecords(order).map(row=>row.merchandiseMinor),[1630,1530,1630,1730,1830]);
+ assert.equal(projectOrderSalesRecords(order).reduce((n,r)=>n+r.totalMinor,0),8350);assert.equal(JSON.stringify(order),before);
 });
