@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import ManualDiscountControl,{previewPosDiscount} from './ManualDiscountControl';
+import ManualDiscountControl,{previewPosDiscount,manualDiscountDraft} from './ManualDiscountControl';
+import {initializeApp,deleteApp} from 'firebase/app';
+import {getFunctions,httpsCallableFromURL} from 'firebase/functions';
 import {applyManualDiscount,calculatePromotionPricing,calculatePosPricing,posPricingExpectation} from '../../../functions/storePromotionPricing.js';
 import {customerActionMessage} from './customerCommunicationModel';
 import {printCustomerReceipt,printCustomerInvoice} from './posWalkIn';
@@ -11,6 +13,34 @@ import {calculateBusinessAccounting} from '../business/accounting';
 import type {StoreOrder} from './types';
 const items=[{productId:'food',productName:'Lunch',quantity:1,basePrice:20.01,lineTotal:20.01,selectedOptions:[]}];
 const discount={type:'percentage' as const,value:12.5,reason:'Goodwill'};
+test('exact RM13.58 fixed discount survives apply/edit/reapply through Firebase callable encoding',async()=>{
+ const exactItems=[{productId:'lemon',productName:'Lemon baked chicken with garlic rice',basePrice:13.9,lineTotal:13.9,quantity:1}];
+ const originalFetch=globalThis.fetch,app=initializeApp({projectId:'demo-discount-regression'},'discount-regression');
+ const received:any[]=[];
+ globalThis.fetch=async (_url,init)=>{
+   const body=JSON.parse(String(init?.body));received.push(body.data);
+   try {const pricing=calculatePosPricing({items:exactItems,discount:body.data.manualDiscount,authorized:true,uid:'owner'});
+     return new Response(JSON.stringify({data:{totalMinor:Math.round(pricing.discountedMerchandiseTotal*100)+1010}}),{status:200});
+   } catch(error) {return new Response(JSON.stringify({error:{status:'INVALID_ARGUMENT',message:(error as Error).message}}),{status:400});}
+ };
+ try {
+   const call=httpsCallableFromURL<{manualDiscount:unknown},{totalMinor:number}>(getFunctions(app),'https://example.invalid/discount');
+   // Reproduce the old re-edit shape: preview accepts it, callable sends null and backend rejects it.
+   const old={type:'fixed_amount',value:13.58,reason:'',application:undefined};
+   await assert.rejects(call({manualDiscount:old}),/positive discount/);
+   assert.equal(received[0].manualDiscount.application,null);
+   for(const reason of [undefined,'','x'.repeat(240)]){
+     const saved={type:'fixed_amount' as const,value:13.58,...(reason===undefined?{}:{reason})};
+     const reapplied=manualDiscountDraft(manualDiscountDraft(saved,0),0);
+     assert.equal(Object.hasOwn(reapplied,'application'),false);
+     assert.equal(previewPosDiscount(exactItems,reapplied,true).error,'');
+     assert.equal((await call({manualDiscount:reapplied})).data.totalMinor,1042);
+   }
+   await assert.rejects(call({manualDiscount:manualDiscountDraft({type:'fixed_amount',value:13.58,reason:'x'.repeat(241)},0)}),/positive discount/);
+   for(const application of ['keep','replace','stack'] as const)assert.equal(manualDiscountDraft({...discount,application},100).application,application);
+   assert.equal(manualDiscountDraft(discount,100).application,'keep');
+ }finally{globalThis.fetch=originalFetch;await deleteApp(app);}
+});
 const pricing=applyManualDiscount({items,pricing:calculatePromotionPricing({items}),discount,authorized:true,uid:'owner'});
 const order={id:'discount',orderNumber:'MC-DISCOUNT',storeName:'Store',customerName:'QA',phone:'0164209116',currency:'MYR',orderSource:'pos',externalOrder:{source:'walk_in'},createdAt:'2026-11-25T01:00:00Z',total:24.51,totals:{...pricing,deliveryFee:7,grandTotal:24.51,currency:'MYR'},manualDiscountSnapshot:{...pricing.manualDiscountSnapshot,finalTotal:24.51},promotionSnapshot:pricing.promotionSnapshot,items,payment:{status:'paid',refundStatus:'none',refundedAmountMinor:0,amountMinor:2451},fulfilmentStatus:'Completed',completedAt:'2026-11-26T04:00:00Z',fulfilments:[{id:'daily',date:'2026-11-26',time:'12:00',method:'delivery',destination:{formattedAddress:'School gate'},allocations:[{itemIndex:0,quantity:1}]}],fulfilmentCompletion:{daily:{completedAt:'2026-11-26T04:00:00Z'}}} as unknown as StoreOrder;
 test('discount preview uses backend cents math and validates quantity changes',()=>{

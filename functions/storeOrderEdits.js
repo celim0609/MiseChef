@@ -4,7 +4,6 @@ import { HttpsError } from 'firebase-functions/v2/https';
 import { assertOperator } from './externalPosOrders.js';
 import { canonicalFulfilmentDestination, canonicalFulfilmentView, normalizeDeliveryPhone } from './storeFulfilmentCanonical.js';
 import { isDeliveryTimeWithinHours } from './deliveryTimePolicy.js';
-import { getPickupTimeSlots } from './storePaymentsCore.js';
 
 const fail = (message, code = 'invalid-argument') => { throw new HttpsError(code, message); };
 const id = value => typeof value === 'string' && /^[\w-]{1,150}$/.test(value);
@@ -60,8 +59,14 @@ export function validateConfirmedSlotTime(store, slot, time, now) {
   if (slot.method === 'delivery') {
     const hours = store.delivery?.fulfilment?.preOrder?.deliveryHours || { from: '00:00', to: '23:59' };
     if (!isDeliveryTimeWithinHours(time, hours)) fail('Choose a delivery time within the configured delivery hours.');
-  } else if (!getPickupTimeSlots(store, slot.date, now).includes(time)) {
-    fail('Choose an available pickup time for the original date.');
+  } else {
+    // POS saves exact minute times. The customer-facing half-hour booking grid
+    // must not reject a normal edit to an already confirmed fulfilment.
+    const hours = store.pickupOperatingHours || {};
+    const validHour = value => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+    const start = validHour(hours.start) ? hours.start : '09:00';
+    const end = validHour(hours.end) ? hours.end : '21:00';
+    if (time < start || time > end) fail('Choose a pickup time within the configured pickup hours.');
   }
 }
 

@@ -1450,6 +1450,12 @@ test('Owner and Manager reschedule individual paid Weekly Set fulfilments withou
       await ref.set({...base,items:[{productName:'Synthetic meal',lineTotal:75}],fulfilmentMethod:method,pickupDate:dates[0],pickupTime:'17:30',
         ...(method==='delivery'?{delivery:{schedule:{date:dates[0],time:'17:30',mode:'preorder'},recipient:{address:destination.formattedAddress}}}:{})});
       await save(manager,{slots:[{id:'single',date:'2026-12-05',time:'18:00'}]});
+      if(method==='pickup'){
+        await save(manager,{slots:[{id:'single',time:'18:17'}]});
+        assert.equal((await ref.get()).data().pickupTime,'18:17');
+        await assert.rejects(save(manager,{slots:[{id:'single',time:'21:01'}]}),/pickup hours/);
+        await save(owner,{slots:[{id:'single',time:'18:00'}]});
+      }
       const single=(await ref.get()).data();
       assert.equal(method==='delivery'?single.delivery.schedule.date:single.pickupDate,'2026-12-05');
       assert.deepEqual(single.payment,original.payment);assert.deepEqual(single.totals,original.totals);

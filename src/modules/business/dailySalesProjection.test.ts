@@ -240,3 +240,15 @@ test('completed sandbox payments do not recognize revenue or alter the live proj
   assert.deepEqual(projectDailySales(testOrder), []);
   assert.deepEqual(projectOrderSalesRecords(testOrder), []);
 });
+
+test('separate same-day trips preserve each saved delivery fee in Sales Records',()=>{
+ const date='2026-12-03';
+ const order:DailySalesOrder={id:'qa-distinct-trips',total:36,totals:{deliveryFee:16},items:[{quantity:1,lineTotal:10},{quantity:1,lineTotal:10}],payment:{status:'paid'},fulfilmentStatus:'Completed',fulfilmentMethod:'delivery',fulfilments:['10:00','12:00'].map((time,itemIndex)=>({id:`trip-${itemIndex}`,date,time,method:'delivery',allocations:[{itemIndex,quantity:1}]})),fulfilmentCompletion:{'trip-0':{completedAt:'2026-12-03T02:00:00Z'},'trip-1':{completedAt:'2026-12-03T04:00:00Z'}},posDeliveryPricing:{days:[{date,time:'10:00',providerDeliveryFee:6,customerDeliveryFee:9},{date,time:'12:00',providerDeliveryFee:4,customerDeliveryFee:7}]}};
+ const original=JSON.stringify(order);assert.deepEqual(projectOrderSalesRecords(order).map(row=>row.deliveryMinor),[900,700]);assert.equal(JSON.stringify(order),original);
+});
+
+test('saved trip identities distinguish equal-time destinations and survive a future time edit',()=>{
+ const date='2026-12-03';const order:DailySalesOrder={id:'qa-equal-time-trips',total:36,totals:{deliveryFee:16},items:[{quantity:1,lineTotal:10},{quantity:1,lineTotal:10}],payment:{status:'paid'},fulfilmentStatus:'Completed',fulfilmentMethod:'delivery',fulfilments:['a','b'].map((tripId,itemIndex)=>({id:tripId,tripId,date,time:'12:00',method:'delivery',allocations:[{itemIndex,quantity:1}]})),fulfilmentCompletion:{a:{completedAt:'2026-12-03T04:00:00Z'},b:{completedAt:'2026-12-03T04:00:00Z'}},posDeliveryPricing:{days:[{tripId:'b',date,time:'12:00',providerDeliveryFee:4,customerDeliveryFee:7},{tripId:'a',date,time:'12:00',providerDeliveryFee:6,customerDeliveryFee:9}]}};
+ const original=JSON.stringify(order);assert.deepEqual(projectOrderSalesRecords(order).map(row=>row.deliveryMinor),[900,700]);assert.deepEqual(projectDailyDeliveries(order).map(row=>[row.customerFeeMinor,row.quotedCostMinor]),[[900,600],[700,400]]);assert.equal(JSON.stringify(order),original);
+ order.fulfilments![0].time='13:00';assert.deepEqual(projectDailyDeliveries(order).map(row=>[row.customerFeeMinor,row.quotedCostMinor]),[[900,600],[700,400]]);
+});

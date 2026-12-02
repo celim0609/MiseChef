@@ -24,7 +24,7 @@ export interface DailySalesOrder {
   deliveryPricingSnapshot?: StoreOrder['deliveryPricingSnapshot'];
   promotionSnapshot?: StoreOrder['promotionSnapshot'];
   fulfilmentOperations?: StoreOrder['fulfilmentOperations'];
-  fulfilments?: Array<{ id: string; date?: string; time?: string; method?: string; allocations: Allocation[] }>;
+  fulfilments?: Array<{ id: string; tripId?: string; date?: string; time?: string; method?: string; allocations: Allocation[] }>;
   fulfilmentCompletion?: Record<string, { completedAt: string }>;
   weeklyFulfilments?: Array<{ day: string; date?: string; quantity?: number }>;
   weeklyCompletion?: Partial<Record<string, { completedAt: string }>>;
@@ -72,6 +72,7 @@ export interface DailySalesEntry {
 
 type SalesDay = {
   id: string;
+  tripId?: string;
   date?: string;
   time?: string;
   completedAt?: string;
@@ -127,6 +128,19 @@ const getSavedDeliveryDays = (order: DailySalesOrder) => (
     .find(days => days?.length)
 );
 
+// Saved trip identities survive time edits and distinguish same-date destinations.
+// Legacy records may use a unique time/date match; never reuse an ambiguous row.
+const getSavedTrip = (pricing: ReturnType<typeof getSavedDeliveryDays>, day: SalesDay) => {
+  if (day.tripId) {
+    const exact = pricing?.find(price => price.tripId === day.tripId || price.key === day.tripId);
+    if (exact) return exact;
+    if (pricing?.some(price => price.tripId || price.key)) return undefined;
+  }
+  const dateMatches = pricing?.filter(price => price.date === day.date) || [];
+  const slotMatches = dateMatches.filter(price => !price.time || price.time === day.time);
+  return slotMatches.length === 1 ? slotMatches[0] : dateMatches.length === 1 ? dateMatches[0] : undefined;
+};
+
 const getLineAdjustment = (order: DailySalesOrder, index: number) => {
   const item = order.items[index];
   const adjustment = order.promotionSnapshot?.lineAdjustments?.[index];
@@ -137,7 +151,7 @@ const getLineAdjustment = (order: DailySalesOrder, index: number) => {
 
 const getMerchandiseShares = (order: DailySalesOrder, days: SalesDay[], total: number) => {
   const pricing = getSavedDeliveryDays(order);
-  const savedDays = days.map(day => pricing?.find(price => price.date === day.date));
+  const savedDays = days.map(day => getSavedTrip(pricing, day));
   const savedShares = savedDays.map(day => minor(day?.merchandiseSubtotal));
   if (savedDays.every(day => day?.merchandiseSubtotal !== undefined) && sum(savedShares) === total) return savedShares;
   const lineWeights = order.items.map((item, index) => minor(getLineAdjustment(order, index)?.finalLineTotal ?? item.lineTotal));
@@ -163,7 +177,7 @@ const getMerchandiseShares = (order: DailySalesOrder, days: SalesDay[], total: n
 
 const getDeliveryShares = (order: DailySalesOrder, days: SalesDay[], total: number) => {
   const pricing = getSavedDeliveryDays(order);
-  const charges = days.map(day => pricing?.find(price => price.date === day.date)?.customerDeliveryFee);
+  const charges = days.map(day => getSavedTrip(pricing, day)?.customerDeliveryFee);
   const weights = charges.map(minor);
   const savedTotal = sum(weights);
   if (savedTotal === total) return weights;
@@ -283,7 +297,7 @@ export const projectDailyDeliveries = (order: DailySalesOrder): DailyDeliveryRec
     const operation = order.fulfilmentOperations?.[day.id] ?? (days.length === 1 ? order.delivery : undefined);
     const providerOrder = operation?.providerOrder;
     const actualCost = providerOrder?.priceBreakdown?.total;
-    const savedTrip = pricing?.find(price => price.date === day.date && (!price.time || price.time === day.time));
+    const savedTrip = getSavedTrip(pricing, day);
     const customerFeeMinor = savedTrip?.customerDeliveryFee === undefined ? fees[index] : minor(savedTrip.customerDeliveryFee);
     const quotedCost = savedTrip?.providerDeliveryFee
       ?? (days.length === 1 ? order.posDeliveryPricing?.providerDeliveryFee : undefined)

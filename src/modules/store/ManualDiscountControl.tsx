@@ -2,6 +2,12 @@ import {useState} from 'react';
 import {calculatePosPricing, posPricingExpectation} from '../../../functions/storePromotionPricing.js';
 export type ManualDiscount = {type:'fixed_amount'|'percentage'; value:number; reason?:string;application?:'keep'|'replace'|'stack'};
 export type DiscountItem = {lineTotal:number; quantity:number; productId?:string; productName?:string; basePrice?:number; itemType?:string; weeklyPriceSnapshot?:{discountAmount:number}};
+export function manualDiscountDraft(value:ManualDiscount|undefined, offered:number):ManualDiscount {
+  const {application,...draft}=value || {type:'fixed_amount' as const,value:0,reason:''};
+  // Callable encoding turns explicit undefined fields into null. An unused
+  // promotion choice must stay absent when a discount is edited and reapplied.
+  return {...draft,...(application ? {application} : offered>0 ? {application:'keep' as const} : {})};
+}
 export function previewPosDiscount(items:DiscountItem[], discount:ManualDiscount|undefined, authorized:boolean, promotions:import('./types').StorePromotion[]=[], now=new Date()) {
   const price=(manual?:ManualDiscount)=>calculatePosPricing({items,promotions,discount:manual,authorized,uid:'preview',currency:'MYR',now});
   const automatic=price();
@@ -23,7 +29,7 @@ export default function ManualDiscountControl({value,onChange,items,authorized,d
   return <section aria-label="Manual discount" className="my-3 space-y-2 rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-950">
     {!editing ? <div className="flex flex-wrap items-center gap-2">
       {value && <span>Manual discount · {value.type==='percentage'?`${value.value}%`:`RM ${value.value.toFixed(2)}`}{value.reason?` · ${value.reason}`:''}</span>}
-      <button type="button" disabled={disabled} className="min-h-11 rounded-lg border px-3 font-bold" onClick={()=>{setDraft(value ? {...value,application:value.application || (offered>0?'keep':undefined)} : {type:'fixed_amount',value:0,reason:'',...(offered>0?{application:'keep' as const}:{})});setAmount(value?String(value.value):'');setEditing(true);}}>{value?'Edit discount':'Apply Discount'}</button>
+      <button type="button" disabled={disabled} className="min-h-11 rounded-lg border px-3 font-bold" onClick={()=>{setDraft(manualDiscountDraft(value,offered));setAmount(value?String(value.value):'');setEditing(true);}}>{value?'Edit discount':'Apply Discount'}</button>
       {value && <button type="button" disabled={disabled} className="min-h-11 rounded-lg border px-3" onClick={()=>onChange(undefined)}>Remove discount</button>}
     </div> : <>
       {offered>0 && <label className="block">Automatic promotions<select aria-label="Automatic promotion choice" disabled={disabled} value={draft.application || 'keep'} onChange={event=>setDraft({...draft,application:event.target.value as ManualDiscount['application']})} className="ml-2 rounded border p-2"><option value="keep">Keep automatic promotions (no manual discount)</option><option value="replace">Replace automatic promotions with manual discount</option><option value="stack">Stack manual discount after automatic promotions</option></select></label>}

@@ -1,5 +1,6 @@
 export interface DraftFulfilment { destination?: import('./services/deliveryService').DeliveryDestination; date: string; time: string; itemIndexes: number[] }
 export interface OrderFulfilment {
+  tripId?: string;
   destination?: import('./services/deliveryService').DeliveryDestination;
   notes?: string;
   id: string; method: 'pickup' | 'delivery'; date: string; time: string;
@@ -548,7 +549,7 @@ interface SavedDeliveryCharge {
   dayQuotes?: Array<{ date: string; time?: string; quote: import('./deliveryPricingBreakdown').PricingQuote }>;
   customerDeliveryFee?: number;
   providerDeliveryFee?: number | null;
-  days?: Array<{ date: string; time?: string; merchandiseSubtotal?: number; customerDeliveryFee?: number; providerDeliveryFee?: number; freeDeliveryApplied?: boolean; collectedBufferMinor?: number; maximumExtraCostMinor?: number }>;
+  days?: Array<{ tripId?: string; key?: string; date: string; time?: string; merchandiseSubtotal?: number; customerDeliveryFee?: number; providerDeliveryFee?: number; freeDeliveryApplied?: boolean; collectedBufferMinor?: number; maximumExtraCostMinor?: number }>;
 }
 
 export interface StoreOrder {

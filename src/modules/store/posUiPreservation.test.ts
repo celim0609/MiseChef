@@ -31,6 +31,8 @@ const curlecSecretScopeUpdates: Record<string,string> = { 'functions/index.js': 
 const paymentRecoveryUpdates: Record<string,string> = { 'functions/index.js': '0f041e95aee3dafd86f6790af785037902d927d3596b53a87e3d55461c51f296' };
 // Pending edit hydration and saved-price retention are the only additional runtime scope.
 const pendingEditUpdates: Record<string,string> = { 'functions/manualPosOrders.js': '37b0e818f3e7cc1cf1f675694616f8f2e818ee3557b4388433216463adcfd082' };
+// Reviewed stabilization exception: saved trip/date/time matching in read-only financial projections.
+const stabilizationProjectionUpdates: Record<string,string> = {'src/modules/business/dailySalesProjection.ts':'11b970b2d29eff158cd19523c608f2020b06b3cf71976d30822d5928cf594e43'};
 test('POS UI refinement preserves accepted financial, delivery, permissions, date and history code bytes',()=>{
- for(const [file,hash] of Object.entries(pins))assert.equal(createHash('sha256').update(readFileSync(new URL('../../../'+file,import.meta.url))).digest('hex'),paymentRecoveryUpdates[file] || pendingEditUpdates[file] || curlecSecretScopeUpdates[file] || approvedTripHotfixUpdates[file] || hash,file);
+ for(const [file,hash] of Object.entries(pins))assert.equal(createHash('sha256').update(readFileSync(new URL('../../../'+file,import.meta.url))).digest('hex'),stabilizationProjectionUpdates[file] || paymentRecoveryUpdates[file] || pendingEditUpdates[file] || curlecSecretScopeUpdates[file] || approvedTripHotfixUpdates[file] || hash,file);
 });
