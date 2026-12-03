@@ -1,0 +1,163 @@
+{
+  "status": "acceptance contract; not executed tests",
+  "config": {
+    "code": "GG3DAY",
+    "currency": "MYR",
+    "discountType": "fixed",
+    "fixedDiscountMinor": 570,
+    "minimumEligibleSubtotalMinor": 4170,
+    "minimumEligibleQuantity": 3,
+    "requiredFulfilmentDates": [
+      "2026-12-07",
+      "2026-12-08",
+      "2026-12-09"
+    ],
+    "repeatPerBundle": true,
+    "membersOnly": false,
+    "allowWeeklyDiscountStacking": false,
+    "excludeDelivery": true,
+    "excludeAddOns": true
+  },
+  "cases": [
+    {
+      "id": "one-complete-bundle",
+      "eligibleByDate": {
+        "2026-12-07": 1,
+        "2026-12-08": 1,
+        "2026-12-09": 1
+      },
+      "baseUnitMinor": 1390,
+      "expectedDiscountMinor": 570,
+      "expectedMerchandiseMinor": 3600
+    },
+    {
+      "id": "two-complete-bundles",
+      "eligibleByDate": {
+        "2026-12-07": 2,
+        "2026-12-08": 2,
+        "2026-12-09": 2
+      },
+      "baseUnitMinor": 1390,
+      "expectedDiscountMinor": 1140,
+      "expectedMerchandiseMinor": 7200
+    },
+    {
+      "id": "same-day-three-meals",
+      "eligibleByDate": {
+        "2026-12-07": 3
+      },
+      "baseUnitMinor": 1390,
+      "expectedEligible": false
+    },
+    {
+      "id": "missing-required-day",
+      "eligibleByDate": {
+        "2026-12-07": 2,
+        "2026-12-08": 1
+      },
+      "baseUnitMinor": 1390,
+      "expectedEligible": false
+    },
+    {
+      "id": "extra-unbalanced-day",
+      "eligibleByDate": {
+        "2026-12-07": 2,
+        "2026-12-08": 1,
+        "2026-12-09": 1
+      },
+      "baseUnitMinor": 1390,
+      "expectedDiscountMinor": 570
+    },
+    {
+      "id": "fee-and-addons-excluded",
+      "eligibleByDate": {
+        "2026-12-07": 1,
+        "2026-12-08": 1,
+        "2026-12-09": 1
+      },
+      "baseUnitMinor": 1390,
+      "addOnsMinor": 600,
+      "deliveryMinor": 1010,
+      "expectedDiscountMinor": 570,
+      "expectedGrandTotalMinor": 5210
+    },
+    {
+      "id": "addons-cannot-satisfy-minimum",
+      "eligibleBaseSubtotalMinor": 3900,
+      "addOnsMinor": 270,
+      "expectedEligible": false
+    },
+    {
+      "id": "guest-and-member",
+      "identities": [
+        "guest",
+        "verified-member"
+      ],
+      "expectedSameDiscountMinor": 570
+    },
+    {
+      "id": "weekly-discount-conflict",
+      "weeklyDiscountPresent": true,
+      "expectedEligible": false,
+      "preserveOriginalWeeklyDiscount": true
+    },
+    {
+      "id": "unrelated-products-excluded",
+      "restrictedProductOrCategoryMismatch": true,
+      "expectedEligible": false
+    },
+    {
+      "id": "legacy-percentage-compatible",
+      "legacyCode": {
+        "percentageBps": 2000,
+        "capMinor": 500
+      },
+      "merchandiseMinor": 1290,
+      "expectedDiscountMinor": 258
+    },
+    {
+      "id": "owner-soft-delete",
+      "actorRole": "Owner",
+      "expectedState": "deleted",
+      "newRedemptionsAllowed": false,
+      "historyAndCountersUnchanged": true
+    },
+    {
+      "id": "manager-delete-denied",
+      "actorRole": "Manager",
+      "action": "delete",
+      "expectedPermissionDenied": true,
+      "noWrites": true
+    },
+    {
+      "id": "duplicate-independent",
+      "newCodeRequired": true,
+      "newIdentityRequired": true,
+      "newUsageCounters": 0,
+      "originalHistoryAndCountersUnchanged": true
+    },
+    {
+      "id": "restore-history",
+      "historyAndCountersUnchanged": true,
+      "noAutomaticExpiryExtension": true
+    },
+    {
+      "id": "disabled-code-rejected",
+      "active": false,
+      "expectedEligible": false
+    },
+    {
+      "id": "paid-and-ambiguous-payment-protection",
+      "paidOrdersImmutable": true,
+      "ambiguousReservationsNotReleased": true,
+      "noProviderOperation": true
+    },
+    {
+      "id": "malaysia-boundary",
+      "before": "2026-12-07T15:59:59Z",
+      "after": "2026-12-07T16:00:00Z",
+      "beforeMYTDay": "2026-12-07",
+      "afterMYTDay": "2026-12-08"
+    }
+  ]
+}
