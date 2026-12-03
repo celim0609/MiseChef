@@ -24,7 +24,7 @@ test('separate customizations, option quantities and instruction categories are 
  assert.equal(ticket.items.length,2);assert.equal(ticket.items[0].remarks,'No garlic');assert.equal(ticket.items[1].remarks,'Normal seasoning');
  assert.match(ticket.items[0].modifiers[0],/Egg ×4 total \(2 per meal\)/);
  assert.equal(ticket.orderRemarks,'General order remarks');assert.ok(!html.includes('Older replaced remarks'));
- assert.ok(html.includes('Total meal quantity: <b>3</b>'));assert.equal((html.match(/class="meal-name"/g)||[]).length,2);
+ assert.ok(html.includes('Meals: <b>3</b>'));assert.equal((html.match(/class="meal-name"/g)||[]).length,2);
  for(const financial of ['98765','987654321','priceAdjustment','amountMinor','deliveryFee'])assert.ok(!html.includes(financial),financial);
 });
 test('selected delivery trip retains its own address, instructions and identity through snapshot reload',()=>{

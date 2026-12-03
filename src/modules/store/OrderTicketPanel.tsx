@@ -35,7 +35,7 @@ export default function OrderTicketPanel({ orders }: { orders: StoreOrder[] }) {
   };
   return <section className="rounded-2xl border border-slate-200 bg-white p-5 text-slate-950 shadow-sm">
     <h1 className="text-2xl font-black">Print Tickets</h1>
-    <p className="mt-1 text-sm text-slate-600">Choose a fulfilment date and tickets. Customer tickets enlarge automatically for long content. Kitchen printing stays at 8 tickets per A4 sheet.</p>
+    <p className="mt-1 text-sm text-slate-600">Choose a fulfilment date and tickets. Customer tickets keep the selected grid; only genuinely oversized content uses a larger ticket. Kitchen printing stays at 8 tickets per A4 sheet.</p>
     <div className="my-5 flex flex-wrap items-center gap-2">
       <button type="button" aria-pressed={date === today} className="rounded-lg border px-4 py-3 font-semibold" onClick={() => changeDate(today)}>Today</button>
       <button type="button" aria-pressed={date === shiftDateKey(today, 1)} className="rounded-lg border px-4 py-3 font-semibold" onClick={() => changeDate(shiftDateKey(today, 1))}>Tomorrow</button>
