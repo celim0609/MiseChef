@@ -373,7 +373,7 @@ export default function CostingInvoicesPage({ userId, workspaceId, canManageInvo
                     </button>
                   </td>
                   <td className="px-4 py-3 font-bold text-on-surface-variant">{formatUploadDate(invoice.uploadDate)}</td>
-                  <td className="px-4 py-3"><span className={`rounded-full px-3 py-1 font-sans text-[10px] font-extrabold ${statusClassName[invoice.processingStatus]}`}>{processingInvoiceId === invoice.id ? 'Processing...' : invoice.processingStatus}</span></td>
+                  <td className="px-4 py-3"><span className={`rounded-full px-3 py-1 font-sans text-[10px] font-extrabold ${statusClassName[invoice.processingStatus]}`}>{processingInvoiceId === invoice.id ? 'Processing...' : invoice.expenseRecord ? 'Expense recorded' : invoice.processingStatus}</span></td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap gap-2">
                       <button type="button" onClick={() => handleProcessInvoice(invoice)} disabled={invoice.processingStatus !== 'Pending' || processingInvoiceId === invoice.id} className="rounded-full bg-primary px-4 py-2 font-sans text-xs font-extrabold text-on-primary active:scale-95 transition-all disabled:cursor-not-allowed disabled:opacity-50">

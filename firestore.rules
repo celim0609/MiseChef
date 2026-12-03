@@ -1341,6 +1341,8 @@ service cloud.firestore {
       allow create: if false;
       allow read: if canAccessInvoices(existingWorkspaceId());
       allow update: if canAccessInvoices(existingWorkspaceId())
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['expenseRecord'])
+        && (!('expenseRecord' in resource.data) || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['total','currency','supplier','invoiceNumber','invoiceDate','extractedData']))
         && request.resource.data.createdBy == resource.data.createdBy
         && request.resource.data.id == resource.data.id
         && request.resource.data.fileName == resource.data.fileName
@@ -1353,7 +1355,7 @@ service cloud.firestore {
         )
         && incomingWorkspaceId() == existingWorkspaceId()
         && (!isArchivedInvoiceWrite() || isWorkspaceOwnerOrManager(existingWorkspaceId()));
-      allow delete: if isWorkspaceOwnerOrManager(existingWorkspaceId());
+      allow delete: if isWorkspaceOwnerOrManager(existingWorkspaceId()) && !('expenseRecord' in resource.data);
     }
 
     match /personalExpenses/{expenseId} {
@@ -1420,7 +1422,7 @@ service cloud.firestore {
     }
 
     match /invoiceAuditLogs/{auditId} {
-      allow create: if ownsIncomingDocument()
+      allow create: if request.resource.data.action != 'ExpenseRecorded' && ownsIncomingDocument()
         && request.resource.data.id == auditId
         && isWorkspaceMember(incomingWorkspaceId())
         && hasActiveBusinessEntitlement(incomingWorkspaceId());

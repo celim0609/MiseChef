@@ -1,0 +1,10 @@
+import {readFileSync} from 'node:fs';
+import {before,after,test} from 'node:test';
+import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/rules-unit-testing';
+import {doc,setDoc,updateDoc,deleteDoc} from 'firebase/firestore';
+let env;
+const invoice={id:'i',workspaceId:'s',createdBy:'owner',fileName:'QA.pdf',fileType:'PDF',size:1,uploadDate:'2026-12-03',processingStatus:'Processed',status:'Processed',total:13.58,currency:'MYR',supplier:'QA',invoiceNumber:'QA1',invoiceDate:'2026-12-03',expenseRecord:{version:1,totalMinor:1358,currency:'MYR',recordedBy:'owner',recordedAt:'2026-12-03'}};
+before(async()=>{env=await initializeTestEnvironment({projectId:'demo-misechef-invoice-expense',firestore:{rules:readFileSync(new URL('../firestore.rules',import.meta.url),'utf8')}});await env.withSecurityRulesDisabled(async c=>{const db=c.firestore();await setDoc(doc(db,'workspaces/s'),{ownerId:'owner',subscriptionPlan:'business',subscriptionStatus:'active'});await setDoc(doc(db,'invoices/i'),invoice);});});
+after(async()=>env.cleanup());
+test('client cannot forge/change/remove recorded expense, change its total or delete it',async()=>{const db=env.authenticatedContext('owner').firestore();await assertFails(updateDoc(doc(db,'invoices/i'),{expenseRecord:{...invoice.expenseRecord,totalMinor:1}}));await assertFails(updateDoc(doc(db,'invoices/i'),{total:1}));await assertFails(deleteDoc(doc(db,'invoices/i')));await assertFails(setDoc(doc(db,'invoiceAuditLogs/fake'),{id:'fake',workspaceId:'s',createdBy:'owner',action:'ExpenseRecorded'}));});
+test('ordinary import/rollback metadata and archive preserve financial snapshot',async()=>{const db=env.authenticatedContext('owner').firestore();await assertSucceeds(updateDoc(doc(db,'invoices/i'),{processingStatus:'Imported',status:'Imported',approvedAt:'2026-12-03',approvedBy:'owner'}));await assertSucceeds(updateDoc(doc(db,'invoices/i'),{processingStatus:'Processed',status:'Processed',approvedAt:null}));await assertSucceeds(updateDoc(doc(db,'invoices/i'),{processingStatus:'Archived',status:'Archived',previousStatus:'Processed',archivedBy:'owner'}));});

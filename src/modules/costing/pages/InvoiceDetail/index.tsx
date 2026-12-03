@@ -283,6 +283,14 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
     } : match));
   };
 
+  const handleRecordExpense = async () => {
+    if(!invoice || !userId || isImporting || invoice.expenseRecord) return;
+    if(!window.confirm('Record this invoice as an expense only? Ingredient prices, recipes and inventory will remain unchanged. Check the supplier, invoice date, currency and total before confirming.')) return;
+    setIsImporting(true);setErrorMessage('');setReviewMessage('');
+    try {const result=await invoiceService.recordExpenseOnly(invoice,workspaceId || userId);setInvoice(current=>current?{...current,expenseRecord:result.expenseRecord}:current);notifyInvoiceLifecycleChanged();setReviewMessage('Expense recorded once in financial reporting. No ingredients or prices were changed.');}
+    catch(error){setErrorMessage(getCustomerFriendlyErrorMessage(error,'Unable to record expense.'));}finally{setIsImporting(false);}
+  };
+
   const handleApproveImport = async () => {
     if (!invoice || !userId || isImporting) return;
 
@@ -518,7 +526,7 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
                   {lifecycleAction === 'restore' ? 'Restoring...' : 'Restore'}
                 </button>
               )}
-              <button type="button" onClick={handleDeleteInvoice} disabled={isProcessing || isLifecycleBusy} className="inline-flex items-center gap-2 rounded-full border border-error/30 bg-error/5 px-4 py-2.5 font-sans text-xs font-extrabold text-error disabled:opacity-50">
+              <button type="button" onClick={handleDeleteInvoice} disabled={isProcessing || isLifecycleBusy || Boolean(invoice.expenseRecord)} className="inline-flex items-center gap-2 rounded-full border border-error/30 bg-error/5 px-4 py-2.5 font-sans text-xs font-extrabold text-error disabled:opacity-50">
                 <Trash2 className="h-4 w-4" />
                 {lifecycleAction === 'delete' ? 'Deleting...' : 'Delete Invoice'}
               </button>
@@ -634,6 +642,8 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
             </dl>
           </div>
 
+          {invoice.expenseRecord && <p role="status" className="rounded-xl border p-3 text-sm">Expense recorded · No duplicate purchase will be posted if ingredients are imported later. Financial snapshot: {invoice.expenseRecord.currency} {(invoice.expenseRecord.totalMinor/100).toFixed(2)}.</p>}
+          <button type="button" onClick={()=>void handleRecordExpense()} disabled={!canManageInvoices || isProcessing || isImporting || isImported || isArchived || Boolean(invoice.expenseRecord) || invoice.processingStatus!=='Processed'} className="rounded-full border border-primary px-5 py-3 text-sm font-bold disabled:opacity-50">{invoice.expenseRecord?'Expense recorded':'Record Expense Only'}</button>
           <div className="flex flex-col gap-2 sm:flex-row xl:flex-col 2xl:flex-row">
             <button type="button" onClick={handleApproveImport} title={!isImported ? importValidationError : undefined} disabled={!canManageInvoices || isProcessing || isImporting || isImported || isArchived || extractedItems.length === 0 || Boolean(importValidationError)} className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 font-sans text-xs font-extrabold text-on-primary disabled:cursor-not-allowed disabled:opacity-50">
               <CheckCircle2 className="h-4 w-4" />
@@ -644,7 +654,7 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
               Cancel
             </button>
           </div>
-          <button type="button" onClick={() => processInvoice(invoice.processingStatus === 'Pending' ? 'process' : 'reprocess')} disabled={isProcessing || isArchived} className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-primary/30 bg-primary/5 px-5 py-3 font-sans text-xs font-extrabold text-primary disabled:cursor-not-allowed disabled:opacity-50">
+          <button type="button" onClick={() => processInvoice(invoice.processingStatus === 'Pending' ? 'process' : 'reprocess')} disabled={isProcessing || isArchived || Boolean(invoice.expenseRecord)} className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-primary/30 bg-primary/5 px-5 py-3 font-sans text-xs font-extrabold text-primary disabled:cursor-not-allowed disabled:opacity-50">
             {isProcessing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCw className="h-4 w-4" />}
             {isProcessing ? 'Processing Invoice...' : invoice.processingStatus === 'Pending' ? 'Process Invoice' : 'Reprocess'}
           </button>

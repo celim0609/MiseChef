@@ -90,7 +90,7 @@ const isInDateRange = (date: string, from: string, to: string, timeZone: string)
   return Boolean(key) && key >= from && key <= to;
 };
 
-const getSupplier = (invoice: CostingInvoice) => invoice.supplier || invoice.extractedData?.supplier || 'Unknown Supplier';
+const getSupplier = (invoice: CostingInvoice) => invoice.expenseRecord?.supplier || invoice.supplier || invoice.extractedData?.supplier || 'Unknown Supplier';
 
 export const calculateBusinessAccounting = ({
   from,

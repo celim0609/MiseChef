@@ -50,12 +50,13 @@ export const normalizeInvoiceDate = (value?: string | null, timeZone = 'UTC') =>
 };
 
 export const isPurchaseKpiEligible = (invoice: CostingInvoice) => (
-  invoice.processingStatus === 'Imported'
+  Boolean(invoice.expenseRecord) || (invoice.processingStatus === 'Imported'
   && Boolean(invoice.approvedAt)
-  && !invoice.errorMessage
+  && !invoice.errorMessage)
 );
 
 export const getInvoiceKpiDate = (invoice: CostingInvoice, timeZone: string) => {
+  if(invoice.expenseRecord) return invoice.expenseRecord.invoiceDate;
   const invoiceDates = [invoice.invoiceDate, invoice.extractedData?.invoiceDate]
     .filter((value): value is string => Boolean(value?.trim()));
 
@@ -71,6 +72,7 @@ export const getInvoiceKpiDate = (invoice: CostingInvoice, timeZone: string) => 
 };
 
 export const getInvoiceKpiTotal = (invoice: CostingInvoice) => {
+  if(invoice.expenseRecord) return invoice.expenseRecord.totalMinor / 100;
   const total = Number(invoice.total ?? invoice.extractedData?.total ?? 0);
   return Number.isFinite(total) ? total : 0;
 };

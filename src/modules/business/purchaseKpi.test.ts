@@ -90,3 +90,13 @@ test('purchase cost percentage is safe and clearly labelled when sales are zero'
   assert.equal(getPurchaseCostPercentage(128.5, 257), 50);
   assert.equal(formatPurchaseCostPercentage(50), '50.0%');
 });
+
+test('expense-only purchase uses immutable snapshot once, including after import, rollback and archive',()=>{
+  const expenseRecord={version:1 as const,totalMinor:1358,currency:'MYR',supplier:'QA',invoiceNumber:'QA1',invoiceDate:'2026-12-03',recordedAt:'2026-12-03T02:00:00Z',recordedBy:'owner'};
+  for(const processingStatus of ['Processed','Imported','Archived'] as const){
+    const invoice=createInvoice({processingStatus,expenseRecord,total:999,invoiceDate:'2027-01-01',approvedAt:null});
+    assert.equal(isPurchaseKpiEligible(invoice),true);
+    assert.equal(getInvoiceKpiTotal(invoice),13.58);
+    assert.equal(getInvoiceKpiDate(invoice,'Asia/Kuala_Lumpur'),'2026-12-03');
+  }
+});

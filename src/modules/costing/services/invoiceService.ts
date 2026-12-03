@@ -76,6 +76,12 @@ const uploadInvoiceFile = ({
 };
 
 export const invoiceService = {
+  async recordExpenseOnly(invoice: CostingInvoice, workspaceId: string) {
+    if (!functions) throw new Error('Invoice service is unavailable.');
+    const {invoiceExpenseSnapshot}=await import('../../../../functions/invoiceExpenseSnapshot.js');
+    const response=await httpsCallable<{workspaceId:string;invoiceId:string;expected:unknown},{expenseRecord:NonNullable<CostingInvoice['expenseRecord']>;auditId?:string}>(functions,'recordInvoiceExpenseOnly')({workspaceId,invoiceId:invoice.id,expected:invoiceExpenseSnapshot(invoice)});
+    return response.data;
+  },
   async getInvoice(invoiceId?: string): Promise<CostingInvoice | null> {
     if (!db || !invoiceId) return null;
 
@@ -187,6 +193,7 @@ export const invoiceService = {
 
   async deleteInvoice(invoice: CostingInvoice, userId: string): Promise<void> {
     if (!db) throw new Error("We couldn't connect to your workspace. Please refresh the page or try again.");
+    if (invoice.expenseRecord) throw new Error('Recorded expenses must retain their financial history. Archive this invoice instead.');
 
     const deletedAt = new Date().toISOString();
     const auditRef = doc(collection(db, 'invoiceAuditLogs'));

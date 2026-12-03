@@ -68,7 +68,13 @@ export interface CostingInvoiceExtractedData {
   items: CostingInvoiceExtractedItem[];
 }
 
+export interface InvoiceExpenseRecord {
+  version: 1; totalMinor: number; currency: string; supplier: string; invoiceNumber: string; invoiceDate: string; recordedAt: string; recordedBy: string;
+}
+
 export interface CostingInvoice {
+  expenseRecord?: InvoiceExpenseRecord;
+
   id: string;
   fileName: string;
   displayName?: string | null;

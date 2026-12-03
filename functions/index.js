@@ -1,3 +1,4 @@
+import {recordInvoiceExpense} from './invoiceExpense.js';
 import {getPosPromotionCatalog} from './posPromotionCatalog.js';
 import {syncPosHistoryIndex, retryHistoryIndexSync} from './posHistoryIndex.js';
 import { createModeBoundCurlecAdapter, storedCurlecEnvironment } from './curlecEnvironment.js';
@@ -1836,6 +1837,8 @@ const sanitizeInvoiceStorageFileName = fileName => {
   const sanitized = readString(fileName).replace(/[^a-zA-Z0-9._-]/g, '_').slice(-180);
   return sanitized || 'invoice';
 };
+
+export const recordInvoiceExpenseOnly = onCall({region: REGION, invoker: 'public'}, request => recordInvoiceExpense({db,uid:requireAuthenticatedUser(request),input:request.data}));
 
 export const createInvoiceUpload = onCall({
   region: REGION,
