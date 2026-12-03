@@ -1,3 +1,4 @@
+import {prepareCodeTransition} from './storePromotionCodes.js';
 import {HttpsError} from 'firebase-functions/v2/https';
 import {FieldValue,FieldPath} from 'firebase-admin/firestore';
 import {assertOperator} from './externalPosOrders.js';
@@ -31,6 +32,9 @@ export async function managePosOrder({db,uid,input,resolvePaymentLink,now=new Da
   if(order.deletedAt){if(input.action==='delete')return{duplicate:true,orderId:ref.id};throw new HttpsError('failed-precondition','This order has been deleted.');}
   if(input.action==='cancel'&&order.fulfilmentStatus==='Completed')throw new HttpsError('failed-precondition','Completed orders retain their financial completion. Use the existing refund workflow when required, or soft-delete to hide the order.');
   if(input.action==='cancel'&&order.fulfilmentStatus==='Cancelled')return{duplicate:true,orderId:ref.id};
+  const releaseCode=order.promotionCodeSnapshot && order.payment?.status!=='paid'
+    ? await prepareCodeTransition({db,transaction:tx,order:{...order,id:ref.id},nextState:'released',reason:'pos_order_'+input.action,now}) : ()=>{};
+  releaseCode();
   const at=now.toISOString();
   if(input.action==='delete'){
    tx.update(ref,{deletedAt:at,deletedBy:uid,deletionReason:reason,updatedAt:at});

@@ -10,7 +10,7 @@ export default function PromotionCodeSummary({
       className="min-w-0 space-y-0.5 break-words rounded-lg bg-surface-container-low px-3 py-2 text-xs leading-snug"
     >
       <p className="font-bold text-primary">
-        Code {snapshot.code} · {snapshot.percentage}% off eligible products
+        Code {snapshot.code} · {snapshot.discountType === 'fixed' ? `RM${((snapshot.fixedMinor || 0)/100).toFixed(2)} per eligible bundle × ${snapshot.bundleCount || 1}` : `${snapshot.percentage}% off eligible products`}
       </p>
       <p>
         Maximum RM{(snapshot.capMinor / 100).toFixed(2)} · <span className="font-bold text-primary">Discount −RM

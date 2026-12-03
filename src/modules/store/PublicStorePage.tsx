@@ -785,14 +785,14 @@ export default function PublicStorePage({ slug, productSlug, promotionId, groupO
     })
   );
 
-  const promotionCodeBinding=JSON.stringify([slug,cart,pickupDate,deliveryDate,fulfilmentMethod,currentUser?.uid,normalizePromotionCode(promotionCodeInput),groupOrder?.shareCode,data?.products,publicPromotions,malaysiaPromotionDay(new Date())]);
+  const promotionCodeBinding=JSON.stringify([slug,cart,pickupDate,deliveryDate,fulfilmentMethod,lineSchedule,pickupTime,deliveryTime,currentUser?.uid,normalizePromotionCode(promotionCodeInput),groupOrder?.shareCode,data?.products,publicPromotions,malaysiaPromotionDay(new Date())]);
   const appliedPromotionCode=promotionCodePreview?.binding===promotionCodeBinding?promotionCodePreview.snapshot:null;
   const applyPromotionCode=async()=>{
     if(isApplyingCode) return;
     setIsApplyingCode(true);setPromotionCodeMessage('');setPromotionCodePreview(null);
     try {
-      const result=await promotionCodeService.preview(slug,normalizePromotionCode(promotionCodeInput),cart.map(({key,...line})=>line),fulfilmentMethod==='delivery'?deliveryDate:pickupDate,groupOrder?.shareCode);
-      if(result.snapshot.eligibleSubtotalMinor!==Math.round(cartTotal*100)) throw new Error('Product prices changed. Refresh the Store before applying your code.');
+      const result=await promotionCodeService.preview(slug,normalizePromotionCode(promotionCodeInput),cart.map(({key,...line})=>line),fulfilmentMethod==='delivery'?deliveryDate:pickupDate,groupOrder?.shareCode,{fulfilmentMethod,pickupLocationId,pickupDate,pickupTime,fulfilmentMode:deliveryMode,...(checkoutFulfilments?{fulfilments:checkoutFulfilments}:{})});
+      if((result.snapshot.merchandiseSubtotalMinor ?? result.snapshot.eligibleSubtotalMinor)!==Math.round(cartTotal*100)) throw new Error('Product prices changed. Refresh the Store before applying your code.');
       setPromotionCodePreview({binding:promotionCodeBinding,snapshot:result.snapshot});
       checkoutAttemptIdRef.current=crypto.randomUUID();
     } catch(error) {setPromotionCodeMessage((error as Error).message);} finally {setIsApplyingCode(false);}

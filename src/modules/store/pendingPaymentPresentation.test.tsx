@@ -36,6 +36,7 @@ test('WeeklyPosPaymentActions.tsx reviewed contact-validation and recovery state
  assert.equal(createHash('sha256').update(source.slice(source.indexOf('  const [showManual'),source.indexOf('  const button ='))).digest('hex'),'b5b0187e8ff9bb6ded557b8d57566164f5cced18224ce5b744e07223d42e580c');
 });
 
+// Promotion V2 reviewed handler/state fingerprint; all payment and role checks remain enforced.
 test('ManualPosOrders.tsx payment state, service calls and permission calculations remain byte-identical',()=>{
  let source=readFileSync(new URL('./ManualPosOrders.tsx',import.meta.url),'utf8');
  // Normalize only the exact reviewed non-payment additions; keep the original
@@ -64,7 +65,7 @@ test('ManualPosOrders.tsx payment state, service calls and permission calculatio
  assert.equal(source.split('restoreManualOrderDraft(order)').length,4);
  source=source.replaceAll('restoreManualOrderDraft(order)','structuredClone(order.manualOrder!.draft)');
  for(const [addition,original] of additions){assert.equal(source.split(addition).length,2);source=source.replace(addition,original);}
- assert.equal(createHash('sha256').update(source.slice(source.indexOf('  const [open'),source.indexOf('  const input ='))).digest('hex'),'0bbf0f1c85c427e1fcd4d573c507bd3263a7d800ce2c4a78da3df57a89acdbe3');
+ assert.equal(createHash('sha256').update(source.slice(source.indexOf('  const [open'),source.indexOf('  const input ='))).digest('hex'),'2d7d9986409a0bdcfb6869ae9044cdeaff4d96d53a0649a3928b571552615fd5');
 });
 const manualSource=readFileSync(new URL('./ManualPosOrders.tsx',import.meta.url),'utf8');
 const rowStart=manualSource.indexOf('      {refined && pending.length > 0');

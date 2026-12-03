@@ -1,3 +1,4 @@
+import PosPromotionCodeControl,{usePosPromotionCode} from './PosPromotionCodeControl';
 import OrderManagementActions from './OrderManagementActions';
 import { normalizeManualOrderSource, restoreManualOrderDraft, manualOrderPricingKey, savedManualDeliveryFee, manualOrderEditFlags } from '../../../functions/manualPosDraft.js';
 import {usePosPromotions} from './usePosPromotions';
@@ -38,6 +39,7 @@ type Draft = {
   phone: string;
   notes: string;
   lines: Line[];
+  promotionCode?: string;
   manualDiscount?: ManualDiscount;
   deliveryFeeOverride?: { amount: number; reason: string };
 };
@@ -138,13 +140,15 @@ export default function ManualPosOrders({
   const attemptedQuoteKey = useRef('');
   const [quoteClock,setQuoteClock]=useState(Date.now());
   const [feeMode, setFeeMode] = useState<'estimate' | 'manual'>('estimate');
-  const deliveryKey = JSON.stringify({ draft: {...draft,manualDiscount:undefined}, storeId, workspaceId });
+  const deliveryKey = JSON.stringify({ draft: {...draft,manualDiscount:undefined,promotionCode:undefined}, storeId, workspaceId });
   const hasStoreDelivery = draft.lines.some(line => line.method === 'delivery' && line.deliveryArrangement === 'store');
   const usableQuote = currentPosQuote(deliveryQuote, quoteKey, deliveryKey, quoteClock);
   const editingFlags = manualOrderEditFlags(editing);
   const manualSources = ['whatsapp', 'phone', 'walk_in', 'other', ...(editingFlags.posAddOrder || editingFlags.weeklyDayPos ? ['shopeefood'] : [])];
   const retainSavedPricing = Boolean(editing && !deliveryQuote && feeMode === (editing.manualOrder?.draft?.deliveryFeeOverride ? 'manual' : 'estimate')
     && manualOrderPricingKey(draft) === manualOrderPricingKey(editing.manualOrder!.draft));
+  const codeState=usePosPromotionCode(workspaceId,{storeId,workspaceId,slug,source:draft.source,lines:draft.lines,...(draft.manualDiscount?{manualDiscount:draft.manualDiscount}:{}),...editingFlags},draft.promotionCode || '');
+  const appliedCode=retainSavedPricing?editing?.promotionCodeSnapshot || codeState.snapshot:codeState.snapshot;
   const deliveryFee = retainSavedPricing ? savedManualDeliveryFee(editing!) : hasStoreDelivery ? feeMode === 'manual' ? draft.deliveryFeeOverride?.amount : usableQuote?.customerDeliveryFee : 0;
   const quoteDelivery = async () => {
     if (quotationInFlight.current) return;
@@ -300,9 +304,11 @@ export default function ManualPosOrders({
       const input = { ...draft, source: normalizeManualOrderSource(draft.source) }; delete input.deliveryFeeOverride;
       if (!retainSavedPricing && !promotionState.ready) throw new Error(promotionState.error || 'Wait for promotion pricing to load.');
       if (!retainSavedPricing && discountPreview.error) throw new Error(discountPreview.error);
+      if(input.promotionCode?.trim() && !appliedCode)throw new Error('Apply your promotion code to these meals before saving.');
       const result = await storeOrderService.saveManualPosOrder({
         ...input,
         expectedPosPricing:discountPreview.expectation,
+        ...(appliedCode?{promotionCode:appliedCode.code,promotionCodeExpected:{configRevision:appliedCode.configRevision,eligibleSubtotalMinor:appliedCode.eligibleSubtotalMinor,discountMinor:appliedCode.discountMinor}}:{}),
         ...(draft.manualDiscount ? {expectedDiscountMinor:discountPreview.manualAmountMinor} : {}),
         ...(editing?.weeklyDayPos ? {weeklyDayPos:true,expectedSubtotalMinor:preview.totalMinor} : {}),
         ...(hasStoreDelivery && feeMode === "manual" ? { deliveryFeeOverride: draft.deliveryFeeOverride } : {}),
@@ -1165,6 +1171,7 @@ export default function ManualPosOrders({
                   <label>Audit reason / agreed fee reference<input disabled={busy} maxLength={240} value={draft.deliveryFeeOverride?.reason || ''} onChange={e => setDraft({ ...draft, deliveryFeeOverride: { amount: draft.deliveryFeeOverride?.amount ?? NaN, reason: e.target.value } })} /></label>
                 </>}
               </fieldset>}
+              {posFullAccess && <PosPromotionCodeControl code={draft.promotionCode || ''} onChange={promotionCode=>setDraft({...draft,promotionCode})} state={codeState} snapshot={appliedCode} disabled={busy || !!editing?.promotionCodeSnapshot}/>}
               <ManualDiscountControl value={draft.manualDiscount} onChange={manualDiscount=>setDraft({...draft,manualDiscount})} items={preview.rows.map(row=>row.pricingItem)} authorized={posFullAccess && currency==="MYR"} promotions={promotionState.promotions} now={promotionState.now} disabled={busy || !promotionState.ready || preview.totalMinor===null} />
               {!retainSavedPricing && !promotionState.ready && <p role="status">{promotionState.error || "Loading automatic promotion pricing…"}</p>}
               {!retainSavedPricing && discountPreview.error && <p role="alert">{discountPreview.error}</p>}
@@ -1176,7 +1183,7 @@ export default function ManualPosOrders({
                 <span>
                   {retainSavedPricing ? displayMoney(Math.round(editing!.total * 100)) : preview.totalMinor === null
                     ? "Complete item options"
-                    : deliveryFee === undefined || !Number.isFinite(deliveryFee) ? "Complete delivery fee" : displayMoney(preview.totalMinor - discountPreview.amountMinor + Math.round(deliveryFee * 100))}
+                    : deliveryFee === undefined || !Number.isFinite(deliveryFee) ? "Complete delivery fee" : displayMoney((appliedCode?.finalMerchandiseMinor ?? (preview.totalMinor - discountPreview.amountMinor)) + Math.round(deliveryFee * 100))}
                 </span>
               </div>
               <details className="manual-pricing-guidance"><summary>Pricing &amp; payment guidance</summary>
@@ -1196,7 +1203,7 @@ export default function ManualPosOrders({
             <div className="manual-actions">
               <button
                 disabled={
-                  busy || (!retainSavedPricing && (!promotionState.ready || Boolean(discountPreview.error))) ||
+                  busy || (Boolean(draft.promotionCode?.trim()) && !appliedCode) || (!retainSavedPricing && (!promotionState.ready || Boolean(discountPreview.error))) ||
                   !slug ||
                   !draft.lines.length ||
                   !draft.customerName.trim() ||

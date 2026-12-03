@@ -1,6 +1,10 @@
 # Promotion Code V2 — isolated Beta development
 
-Status: started; audited scope and acceptance fixtures only. Not implemented, validated or deployed as a feature yet.
+Status: implemented for consolidated Beta integration; authenticated Beta acceptance and protected release pending.
+
+Local validation: 797 Functions regressions, 560 store frontend/model regressions, 19 pricing regressions and 3 management/reservation lifecycle tests passed. Exact source fingerprints were advanced only for reviewed Promotion V2 additions; existing role/payment/delivery behavior remains covered.
+
+Operational restriction: an unpaid order with a reserved code retains its saved price for customer/remark edits. Changing its cart/code requires cancelling the unpaid reservation and creating a new draft; it is never silently repriced. Manager cannot delete or restore codes; restored codes stay inactive.
 Base: 0887a1d18e56f6cb384d4aab1f8841722d468fb6, verified on Beta and Production after protected Production release 47086237807. Retained pre-ticket rollback: bbf0ae4a691f5248973fda8f9eeea85280d368d3.
 Branch: feat/promotion-code-v2. Do not mix changes back into the exact Customer Ticket V2 release. Promotion Code V2 is Beta-only until separately approved for Production.
 

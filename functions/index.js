@@ -13,7 +13,7 @@ import { dispatchCompatibilityProject, retiredDispatchHttp, inertDispatchEvent }
 import { managePromotionCodes, verifiedPromotionMember } from './storePromotionCodes.js';
 import { previewStorePromotionCode, expirePromotionCodeReservations } from './storePromotionCodeCheckout.js';
 import { previewMerchantDelivery, confirmMerchantDelivery, reconcileMerchantDelivery } from './storeManualDelivery.js';
-import { saveManualPosOrder, confirmManualPosPayment, buildManualOrder, manualDeliveryInput } from './manualPosOrders.js';
+import { saveManualPosOrder, confirmManualPosPayment, buildManualOrder, manualDeliveryInput, previewManualPromotionCode } from './manualPosOrders.js';
 import { recordStoreCustomerReminder as recordCustomerReminder } from './storeFulfilment.js';
 import { createRecipePipelineService } from './recipePipelineService.js';
 import { GoogleGenAI, Type } from '@google/genai';
@@ -2682,7 +2682,7 @@ export const previewStoreLalamoveDelivery = onCall({ region: REGION, secrets: [l
 export const reconcileStoreLalamoveDelivery = onCall({ region: REGION, secrets: [lalamoveApiKey, lalamoveApiSecret], timeoutSeconds: 30, memory: '256MiB' }, async request => reconcileMerchantDelivery({ db, provider: createRuntimeLalamoveProvider(), uid: request.auth?.uid, orderId: request.data?.orderId, fulfilmentId: request.data?.fulfilmentId, providerOrderId: request.data?.providerOrderId }));
 
 
-export const manageStorePromotionCodes = onCall({region:REGION,timeoutSeconds:30}, async request => managePromotionCodes({db,uid:request.auth?.uid,input:request.data}));
+export const manageStorePromotionCodes = onCall({region:REGION,timeoutSeconds:30}, async request => request.data?.action === 'preview_pos' ? previewManualPromotionCode({db,uid:request.auth?.uid,input:request.data}) : managePromotionCodes({db,uid:request.auth?.uid,input:request.data}));
 export const previewPublicStorePromotionCode = onCall({region:REGION,invoker:'public',timeoutSeconds:30}, async request => {
   try {return await previewStorePromotionCode({db,slug:request.data?.slug,draft:request.data?.order,memberUid:verifiedPromotionMember(request.auth)});}
   catch(error) {if(error instanceof HttpsError) throw error;throw toStorePaymentError(error);}

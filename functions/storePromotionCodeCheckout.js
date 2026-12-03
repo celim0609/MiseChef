@@ -1,10 +1,11 @@
+import { buildOrderFulfilments } from './storeOrderFulfilments.js';
 import { assertCurlecEnvironment } from './curlecEnvironment.js';
 import { HttpsError } from "firebase-functions/v2/https";
 import {
   loadStoreCheckoutData,
   reconcileStorePayment,
 } from "./storePayments.js";
-import { buildOrderItems } from "./storePaymentsCore.js";
+import { buildOrderItems, getValidPickupDates, getPickupTimeSlots } from "./storePaymentsCore.js";
 import { calculatePromotionPricing } from "./storePromotionPricing.js";
 import { pricePromotionCode } from "./promotionCodePricing.js";
 import {
@@ -31,6 +32,7 @@ export const previewStorePromotionCode = async ({
     )
   )
     throw new HttpsError("failed-precondition", "Review your cart quantities.");
+  const scheduled = draft?.fulfilments ? buildOrderFulfilments({store:checkout.store,products:checkout.products,draft,getDates:getValidPickupDates,getTimes:getPickupTimeSlots,now}) : null;
   const items = buildOrderItems(
     draft.selections,
     checkout.products,
@@ -54,7 +56,7 @@ export const previewStorePromotionCode = async ({
         "Promotion code: Enter a code.",
       );
     const pricing = pricePromotionCode({
-      items,
+      items, products:checkout.products, sets:checkout.sets, fulfilments:scheduled?.fulfilments,weeklyPlanSnapshot:scheduled?.weeklyPlanSnapshot,
       pricing: calculatePromotionPricing({
         items,
         promotions: checkout.promotions,
@@ -97,6 +99,12 @@ export const expirePromotionCodeReservations = async ({
       const order = { id: orderSnapshot.id, ...orderSnapshot.data() };
       if (!order.promotionCodeSnapshot)
         throw new Error("Missing code snapshot.");
+      if(order.manualOrder){
+        // Manual POS reservations wait for explicit received-payment or safe
+        // order cancellation. Link closure alone must not free a priced coupon.
+        await document.ref.update({nextCheckAt:new Date(now.getTime()+86400000).toISOString(),lastCheckedAt:now.toISOString()});
+        results.push({orderId:order.id,status:'awaiting_pos_confirmation'});continue;
+      }
       const adapter = resolveAdapter(order);
       const payment = await adapter.expirePromotionPayment({
         order,

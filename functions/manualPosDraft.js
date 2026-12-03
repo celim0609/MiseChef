@@ -10,7 +10,7 @@ export function restoreManualOrderDraft(order) {
 const ordered = value => Array.isArray(value) ? value.map(ordered)
   : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().filter(key => value[key] !== undefined).map(key => [key, ordered(value[key])])) : value;
 export const manualOrderPricingKey = draft => JSON.stringify(ordered({ lines: draft.lines,
-  manualDiscount: draft.manualDiscount ?? null, deliveryFeeOverride: draft.deliveryFeeOverride ?? null }));
+  promotionCode: draft.promotionCode || null, manualDiscount: draft.manualDiscount ?? null, deliveryFeeOverride: draft.deliveryFeeOverride ?? null }));
 export const savedManualDeliveryFee = order => {
   const fee = order.totals?.deliveryFee ?? order.deliveryPricingSnapshot?.customerDeliveryFee ?? order.posDeliveryPricing?.customerDeliveryFee;
   return typeof fee === 'number' && Number.isFinite(fee) && fee >= 0 ? fee : undefined;

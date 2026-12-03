@@ -408,7 +408,7 @@ export const reconcileStorePayment = async ({ db, payment }) => {
       ]);
     }
 
-    const codeTerminal = paymentStatus === PAYMENT_STATUS.paid || paymentStatus === PAYMENT_STATUS.cancelled && payment.promotionTerminal === true;
+    const codeTerminal = paymentStatus === PAYMENT_STATUS.paid || paymentStatus === PAYMENT_STATUS.cancelled && payment.promotionTerminal === true && !order.manualOrder;
     const writeCodeTransition = codeTerminal ? await prepareCodeTransition({db,transaction,order:{...order,id:orderId},nextState:paymentStatus === PAYMENT_STATUS.paid ? 'committed' : 'released',reason:paymentStatus,paidAt:payment.paidAt}) : ()=>{};
     writeCodeTransition();
     transaction.update(orderReference, update);

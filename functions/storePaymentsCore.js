@@ -477,7 +477,7 @@ export const buildPendingOrder = ({
   // recomputed exclusively from current server catalogue data.
   if (draft.promotionCode && !promotionCodeConfig) promotionCodeError('This code must be validated by the server.');
   const automaticPricing = calculatePromotionPricing({ items, promotions, now, excluded: Boolean(groupOrder) });
-  const promotionPricing = draft.promotionCode ? pricePromotionCode({items, pricing:automaticPricing, config:promotionCodeConfig, memberUid:customerUid, now, currency:region.currency, groupOrder:Boolean(groupOrder)}) : automaticPricing;
+  const promotionPricing = draft.promotionCode ? pricePromotionCode({items, pricing:automaticPricing, config:promotionCodeConfig, memberUid:customerUid, now, currency:region.currency, groupOrder:Boolean(groupOrder),products,sets,fulfilments:scheduled?.fulfilments}) : automaticPricing;
   const { merchandiseSubtotal, discountTotal, discountedMerchandiseTotal, promotionSnapshot } = promotionPricing;
   const providerDeliveryFee = draft.deliverySnapshot ? roundMoney(Math.max(0, readNumber(draft.deliverySnapshot.quote?.fee))) : 0;
   const subsidy = store.delivery?.subsidy || {};

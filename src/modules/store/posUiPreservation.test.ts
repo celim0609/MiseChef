@@ -33,6 +33,8 @@ const paymentRecoveryUpdates: Record<string,string> = { 'functions/index.js': '0
 const pendingEditUpdates: Record<string,string> = { 'functions/manualPosOrders.js': '37b0e818f3e7cc1cf1f675694616f8f2e818ee3557b4388433216463adcfd082' };
 // Reviewed stabilization exception: saved trip/date/time matching in read-only financial projections.
 const stabilizationProjectionUpdates: Record<string,string> = {'src/modules/business/dailySalesProjection.ts':'6b94f74e948959c5a86fa0784647cf5f02240e8d5e258568c725daf0620c7b9d'};
+// Reviewed Promotion V2 integration; all other pins stay unchanged.
+const promotionV2Updates: Record<string,string> = {"functions/manualPosOrders.js": "f95292235d1bb16a4129b423742a7cddd240bfb574d3377c8a43b4a88a65c98f", "functions/externalPosOrders.js": "00e8d7dab2e376a1f362d1e76cc6d3ca6b7ffc5b7c1e964e6bc0146f3a6a2b6e", "functions/storePayments.js": "3f708836ef83d6b8e68e1e3548b081a9f22d3de9f142795776e6c3918fc5c06d", "functions/storePaymentsCore.js": "14f2c063978e053a8148261a77f7ef986b7b9b39ae3c14627ccf891fe94c50fd", "functions/index.js": "741d36471c570d27ea7a727caef1b840fbc8ff272732abd65793690c6bab5b40"};
 test('POS UI refinement preserves accepted financial, delivery, permissions, date and history code bytes',()=>{
- for(const [file,hash] of Object.entries(pins))assert.equal(createHash('sha256').update(readFileSync(new URL('../../../'+file,import.meta.url))).digest('hex'),stabilizationProjectionUpdates[file] || paymentRecoveryUpdates[file] || pendingEditUpdates[file] || curlecSecretScopeUpdates[file] || approvedTripHotfixUpdates[file] || hash,file);
+ for(const [file,hash] of Object.entries(pins))assert.equal(createHash('sha256').update(readFileSync(new URL('../../../'+file,import.meta.url))).digest('hex'),promotionV2Updates[file] || stabilizationProjectionUpdates[file] || paymentRecoveryUpdates[file] || pendingEditUpdates[file] || curlecSecretScopeUpdates[file] || approvedTripHotfixUpdates[file] || hash,file);
 });

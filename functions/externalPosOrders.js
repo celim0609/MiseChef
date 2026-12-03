@@ -1,3 +1,5 @@
+import {pricePromotionCode} from './promotionCodePricing.js';
+import {readCheckoutCode,writeCommittedPosCode,assertPromotionCodeExpected} from './storePromotionCodes.js';
 import { calculatePosPricing, assertPosPricingExpected } from './storePromotionPricing.js';
 import { hasHistoricalPosDate, posStoreDate, validateHistoricalPosCart } from './posWeeklyDay.js';
 import { resolvePosDeliveryCharge } from './posDeliveryQuotes.js';
@@ -72,7 +74,7 @@ export const createExternalPosOrder = async ({ db, uid, input, deliveryProvider,
   if (readString(checkout.store.workspaceId) !== workspaceId || (readString(checkout.store.id) || workspaceId) !== storeId) throw new HttpsError('permission-denied', 'This Store does not match the active Workspace.');
   const idempotencyReference = !historical && externalOrderNumber ? db.collection('storeExternalOrderReferences').doc(idempotencyId({ storeId, source, externalOrderNumber })) : null;
   const requestReference = requestId ? db.collection('storeExternalOrderReferences').doc(createHash('sha256').update(`${storeId}:${uid}:${requestId}`).digest('hex')) : null;
-  const fingerprint = createHash('sha256').update(JSON.stringify({source,externalOrderNumber,paymentLabel,...(historical ? {historicalReason:readString(input.historicalReason),expectedSubtotalMinor:input.expectedSubtotalMinor} : {}),customerName:readString(input.customerName),phone,notes:readString(input.notes),manualDiscount:input.manualDiscount,expectedDiscountMinor:input.expectedDiscountMinor,expectedPosPricing:input.expectedPosPricing,selections:input.selections,lineSchedules:input.lineSchedules,pickupLocationId:input.pickupLocationId,fulfilmentMethod:input.fulfilmentMethod,deliveryAddress:input.deliveryAddress,fulfilmentDate:input.fulfilmentDate,fulfilmentTime:input.fulfilmentTime,destination:input.destination,deliveryDestinations:input.deliveryDestinations,posDeliveryQuoteId:input.posDeliveryQuoteId,deliveryFeeOverride:input.deliveryFeeOverride})).digest('hex');
+  const fingerprint = createHash('sha256').update(JSON.stringify({source,externalOrderNumber,paymentLabel,...(historical ? {historicalReason:readString(input.historicalReason),expectedSubtotalMinor:input.expectedSubtotalMinor} : {}),customerName:readString(input.customerName),phone,notes:readString(input.notes),promotionCode:input.promotionCode,promotionCodeExpected:input.promotionCodeExpected,manualDiscount:input.manualDiscount,expectedDiscountMinor:input.expectedDiscountMinor,expectedPosPricing:input.expectedPosPricing,selections:input.selections,lineSchedules:input.lineSchedules,pickupLocationId:input.pickupLocationId,fulfilmentMethod:input.fulfilmentMethod,deliveryAddress:input.deliveryAddress,fulfilmentDate:input.fulfilmentDate,fulfilmentTime:input.fulfilmentTime,destination:input.destination,deliveryDestinations:input.deliveryDestinations,posDeliveryQuoteId:input.posDeliveryQuoteId,deliveryFeeOverride:input.deliveryFeeOverride})).digest('hex');
   const orderReference = db.collection(historical ? 'storeHistoricalWeeklyOrders' : 'storeOrders').doc();
   const commit = () => db.runTransaction(async transaction => {
     const currentPosFullAccess = await assertOperator({ db, uid, workspaceId, posFullAccess: true, transaction });
@@ -123,6 +125,14 @@ export const createExternalPosOrder = async ({ db, uid, input, deliveryProvider,
       discountPricing = calculatePosPricing({items:items,promotions:(checkout.promotions || []).filter(p=>p.storeId===storeId && p.workspaceId===workspaceId),discount:input.manualDiscount,authorized:currentPosFullAccess,uid,currency:checkout.store.currency || 'MYR',now,excluded:historical});
       assertPosPricingExpected(input,discountPricing);
     } catch(error) { throw externalError(error.message); }
+    let codeReservation=null;
+    if(input.promotionCode){
+      if(historical || source==='shopeefood')throw externalError('Promotion codes cannot change historical or platform-paid orders.');
+      if(!currentPosFullAccess)throw new HttpsError('permission-denied','Only Owner or Manager can apply POS promotion codes.');
+      codeReservation=await readCheckoutCode({db,transaction,storeId,code:input.promotionCode,memberUid:'',now,currency:checkout.store.currency,orderId:orderReference.id});
+      discountPricing=pricePromotionCode({items,pricing:discountPricing,config:codeReservation.config,memberUid:'',now,currency:checkout.store.currency,products:checkout.products,sets:checkout.sets,fulfilments:built.fulfilments});
+      assertPromotionCodeExpected(input.promotionCodeExpected,discountPricing.promotionCodeSnapshot);
+    }
     const charge = await resolvePosDeliveryCharge({ db, transaction, input, checkout, built, uid, fullAccess: currentPosFullAccess, now: new Date(Math.max(now.getTime(), Date.now())) });
     if (charge.snapshot) {
       built.posDeliveryPricing = charge.snapshot;
@@ -167,6 +177,7 @@ export const createExternalPosOrder = async ({ db, uid, input, deliveryProvider,
     const paymentMethodName = paymentLabel === 'shopeefood_platform_paid' ? 'ShopeeFood / Platform Paid' : paymentLabel === 'walk_in_paid' ? 'Walk-in / Paid' : source === 'whatsapp' ? 'WhatsApp / Paid' : 'Other / Paid';
     const order = { id: orderReference.id, orderNumber: reference.orderNumber, pickupCode: reference.pickupCode, storeId, workspaceId, orderSource: 'pos', externalOrder: { source, ...(externalOrderNumber ? { externalOrderNumber } : {}) }, storeName: readString(checkout.store.name), currency: readString(checkout.store.currency), paymentMethodId: paymentLabel, paymentMethodName, customerName: readString(input.customerName, source === 'walk_in' ? 'Walk-in customer' : 'Customer'), phone, fulfilmentMethod: 'pickup', notes: readString(input.notes), ...built, itemCount: items.reduce((sum, item) => sum + item.quantity, 0), totals: { merchandiseSubtotal, discountTotal: discountPricing.discountTotal, automaticDiscountTotal:discountPricing.automaticDiscountTotal, manualDiscountTotal:discountPricing.manualDiscountTotal, discountedMerchandiseTotal: discountPricing.discountedMerchandiseTotal, deliveryFee: charge.fee, grandTotal: total, currency: readString(checkout.store.currency) }, total, status: 'Paid externally', fulfilmentStatus: 'New', fulfilmentUpdatedAt: null, fulfilmentUpdatedBy: '', payment: { provider: 'external', providerMode: 'platform_handled', status: 'paid', amountMinor: Math.round(total * 100), currency: readString(checkout.store.currency), providerPaymentId: '', providerTransactionId: '', providerPaymentMethod: paymentLabel, failureCode: '', refundStatus: 'none', refundedAmountMinor: 0, refundFailureCode: '', createdAt, updatedAt: createdAt }, createdAt, updatedAt: createdAt };
     order.promotionSnapshot = discountPricing.promotionSnapshot;
+    if(codeReservation){order.promotionCodeSnapshot=discountPricing.promotionCodeSnapshot;writeCommittedPosCode(transaction,codeReservation,discountPricing.promotionCodeSnapshot);}
     if (discountPricing.manualDiscountSnapshot) Object.assign(order, {manualDiscountSnapshot:{...discountPricing.manualDiscountSnapshot,finalTotal:total}, promotionSnapshot:discountPricing.promotionSnapshot});
     const reservation = db.collection('stores').doc(storeId).collection('orderNumberReservations').doc(`${reference.businessDateKey}_${reference.pickupCode}`);
     transaction.create(reservation, { orderId: orderReference.id, orderNumber: reference.orderNumber, pickupCode: reference.pickupCode, createdAt: FieldValue.serverTimestamp() });

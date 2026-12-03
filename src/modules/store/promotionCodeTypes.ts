@@ -1,4 +1,16 @@
 export interface PromotionCodeConfig {
+  version?: 2;
+  discountType?: 'fixed' | 'percentage';
+  fixedMinor?: number;
+  minimumSubtotalMinor?: number;
+  minimumQuantity?: number;
+  productIds?: string[];
+  categories?: string[];
+  requiredDates?: string[];
+  repeatPerBundle?: boolean;
+  allowAutomaticStacking?: boolean;
+  excludeAddOns?: boolean;
+  deletedAt?: string | null;
   id: string;
   storeId: string;
   code: string;
@@ -26,7 +38,13 @@ export interface PromotionCodeSnapshot {
   totalLimit: number | null;
   businessDate: string;
   resetTimeZone: string;
-  conflictPolicy: "A";
+  discountType?: 'fixed' | 'percentage';
+  fixedMinor?: number;
+  eligibleQuantity?: number;
+  bundleCount?: number;
+  requiredDates?: string[];
+  conflictPolicy: "A" | 'configured';
+  merchandiseSubtotalMinor?: number;
   eligibleSubtotalMinor: number;
   uncappedDiscountMinor: number;
   discountMinor: number;

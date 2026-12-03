@@ -30,25 +30,30 @@ export const promotionCodeService = {
       action: "disable",
       id,
     }),
+  action: (workspaceId: string, id: string, action: 'activate' | 'disable' | 'delete' | 'restore') =>
+    call<{code:PromotionCodeConfig}>('manageStorePromotionCodes',{workspaceId,id,action,...(action==='delete'?{confirmed:true}:{})}),
+  duplicate: (workspaceId: string, id: string, code: string) => call<{code:PromotionCodeConfig}>('manageStorePromotionCodes',{workspaceId,id,code,action:'duplicate'}),
   history: (workspaceId: string, id: string) =>
     call<{ redemptions: CodeRedemption[] }>("manageStorePromotionCodes", {
       workspaceId,
       action: "history",
       id,
     }),
+  previewPos: (workspaceId:string,order:Record<string,unknown>,code:string)=>call<{snapshot:PromotionCodeSnapshot}>('manageStorePromotionCodes',{workspaceId,order,code,action:'preview_pos'}),
   preview: (
     slug: string,
     promotionCode: string,
     selections: CartSelection[],
     serviceDate: string,
     groupShareCode?: string,
+    schedule?: Record<string, unknown>,
   ) =>
     call<{ snapshot: PromotionCodeSnapshot }>(
       "previewPublicStorePromotionCode",
       {
         slug,
         order: {
-          promotionCode,
+          ...schedule, promotionCode,
           selections,
           serviceDate,
           ...(groupShareCode ? { groupShareCode } : {}),

@@ -1559,7 +1559,7 @@ export default function StorePage({
         </section>
       )}
 
-      {activeView === 'promotions' && <StorePromotionCodesPanel workspaceId={workspace.id} canManage={permissions.manageStoreSettings} />}
+      {activeView === 'promotions' && <StorePromotionCodesPanel workspaceId={workspace.id} canManage={permissions.manageStoreSettings} canDelete={workspaceRole === 'Owner'} products={products} />}
       {activeView === 'promotions' && <StorePromotionsPanel workspaceId={workspace.id} userId={currentUser.uid} storeSlug={store?.slug || ''} storeName={store?.name || ''} products={products} canManage={permissions.manageStoreSettings} />}
 
       {activeView === 'sets' && (

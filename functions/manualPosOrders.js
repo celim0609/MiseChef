@@ -1,3 +1,5 @@
+import { pricePromotionCode, normalizePromotionCode } from './promotionCodePricing.js';
+import {readCheckoutCode,writeCodeReservation,prepareCodeTransition,assertPromotionCodeExpected} from './storePromotionCodes.js';
 import { normalizeManualOrderSource, manualOrderPricingKey } from './manualPosDraft.js';
 import { deliveryTripIdentity, mergeDeliveryTripTime, DELIVERY_TRIP_VERSION } from './deliveryTripIdentity.js';
 import { calculatePosPricing, assertPosPricingExpected } from './storePromotionPricing.js';
@@ -362,7 +364,6 @@ export async function saveManualPosOrder({
         previous.fulfilmentStatus !== "New")
     )
       fail("Only pending manual orders can be edited.");
-    if (previous?.promotionCodeSnapshot) fail('Preserve the existing promotion code through its original workflow.');
     if (previous?.manualOrder?.posAddOrder && input.posAddOrder !== true) fail('Reload this Add Order draft before editing.');
     if (previous && Boolean(previous.weeklyDayPos) !== (input.weeklyDayPos === true)) fail('Reload this Weekly POS draft before editing.');
     if (previous?.weeklyPosLink || (previous && previous.payment.provider !== 'manual_pos')) fail('Cancel any payment link before editing this pending order.');
@@ -400,6 +401,13 @@ export async function saveManualPosOrder({
       discountPricing = calculatePosPricing({items:built.items,promotions:(checkout.promotions || []).filter(p=>p.storeId===storeId && p.workspaceId===workspaceId),discount:input.manualDiscount,authorized:transactionPosFullAccess,uid,currency:checkout.store.currency || 'MYR',now,excluded:false});
       assertPosPricingExpected(input,discountPricing);
     } catch(error) { fail(error.message); }
+    let codeReservation=null;
+    if(input.promotionCode){
+      if(!transactionPosFullAccess)throw new HttpsError('permission-denied','Only Owner or Manager can apply POS promotion codes.');
+      codeReservation=await readCheckoutCode({db,transaction:tx,storeId,code:input.promotionCode,memberUid:'',now,currency:checkout.store.currency,orderId:orderRef.id});
+      discountPricing=pricePromotionCode({items:built.items,pricing:discountPricing,config:codeReservation.config,memberUid:'',now,currency:checkout.store.currency,products:checkout.products,sets:checkout.sets,fulfilments:built.fulfilments});
+      assertPromotionCodeExpected(input.promotionCodeExpected,discountPricing.promotionCodeSnapshot);
+    }
     const deliveryInput = manualDeliveryInput(input, checkout.products);
     const delivery = await resolvePosDeliveryCharge({ db, transaction: tx, input: deliveryInput, checkout, built, uid, fullAccess: transactionPosFullAccess, now: new Date(Math.max(now.getTime(), Date.now())) });
     const grandTotal = money(discountPricing.discountedMerchandiseTotal + delivery.fee);
@@ -440,6 +448,7 @@ export async function saveManualPosOrder({
       total: grandTotal,
       ...(discountPricing.manualDiscountSnapshot ? {manualDiscountSnapshot:{...discountPricing.manualDiscountSnapshot,finalTotal:grandTotal},} : previous?.manualDiscountSnapshot ? {manualDiscountSnapshot:FieldValue.delete()} : {}),
       promotionSnapshot:discountPricing.promotionSnapshot,
+      ...(discountPricing.promotionCodeSnapshot ? {promotionCodeSnapshot:discountPricing.promotionCodeSnapshot} : {}),
       ...(delivery.snapshot ? { deliveryPricingSnapshot: delivery.snapshot } : previous?.deliveryPricingSnapshot ? { deliveryPricingSnapshot: FieldValue.delete() } : {}),
       id: orderRef.id,
       storeId,
@@ -461,6 +470,7 @@ export async function saveManualPosOrder({
           phone: built.phone,
           notes: built.notes,
           lines: input.lines,
+          ...(input.promotionCode ? {promotionCode:normalizePromotionCode(input.promotionCode)} : {}),
           ...(input.manualDiscount ? {manualDiscount:input.manualDiscount} : {}),
           ...(input.deliveryFeeOverride ? { deliveryFeeOverride: input.deliveryFeeOverride } : {}),
         },
@@ -504,6 +514,7 @@ export async function saveManualPosOrder({
       createdAt: previous?.createdAt || at,
       updatedAt: at,
     };
+    if(codeReservation)writeCodeReservation(tx,codeReservation,discountPricing.promotionCodeSnapshot);
     if (previous) tx.update(orderRef, order);
     else {
       tx.create(orderRef, order);
@@ -619,6 +630,8 @@ export async function confirmManualPosPayment({
         fail('Past fulfilments use the historical audit workflow.');
     }
     const reference = text(input.reference, 120, true);
+    const writeCode=await prepareCodeTransition({db,transaction:tx,order:{...order,id:ref.id},nextState:'committed',reason:'pos_manual_payment_received',now,paidAt:now.toISOString()});
+    writeCode();
     tx.update(ref, {
       "payment.status": "paid",
       "payment.updatedAt": now.toISOString(),
@@ -646,5 +659,22 @@ export async function confirmManualPosPayment({
       },
     );
     return { orderId: ref.id, duplicate: false };
+  });
+}
+
+export async function previewManualPromotionCode({db,uid,input,now=new Date()}) {
+  const draft=input?.order || {};
+  const allowed=await assertOperator({db,uid,workspaceId:input?.workspaceId,posFullAccess:true});
+  if(!allowed)throw new HttpsError('permission-denied','Only Owner or Manager can apply POS promotion codes.');
+  const checkout=await loadStoreCheckoutData(db,draft.slug,{includeUnavailable:true});
+  if(checkout.store.workspaceId!==input.workspaceId || (checkout.store.id||checkout.store.workspaceId)!==draft.storeId)throw new HttpsError('permission-denied','Store ownership mismatch.');
+  const built=buildManualOrder({...draft,customerName:'Promotion preview'},checkout,now,{owner:true});
+  return db.runTransaction(async tx=>{
+    const permitted=await assertOperator({db,uid,workspaceId:input.workspaceId,posFullAccess:true,transaction:tx});
+    if(!permitted)throw new HttpsError('permission-denied','Store management access changed.');
+    const code=await readCheckoutCode({db,transaction:tx,storeId:checkout.store.id,code:input.code,memberUid:'',now,currency:checkout.store.currency});
+    if(!code)fail('Enter a promotion code.');
+    const pricing=calculatePosPricing({items:built.items,promotions:checkout.promotions||[],discount:draft.manualDiscount,authorized:true,uid,currency:checkout.store.currency,now});
+    return {snapshot:pricePromotionCode({items:built.items,pricing,config:code.config,memberUid:'',now,currency:checkout.store.currency,products:checkout.products,sets:checkout.sets,fulfilments:built.fulfilments}).promotionCodeSnapshot};
   });
 }
