@@ -1,4 +1,4 @@
-import { collection, doc, getDoc, getDocs, query, where, writeBatch } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, limit, query, where, writeBatch } from 'firebase/firestore';
 import { db } from '../../../firebase';
 import type { CostingIngredient, CostingIngredientPriceHistory, CostingInvoice } from '../types';
 import { costIntelligenceService, type IngredientCostChange } from './costIntelligenceService';
@@ -41,11 +41,14 @@ const loadPriceHistoryForIngredient = async (ingredientId: string, workspaceId: 
   } as CostingIngredientPriceHistory));
 };
 
-const loadIngredient = async (ingredientId: string) => {
+const loadIngredient = async (ingredientId: string, workspaceId: string) => {
   if (!db) return null;
 
-  const snapshot = await getDoc(doc(db, 'ingredients', ingredientId));
-  return snapshot.exists() ? { id: snapshot.id, ...snapshot.data() } as CostingIngredient : null;
+  // A workspace-bounded query can safely return no ingredient. A direct get
+  // of a deleted document has no workspace for Rules to authorize.
+  const snapshot = await getDocs(query(collection(db, 'ingredients'), where('workspaceId', '==', workspaceId), where('id', '==', ingredientId), limit(1)));
+  const ingredient = snapshot.docs[0];
+  return ingredient ? { id: ingredient.id, ...ingredient.data() } as CostingIngredient : null;
 };
 
 export const invoiceLifecycleService = {
@@ -97,7 +100,7 @@ export const invoiceLifecycleService = {
         continue;
       }
 
-      const ingredient = await loadIngredient(record.ingredientId);
+      const ingredient = await loadIngredient(record.ingredientId, workspaceId);
       const allHistoryForIngredient = await loadPriceHistoryForIngredient(record.ingredientId, workspaceId);
       if (ingredient && ingredient.workspaceId !== workspaceId) throw new Error('Ingredient is outside the invoice Workspace.');
       const otherHistory = allHistoryForIngredient.filter(item => item.invoiceId !== invoice.id && item.rollbackStatus !== 'RolledBack');
