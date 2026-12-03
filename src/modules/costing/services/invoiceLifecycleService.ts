@@ -17,10 +17,10 @@ const removeUndefinedFields = <T,>(value: T): T => {
   return value;
 };
 
-const loadPriceHistoryForInvoice = async (invoiceId: string) => {
+const loadPriceHistoryForInvoice = async (invoiceId: string, workspaceId: string) => {
   if (!db) return [];
 
-  const historyQuery = query(collection(db, 'ingredientPriceHistory'), where('invoiceId', '==', invoiceId));
+  const historyQuery = query(collection(db, 'ingredientPriceHistory'), where('workspaceId', '==', workspaceId), where('invoiceId', '==', invoiceId));
   const snapshot = await getDocs(historyQuery);
 
   return snapshot.docs.map(historyDoc => ({
@@ -29,10 +29,10 @@ const loadPriceHistoryForInvoice = async (invoiceId: string) => {
   } as CostingIngredientPriceHistory));
 };
 
-const loadPriceHistoryForIngredient = async (ingredientId: string) => {
+const loadPriceHistoryForIngredient = async (ingredientId: string, workspaceId: string) => {
   if (!db) return [];
 
-  const historyQuery = query(collection(db, 'ingredientPriceHistory'), where('ingredientId', '==', ingredientId));
+  const historyQuery = query(collection(db, 'ingredientPriceHistory'), where('workspaceId', '==', workspaceId), where('ingredientId', '==', ingredientId));
   const snapshot = await getDocs(historyQuery);
 
   return snapshot.docs.map(historyDoc => ({
@@ -49,8 +49,11 @@ const loadIngredient = async (ingredientId: string) => {
 };
 
 export const invoiceLifecycleService = {
-  async getImportImpact(invoiceId: string) {
-    const history = await loadPriceHistoryForInvoice(invoiceId);
+  async getImportImpact(invoiceId: string, workspaceId: string) {
+    if (!db || !workspaceId) throw new Error('Choose an active invoice Workspace.');
+    const saved = await getDoc(doc(db, 'invoices', invoiceId));
+    if (!saved.exists() || saved.data().workspaceId !== workspaceId) throw new Error('This invoice does not belong to the active Workspace.');
+    const history = await loadPriceHistoryForInvoice(invoiceId, workspaceId);
     const appliedHistory = history.filter(record => record.priceApplied !== false);
     const newIngredientCount = appliedHistory.filter(record => record.previousCost === null).length;
     const updatedIngredientCount = appliedHistory.length - newIngredientCount;
@@ -68,7 +71,12 @@ export const invoiceLifecycleService = {
       throw new Error('Only imported invoices can be rolled back.');
     }
 
-    const history = await loadPriceHistoryForInvoice(invoice.id);
+    if (!workspaceId || invoice.workspaceId !== workspaceId) throw new Error('This invoice does not belong to the active Workspace.');
+    const saved = await getDoc(doc(db, 'invoices', invoice.id));
+    if (!saved.exists() || saved.data().workspaceId !== workspaceId || saved.data().processingStatus !== 'Imported') {
+      throw new Error('The invoice changed. Reload it before rolling back ingredients.');
+    }
+    const history = await loadPriceHistoryForInvoice(invoice.id, workspaceId);
     if (history.length === 0) {
       throw new Error('No price history records were found for this invoice.');
     }
@@ -90,7 +98,8 @@ export const invoiceLifecycleService = {
       }
 
       const ingredient = await loadIngredient(record.ingredientId);
-      const allHistoryForIngredient = await loadPriceHistoryForIngredient(record.ingredientId);
+      const allHistoryForIngredient = await loadPriceHistoryForIngredient(record.ingredientId, workspaceId);
+      if (ingredient && ingredient.workspaceId !== workspaceId) throw new Error('Ingredient is outside the invoice Workspace.');
       const otherHistory = allHistoryForIngredient.filter(item => item.invoiceId !== invoice.id && item.rollbackStatus !== 'RolledBack');
       const wasCreatedByThisInvoice = record.previousCost === null;
 

@@ -338,7 +338,7 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
     setReviewMessage('');
 
     try {
-      const impact = await invoiceLifecycleService.getImportImpact(invoice.id);
+      const impact = await invoiceLifecycleService.getImportImpact(invoice.id, workspaceId || userId);
       const confirmed = window.confirm([
         'Rollback this imported invoice?',
         '',
@@ -346,7 +346,7 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
         `Ingredient prices to restore: ${impact.updatedIngredientCount}`,
         `New ingredients eligible for deletion: ${impact.newIngredientCount}`,
         '',
-        'Affected recipes will be queued for recalculation and dashboard totals will refresh.'
+        invoice.expenseRecord ? 'This rolls back ingredients only. The recorded expense and financial snapshot remain unchanged.' : 'Affected recipes will be queued for recalculation and dashboard totals will refresh.'
       ].join('\n'));
       if (!confirmed) return;
 
@@ -412,7 +412,7 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
     try {
       let confirmed = false;
       if (isImportedInvoice) {
-        const impact = await invoiceLifecycleService.getImportImpact(invoice.id);
+        const impact = await invoiceLifecycleService.getImportImpact(invoice.id, workspaceId || userId);
         confirmed = window.confirm([
           'This invoice has already updated ingredients and price history.',
           '',
@@ -642,7 +642,7 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
             </dl>
           </div>
 
-          {invoice.expenseRecord && <p role="status" className="rounded-xl border p-3 text-sm">Expense recorded · No duplicate purchase will be posted if ingredients are imported later. Financial snapshot: {invoice.expenseRecord.currency} {(invoice.expenseRecord.totalMinor/100).toFixed(2)}.</p>}
+          {invoice.expenseRecord && <p role="status" className="rounded-xl border p-3 text-sm">Expense recorded · No duplicate purchase will be posted if ingredients are imported later. Financial snapshot: {invoice.expenseRecord.currency} {(invoice.expenseRecord.totalMinor/100).toFixed(2)}. Ingredient rollback does not reverse this expense. Expense correction or reversal is not supported here; request financial review from the Workspace Owner.</p>}
           <button type="button" onClick={()=>void handleRecordExpense()} disabled={!canManageInvoices || isProcessing || isImporting || isImported || isArchived || Boolean(invoice.expenseRecord) || invoice.processingStatus!=='Processed'} className="rounded-full border border-primary px-5 py-3 text-sm font-bold disabled:opacity-50">{invoice.expenseRecord?'Expense recorded':'Record Expense Only'}</button>
           <div className="flex flex-col gap-2 sm:flex-row xl:flex-col 2xl:flex-row">
             <button type="button" onClick={handleApproveImport} title={!isImported ? importValidationError : undefined} disabled={!canManageInvoices || isProcessing || isImporting || isImported || isArchived || extractedItems.length === 0 || Boolean(importValidationError)} className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 font-sans text-xs font-extrabold text-on-primary disabled:cursor-not-allowed disabled:opacity-50">

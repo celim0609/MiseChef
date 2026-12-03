@@ -9,3 +9,11 @@ The invoice itself remains the single reporting source. An immutable expenseReco
 Later ingredient import updates costing normally but does not post another purchase. Import rollback and archive retain the recorded financial snapshot. Recorded expenses cannot be hard deleted or have their accounting metadata changed by client writes; archive remains available. Financial reversal/correction is outside this feature rather than silently rewriting history. Reprocessing recorded expenses is disabled. Existing imported invoices without expenseRecord retain existing behavior.
 
 Local tests: 5 backend tests, 25 accounting/purchase model tests, 2 Firestore emulator access-control tests passed; TypeScript passed. Consolidated protected CI and authenticated Beta acceptance pending.
+
+## Final rollback query correction
+
+The authenticated rollback failure was caused by the existing history queries filtering only invoiceId or ingredientId. Firestore Rules require invoice access in the document's workspace; an unbounded query could include other workspaces and was correctly denied. Both history queries now constrain workspaceId. Impact/rollback also verify the invoice belongs to the active workspace, rollback checks the saved invoice is still Imported, and ingredient writes reject cross-workspace identity mismatches. Firestore Rules and role grants are unchanged.
+
+The existing ingredient rollback updates import/price-history rollback metadata only. An expense-only invoice's immutable expenseRecord and purchase amount/date/currency remain unchanged. Expense correction or reversal is unsupported in this UI and is explicitly identified for Owner financial review; rollback is not a financial reversal.
+
+Focused coverage: actual service impact/rollback queries, restored ingredient cost, preserved expense snapshot/original history values, foreign-workspace isolation and stale invoice rejection passed. Firestore emulator verifies Owner/Manager scoped history queries succeed, while unscoped, cross-workspace and unauthorized queries remain denied. The previously accepted ticket PDFs and Promotion/Invoice primary acceptance evidence remain valid and are not repeated.
