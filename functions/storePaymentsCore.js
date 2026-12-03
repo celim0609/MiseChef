@@ -1,4 +1,5 @@
-import { pricePromotionCode, promotionCodeError } from './promotionCodePricing.js';
+import { promotionCodeError } from './promotionCodePricing.js';
+import { pricePromotionCodeForCallable as pricePromotionCode } from './storePromotionCodes.js';
 import { normalizeDeliveryPhone } from './storeFulfilmentCanonical.js';
 import { resolveSelectionMealOptions, mealOptionSurcharge, mergeMealOptionSnapshots, publicMealOptionSnapshot } from './healthyLunchOptions.js';
 import { calculateDeliveryDayPricing, fixedDeliveryBuffer } from './storeDeliveryPricing.js';

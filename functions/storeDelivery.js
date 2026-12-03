@@ -1,6 +1,6 @@
 import { isDeliveryTimeWithinHours } from './deliveryTimePolicy.js';
 import { readCheckoutCode } from './storePromotionCodes.js';
-import { pricePromotionCode } from './promotionCodePricing.js';
+import { pricePromotionCodeForCallable as pricePromotionCode } from './storePromotionCodes.js';
 import { isConfirmedProviderRejection } from './lalamoveSandbox.js';
 import { canonicalFulfilmentMethod, canonicalFulfilmentView, resolveDeliveryDispatchData, deliveryBlockedMessage } from './storeFulfilmentCanonical.js';
 import { calculateDeliveryDayPricing, deliveryDistanceKm as distanceKm } from './storeDeliveryPricing.js';

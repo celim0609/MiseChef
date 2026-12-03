@@ -1,4 +1,4 @@
-import {pricePromotionCode} from './promotionCodePricing.js';
+import { pricePromotionCodeForCallable as pricePromotionCode } from './storePromotionCodes.js';
 import {readCheckoutCode,writeCommittedPosCode,assertPromotionCodeExpected} from './storePromotionCodes.js';
 import { calculatePosPricing, assertPosPricingExpected } from './storePromotionPricing.js';
 import { hasHistoricalPosDate, posStoreDate, validateHistoricalPosCart } from './posWeeklyDay.js';

@@ -7,7 +7,7 @@ import {
 } from "./storePayments.js";
 import { buildOrderItems, getValidPickupDates, getPickupTimeSlots } from "./storePaymentsCore.js";
 import { calculatePromotionPricing } from "./storePromotionPricing.js";
-import { pricePromotionCode } from "./promotionCodePricing.js";
+import { pricePromotionCodeForCallable as pricePromotionCode } from './storePromotionCodes.js';
 import {
   readCheckoutCode,
   prepareCodeTransition,

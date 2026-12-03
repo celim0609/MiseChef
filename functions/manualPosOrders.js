@@ -1,4 +1,5 @@
-import { pricePromotionCode, normalizePromotionCode } from './promotionCodePricing.js';
+import { normalizePromotionCode } from './promotionCodePricing.js';
+import { pricePromotionCodeForCallable as pricePromotionCode } from './storePromotionCodes.js';
 import {readCheckoutCode,writeCodeReservation,prepareCodeTransition,assertPromotionCodeExpected} from './storePromotionCodes.js';
 import { normalizeManualOrderSource, manualOrderPricingKey } from './manualPosDraft.js';
 import { deliveryTripIdentity, mergeDeliveryTripTime, DELIVERY_TRIP_VERSION } from './deliveryTripIdentity.js';

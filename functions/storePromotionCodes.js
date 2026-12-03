@@ -3,6 +3,7 @@ import { HttpsError } from "firebase-functions/v2/https";
 import { hasActiveBusinessEntitlement } from "./subscriptionFoundation.js";
 import {
   normalizePromotionCode,
+  pricePromotionCode,
   validatePromotionCodeConfig,
   assertPromotionCodeEligible,
   malaysiaPromotionDay,
@@ -464,3 +465,14 @@ export const writeCommittedPosCode = (tx,r,snapshot) => {
 export const assertPromotionCodeExpected = (expected,snapshot) => {
   if(!expected || ['configRevision','eligibleSubtotalMinor','discountMinor'].some(k=>expected[k]!==snapshot[k]))fail('Prices or code terms changed. Reapply the code before saving.');
 };
+
+// Keep pure pricing shared with the browser, but expose expected eligibility
+// failures through Firebase's supported callable validation boundary.
+export function pricePromotionCodeForCallable(input) {
+  try { return pricePromotionCode(input); }
+  catch (error) {
+    if (error instanceof Error && error.message.startsWith('Promotion code: '))
+      throw new HttpsError('failed-precondition', error.message);
+    throw error;
+  }
+}
