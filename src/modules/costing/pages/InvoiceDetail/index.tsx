@@ -553,7 +553,7 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
         </section>
       )}
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.2fr_0.8fr]">
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[1.2fr_0.8fr]">
         <section className="rounded-2xl border border-surface-container-high bg-surface-container-low p-4 sm:p-6 shadow-sm space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0 flex-1">
@@ -642,7 +642,7 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
             {isProcessing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCw className="h-4 w-4" />}
             {isProcessing ? 'Extracting Invoice...' : 'Extract Invoice Details'}
           </button>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {[
               ['Supplier', invoice.supplier || invoice.extractedData?.supplier || 'Not extracted yet'],
               ['Invoice Number', invoice.invoiceNumber || invoice.extractedData?.invoiceNumber || 'Not extracted yet'],
@@ -650,10 +650,8 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
               ['Currency', invoiceCurrency || 'Not extracted yet'],
               ['Subtotal', formatMoney(subtotal, invoiceCurrency)],
               ['GST', formatMoney(gst, invoiceCurrency)],
-              ['Total Items', String(extractedItems.length)],
-              ['Total Amount', formatMoney(totalAmount, invoiceCurrency)]
             ].map(([label, value]) => (
-              <div key={label} className="rounded-xl border border-surface-container-high bg-surface-container-low p-4">
+              <div key={label} className="rounded-xl border border-surface-container-high bg-surface-container-low p-3">
                 <p className="font-sans text-[10px] font-extrabold uppercase tracking-[0.16em] text-outline">{label}</p>
                 <p className="mt-1 font-sans text-sm font-extrabold text-primary">{value}</p>
               </div>
