@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { Archive, RotateCcw, Search, Trash2, Upload } from 'lucide-react';
-import { getInvoiceDisplayName, getInvoiceSecondaryLabel, invoiceLifecycleService, invoiceProcessor, invoiceService } from '../../services';
+import { getInvoiceDisplayName, invoiceLifecycleService, invoiceProcessor, invoiceService } from '../../services';
 import { getCustomerFriendlyErrorMessage } from '../../../../utils/customerErrorMessages';
 import type { CostingInvoice, CostingInvoiceFileType, CostingInvoiceStatus } from '../../types';
-import { getInvoiceKpiDate } from '../../../business/purchaseKpi';
-import { DEFAULT_REGION_CONFIGURATION } from '../../../../regions';
+import { useWorkspaceRegion } from '../../../../regions';
+import { filterInvoiceHistory, invoiceAccounting, invoiceDashboard, invoiceFinancials } from '../../services/invoicePresentation';
+import { InvoiceNotice, useInvoiceConfirmation } from '../../components/InvoiceFeedback';
 
 interface CostingInvoicesPageProps {
   userId?: string;
@@ -50,15 +50,15 @@ const getInitialStatusFilter = (): CostingInvoiceStatus | null => {
     : null;
 };
 
-const getStatusFilterLabel = (status: CostingInvoiceStatus) => (
-  status === 'Processed' ? 'Pending approval' : status
-);
-
 const notifyInvoiceLifecycleChanged = () => {
   window.dispatchEvent(new CustomEvent('misechef:invoice-lifecycle-changed'));
 };
 
 export default function CostingInvoicesPage({ userId, workspaceId, canManageInvoices = false, openUploadRequest, onQuickAddHandled, onOpenInvoice }: CostingInvoicesPageProps) {
+  const { region } = useWorkspaceRegion();
+  const { confirm, finish, dialog } = useInvoiceConfirmation();
+  const [supplierFilter, setSupplierFilter] = useState('');
+  const [accountingFilter, setAccountingFilter] = useState('');
   const singleUploadInputRef = useRef<HTMLInputElement | null>(null);
   const multipleUploadInputRef = useRef<HTMLInputElement | null>(null);
   const [invoiceHistory, setInvoiceHistory] = useState<CostingInvoice[]>([]);
@@ -88,7 +88,7 @@ export default function CostingInvoicesPage({ userId, workspaceId, canManageInvo
       setIsLoading(true);
       setErrorMessage('');
       try {
-        const invoices = await invoiceService.listInvoices(userId, { includeArchived: showArchived, workspaceId: workspaceId || userId });
+        const invoices = await invoiceService.listInvoices(userId, { includeArchived: true, workspaceId: workspaceId || userId });
         if (!isCancelled) setInvoiceHistory(invoices);
       } catch (err) {
         if (!isCancelled) setErrorMessage(getCustomerFriendlyErrorMessage(err, 'Unable to load invoices.'));
@@ -99,13 +99,13 @@ export default function CostingInvoicesPage({ userId, workspaceId, canManageInvo
 
     loadInvoices();
     return () => { isCancelled = true; };
-  }, [showArchived, userId, workspaceId]);
+  }, [userId, workspaceId]);
 
   const handleInvoiceUpload = async (event: ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files ? Array.from(event.target.files) as File[] : [];
     if (files.length === 0) return;
 
-    if (!userId) {
+    if (!userId || !canManageInvoices || isUploading) {
       setErrorMessage('Sign in to upload invoices.');
       event.target.value = '';
       return;
@@ -173,29 +173,31 @@ export default function CostingInvoicesPage({ userId, workspaceId, canManageInvo
   };
 
   const handleArchiveInvoice = async (invoice: CostingInvoice) => {
-    if (!userId || !canManageInvoices) return;
+    if (!userId || !canManageInvoices || activeLifecycleInvoiceId || processingInvoiceId) return;
     setActiveLifecycleInvoiceId(invoice.id);
     setErrorMessage('');
     setMessage('');
     try {
+      if (!await confirm({ title: 'Archive invoice', invoice, message: 'Hide this invoice from the default history. The purchase expense, attachment and audit history remain unchanged.', confirmLabel: 'Archive' })) return;
       const updates = await invoiceService.archiveInvoice(invoice, userId);
-      if (showArchived) updateInvoiceInHistory(invoice.id, updates);
-      else removeInvoiceFromHistory(invoice.id);
+      updateInvoiceInHistory(invoice.id, updates);
       notifyInvoiceLifecycleChanged();
       setMessage('Invoice archived. It is hidden from the default history view.');
     } catch (err) {
       setErrorMessage(getCustomerFriendlyErrorMessage(err, 'Unable to archive invoice.'));
     } finally {
+      finish();
       setActiveLifecycleInvoiceId(null);
     }
   };
 
   const handleRestoreInvoice = async (invoice: CostingInvoice) => {
-    if (!userId || !canManageInvoices) return;
+    if (!userId || !canManageInvoices || activeLifecycleInvoiceId || processingInvoiceId) return;
     setActiveLifecycleInvoiceId(invoice.id);
     setErrorMessage('');
     setMessage('');
     try {
+      if (!await confirm({ title: 'Restore invoice', invoice, message: 'Return this invoice to its previous workflow status. No expense will be created or reversed.', confirmLabel: 'Restore' })) return;
       const updates = await invoiceService.restoreInvoice(invoice, userId);
       updateInvoiceInHistory(invoice.id, updates);
       notifyInvoiceLifecycleChanged();
@@ -203,22 +205,21 @@ export default function CostingInvoicesPage({ userId, workspaceId, canManageInvo
     } catch (err) {
       setErrorMessage(getCustomerFriendlyErrorMessage(err, 'Unable to restore invoice.'));
     } finally {
+      finish();
       setActiveLifecycleInvoiceId(null);
     }
   };
 
   const handleDeleteInvoice = async (invoice: CostingInvoice) => {
-    if (!userId || !canManageInvoices) return;
+    if (!userId || !canManageInvoices || activeLifecycleInvoiceId || processingInvoiceId) return;
+    if (invoice.expenseRecord) { setErrorMessage('Recorded purchase expenses cannot be deleted. Archive this invoice instead.'); return; }
     const isImported = invoice.processingStatus === 'Imported' || Boolean(invoice.approvedAt);
-    const confirmed = window.confirm(isImported
-      ? 'Delete this imported invoice?\n\nThis will roll back imported ingredient changes, mark price history as rolled back, queue recipe recalculation, delete the invoice record, and delete the uploaded file.'
-      : 'Delete this invoice?\n\nThis will remove the invoice, uploaded file, and extracted details.');
-    if (!confirmed) return;
 
     setActiveLifecycleInvoiceId(invoice.id);
     setErrorMessage('');
     setMessage('');
     try {
+      if (!await confirm({ title: isImported ? 'Rollback and delete invoice' : 'Delete invoice', invoice, danger: true, confirmLabel: 'Delete invoice', message: isImported ? 'Imported ingredient changes will be rolled back and recipes queued for recalculation. The invoice and uploaded attachment will be permanently deleted. This cannot be undone.' : 'Permanently delete this unrecorded invoice and its uploaded attachment. This cannot be undone. No purchase expense is created.' })) return;
       if (isImported) {
         await invoiceLifecycleService.rollbackImport({ invoice, userId, workspaceId: workspaceId || userId });
       } else if (!isDirectDeleteStatus(invoice.processingStatus)) {
@@ -231,12 +232,16 @@ export default function CostingInvoicesPage({ userId, workspaceId, canManageInvo
     } catch (err) {
       setErrorMessage(getCustomerFriendlyErrorMessage(err, 'Unable to delete invoice.'));
     } finally {
+      finish();
       setActiveLifecycleInvoiceId(null);
     }
   };
 
   const handleProcessInvoice = async (invoice: CostingInvoice) => {
-    if (invoice.processingStatus !== 'Pending') return;
+    if (!canManageInvoices || processingInvoiceId || activeLifecycleInvoiceId || invoice.expenseRecord || !['Pending', 'Failed'].includes(invoice.processingStatus)) return;
+    if (invoice.processingStatus === 'Failed') {
+      if (!await confirm({ title: 'Retry invoice extraction', invoice, message: 'Read the original attachment again. This does not record a purchase expense or import ingredients.', confirmLabel: 'Retry OCR' })) return;
+    }
     const processingStartedAt = new Date().toISOString();
     setProcessingInvoiceId(invoice.id);
     setMessage('');
@@ -270,20 +275,14 @@ export default function CostingInvoicesPage({ userId, workspaceId, canManageInvo
       updateInvoiceInHistory(invoice.id, failedUpdates);
       setErrorMessage(errorText);
     } finally {
+      finish();
       setProcessingInvoiceId(null);
     }
   };
 
-  const visibleInvoices = invoiceHistory.filter(invoice => {
-    if (statusFilter && invoice.processingStatus !== statusFilter) return false;
-    const accountingDate = getInvoiceKpiDate(invoice, DEFAULT_REGION_CONFIGURATION.timeZone);
-    if (fromDate && (!accountingDate || accountingDate < fromDate)) return false;
-    if (toDate && (!accountingDate || accountingDate > toDate)) return false;
-    const query = searchQuery.trim().toLowerCase();
-    if (!query) return true;
-    return [invoice.fileName, invoice.displayName, invoice.supplier, invoice.invoiceNumber, invoice.processingStatus, invoice.status]
-      .some(value => String(value || '').toLowerCase().includes(query));
-  });
+  const dashboard = invoiceDashboard(invoiceHistory, new Date(), region.timeZone);
+  const suppliers = [...new Set(invoiceHistory.map(invoice => invoiceFinancials(invoice, region.timeZone).supplier).filter(Boolean))].sort();
+  const visibleInvoices = filterInvoiceHistory(invoiceHistory, { search: searchQuery, supplier: supplierFilter, from: fromDate, to: toDate, processing: statusFilter || '', accounting: accountingFilter, archived: showArchived }, region.timeZone);
 
   const clearStatusFilter = () => {
     setStatusFilter(null);
@@ -291,112 +290,55 @@ export default function CostingInvoicesPage({ userId, workspaceId, canManageInvo
   };
 
   return (
-    <div className="space-y-6">
-      <section className="bg-surface-container-low border border-surface-container-high rounded-2xl p-6 sm:p-8 shadow-sm">
-        <p className="font-sans text-[10px] font-extrabold uppercase tracking-[0.2em] text-secondary">Costing</p>
-        <h2 className="font-display text-3xl sm:text-4xl font-bold text-primary tracking-tight mt-1">Invoice Upload</h2>
-        <p className="mt-3 font-sans text-sm font-bold text-on-surface-variant">Upload supplier invoices, extract invoice data with OCR, review ingredient matches, and update costing from one workflow.</p>
+    <div className="space-y-4 text-sm">
+      {dialog}
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div><h2 className="text-xl font-bold text-primary">Invoices & purchases</h2><p className="mt-1 text-on-surface-variant">Record purchase expenses from supplier invoices. Ingredient importing is optional.</p></div>
+        {canManageInvoices && <div className="flex gap-2"><button type="button" onClick={() => singleUploadInputRef.current?.click()} disabled={isUploading} className="rounded-full bg-primary px-4 py-2 font-bold text-on-primary disabled:opacity-50">Upload Invoice</button><button type="button" onClick={() => multipleUploadInputRef.current?.click()} disabled={isUploading} className="rounded-full border border-surface-container-high px-4 py-2 text-primary disabled:opacity-50">Upload Multiple</button></div>}
+      </header>
+      <section aria-label="Invoice dashboard" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {[['Recorded purchases · ' + dashboard.month, Object.entries(dashboard.totals).map(([currency, minor]) => currency + ' ' + (minor / 100).toFixed(2)).join(' · ') || 'No recorded purchases'], ['Recorded invoices', dashboard.recorded], ['Unrecorded invoices', dashboard.unrecorded], ['Pending processing', dashboard.pending]].map(([label, value]) => <div key={label} className="rounded-xl border border-surface-container-high bg-surface p-4"><p className="text-xs text-on-surface-variant">{label}</p><p className="mt-1 break-words text-lg font-bold text-primary">{isLoading ? '…' : value}</p></div>)}
       </section>
-
-      <section className="rounded-2xl border border-surface-container-high bg-white p-5 shadow-sm space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="font-sans text-xs font-extrabold text-primary uppercase tracking-[0.16em]">Invoice Center</p>
-            <p className="mt-2 font-sans text-sm font-bold text-on-surface-variant">Supported files: PDF, JPG, PNG, and WEBP up to 10 MB.</p>
-          </div>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <button type="button" onClick={() => singleUploadInputRef.current?.click()} disabled={isUploading} className="rounded-full bg-primary px-5 py-3 font-sans text-xs font-extrabold text-on-primary shadow-sm active:scale-95 transition-all disabled:opacity-50">Upload Invoice</button>
-            <button type="button" onClick={() => multipleUploadInputRef.current?.click()} disabled={isUploading} className="rounded-full border border-surface-container-high px-5 py-3 font-sans text-xs font-extrabold text-primary active:scale-95 transition-all disabled:opacity-50">Upload Multiple</button>
-            <button type="button" onClick={() => setShowArchived(current => !current)} className="rounded-full border border-surface-container-high px-5 py-3 font-sans text-xs font-extrabold text-primary active:scale-95 transition-all">{showArchived ? 'Hide Archived' : 'Show Archived'}</button>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="font-sans text-xs font-extrabold text-on-surface-variant">From
-            <input type="date" value={fromDate} max={toDate || undefined} onChange={event => setFromDate(event.target.value)} className="mt-1 block rounded-xl border border-surface-container-high bg-white px-3 py-2 font-sans text-sm text-primary" />
-          </label>
-          <label className="font-sans text-xs font-extrabold text-on-surface-variant">To
-            <input type="date" value={toDate} min={fromDate || undefined} onChange={event => setToDate(event.target.value)} className="mt-1 block rounded-xl border border-surface-container-high bg-white px-3 py-2 font-sans text-sm text-primary" />
-          </label>
-          {(fromDate || toDate) && <button type="button" onClick={() => { setFromDate(''); setToDate(''); }} className="rounded-full border border-surface-container-high px-4 py-2 font-sans text-xs font-extrabold text-primary">Clear dates</button>}
-          <p className="pb-2 font-sans text-xs font-bold text-on-surface-variant">Filters use invoice date when available.</p>
-        </div>
-
-        <input ref={singleUploadInputRef} type="file" accept={INVOICE_FILE_ACCEPT} onChange={handleInvoiceUpload} className="hidden" />
-        <input ref={multipleUploadInputRef} type="file" accept={INVOICE_FILE_ACCEPT} multiple onChange={handleInvoiceUpload} className="hidden" />
-        {isUploading && uploadProgress !== null && <p className="font-sans text-xs font-extrabold text-secondary">Uploading invoices... {uploadProgress}%</p>}
-        {message && <p className="font-sans text-xs font-extrabold text-primary">{message}</p>}
-        {errorMessage && <p className="font-sans text-xs font-extrabold text-error">{errorMessage}</p>}
+      <p className="text-xs text-on-surface-variant">Counts include archived invoices. Pending processing includes failed extractions. Historical approved imports retain their existing accounting treatment; OCR completion alone is not a recorded expense.{dashboard.incomplete > 0 && ` ${dashboard.incomplete} recorded historical invoice(s) have incomplete financial information.`}</p>
+      <section aria-label="Invoice upload" className="rounded-xl border border-surface-container-high bg-surface p-4">
+        <p className="text-on-surface-variant">Upload PDF, JPG, PNG or WEBP (up to 10 MB). Review extracted invoice details, then choose Record Expense Only. No ingredient fields are required.</p>
+        <input aria-label="Upload invoice file" ref={singleUploadInputRef} type="file" accept={INVOICE_FILE_ACCEPT} onChange={handleInvoiceUpload} className="hidden" />
+        <input aria-label="Upload multiple invoice files" ref={multipleUploadInputRef} type="file" accept={INVOICE_FILE_ACCEPT} multiple onChange={handleInvoiceUpload} className="hidden" />
+        {isUploading && <div role="status" className="mt-3"><p>Uploading… {uploadProgress || 0}%</p><progress aria-label="Invoice upload progress" value={uploadProgress || 0} max={100} className="mt-1 w-full accent-primary" /></div>}
+        {processingInvoiceId && <p role="status" className="mt-2 text-primary">Extracting invoice details… Keep this page open. No purchase expense is recorded during OCR.</p>}
       </section>
-
-      <section className="rounded-2xl border border-surface-container-high bg-surface-container-low p-6 sm:p-8 shadow-sm space-y-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="font-sans text-[10px] font-extrabold uppercase tracking-[0.2em] text-secondary">Invoice Workflow</p>
-            <h3 className="font-display text-2xl font-bold text-primary tracking-tight mt-1">Invoice History</h3>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {(['Pending', 'Processing', 'Processed', 'Imported', 'Failed', 'Archived'] as CostingInvoiceStatus[]).map(status => (
-              <span key={status} className={`rounded-full px-3 py-1 font-sans text-[10px] font-extrabold ${statusClassName[status]}`}>{status}</span>
-            ))}
-          </div>
+      <InvoiceNotice message={message} /><InvoiceNotice message={errorMessage} error />
+      {errorMessage && <button type="button" onClick={() => { setErrorMessage(''); invoiceService.listInvoices(userId, { includeArchived: true, workspaceId: workspaceId || userId }).then(setInvoiceHistory).catch(error => setErrorMessage(getCustomerFriendlyErrorMessage(error, 'Unable to reload invoices.'))); }} className="rounded-full border border-surface-container-high px-4 py-2 text-primary">Reload invoices</button>}
+      <section aria-labelledby="invoice-history-title" className="space-y-3 rounded-xl border border-surface-container-high bg-surface p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3"><h3 id="invoice-history-title" className="text-lg font-bold text-primary">Invoice History</h3><label className="flex items-center gap-2 text-on-surface-variant"><input type="checkbox" checked={showArchived} onChange={event => setShowArchived(event.target.checked)} />Include archived</label></div>
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          <label className="text-xs text-on-surface-variant">Search<input aria-label="Search invoices" value={searchQuery} onChange={event => setSearchQuery(event.target.value)} placeholder="Supplier, invoice number or filename" className="mt-1 w-full rounded-lg border border-surface-container-high bg-surface px-3 py-2 text-sm text-primary" /></label>
+          <label className="text-xs text-on-surface-variant">Supplier<select value={supplierFilter} onChange={event => setSupplierFilter(event.target.value)} className="mt-1 w-full rounded-lg border border-surface-container-high bg-surface px-3 py-2 text-sm text-primary"><option value="">All suppliers</option>{suppliers.map(supplier => <option key={supplier}>{supplier}</option>)}</select></label>
+          <label className="text-xs text-on-surface-variant">OCR status<select value={statusFilter || ''} onChange={event => setStatusFilter(event.target.value as CostingInvoiceStatus || null)} className="mt-1 w-full rounded-lg border border-surface-container-high bg-surface px-3 py-2 text-sm text-primary"><option value="">All statuses</option>{invoiceStatuses.map(status => <option key={status}>{status}</option>)}</select></label>
+          <label className="text-xs text-on-surface-variant">Accounting status<select value={accountingFilter} onChange={event => setAccountingFilter(event.target.value)} className="mt-1 w-full rounded-lg border border-surface-container-high bg-surface px-3 py-2 text-sm text-primary"><option value="">All accounting statuses</option><option>Recorded</option><option>Not Recorded</option></select></label>
+          <label className="text-xs text-on-surface-variant">Invoice date from<input type="date" value={fromDate} max={toDate || undefined} onChange={event => setFromDate(event.target.value)} className="mt-1 w-full rounded-lg border border-surface-container-high bg-surface px-3 py-2 text-sm text-primary" /></label>
+          <label className="text-xs text-on-surface-variant">Invoice date to<input type="date" value={toDate} min={fromDate || undefined} onChange={event => setToDate(event.target.value)} className="mt-1 w-full rounded-lg border border-surface-container-high bg-surface px-3 py-2 text-sm text-primary" /></label>
         </div>
-
-        <div className="flex max-w-xl flex-col gap-3 sm:flex-row sm:items-center">
-          <label className="relative block flex-1">
-            <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-outline" />
-            <input value={searchQuery} onChange={event => setSearchQuery(event.target.value)} placeholder="Search invoices, suppliers, numbers, status..." className="w-full rounded-full border border-surface-container-high bg-white py-3 pl-11 pr-4 font-sans text-sm font-bold text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/10" />
-          </label>
-          {statusFilter && (
-            <button type="button" onClick={clearStatusFilter} className="w-fit rounded-full border border-primary/20 bg-primary/10 px-4 py-2 font-sans text-xs font-extrabold text-primary transition-colors hover:bg-primary/15" aria-label={`Clear ${getStatusFilterLabel(statusFilter)} filter`}>
-              {getStatusFilterLabel(statusFilter)} ×
-            </button>
-          )}
-        </div>
-
-        <div className="overflow-x-auto rounded-2xl border border-surface-container-high bg-white">
-          <table className="w-full min-w-[640px] text-left font-sans text-sm">
-            <thead className="bg-surface-container-low text-primary">
-              <tr>
-                <th className="px-4 py-3 text-xs font-extrabold uppercase tracking-[0.14em]">Invoice</th>
-                <th className="px-4 py-3 text-xs font-extrabold uppercase tracking-[0.14em]">Upload Date</th>
-                <th className="px-4 py-3 text-xs font-extrabold uppercase tracking-[0.14em]">Processing Status</th>
-                <th className="px-4 py-3 text-xs font-extrabold uppercase tracking-[0.14em]">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visibleInvoices.length > 0 ? visibleInvoices.map(invoice => (
-                <tr key={invoice.id} className="border-t border-surface-container-high hover:bg-surface-container-low/60">
-                  <td className="px-4 py-3 font-bold text-primary">
-                    <button type="button" onClick={() => onOpenInvoice(invoice.id)} className="text-left hover:underline">
-                      <span className="block font-extrabold">{getInvoiceDisplayName(invoice)}</span>
-                      {getInvoiceSecondaryLabel(invoice) && <span className="mt-1 block text-xs font-bold text-on-surface-variant">{getInvoiceSecondaryLabel(invoice)}</span>}
-                    </button>
-                  </td>
-                  <td className="px-4 py-3 font-bold text-on-surface-variant">{formatUploadDate(invoice.uploadDate)}</td>
-                  <td className="px-4 py-3"><span className={`rounded-full px-3 py-1 font-sans text-[10px] font-extrabold ${statusClassName[invoice.processingStatus]}`}>{processingInvoiceId === invoice.id ? 'Processing...' : invoice.expenseRecord ? 'Expense recorded' : invoice.processingStatus}</span></td>
-                  <td className="px-4 py-3">
-                    <div className="flex flex-wrap gap-2">
-                      <button type="button" onClick={() => handleProcessInvoice(invoice)} disabled={invoice.processingStatus !== 'Pending' || processingInvoiceId === invoice.id} className="rounded-full bg-primary px-4 py-2 font-sans text-xs font-extrabold text-on-primary active:scale-95 transition-all disabled:cursor-not-allowed disabled:opacity-50">
-                        {processingInvoiceId === invoice.id ? 'Processing...' : invoice.processingStatus === 'Pending' ? 'Extract Invoice Details' : invoice.processingStatus}
-                      </button>
-                      {canManageInvoices && invoice.processingStatus !== 'Archived' && (
-                        <button type="button" onClick={() => handleArchiveInvoice(invoice)} disabled={activeLifecycleInvoiceId === invoice.id || invoice.processingStatus === 'Processing'} className="rounded-full border border-surface-container-high px-3 py-2 font-sans text-xs font-extrabold text-primary disabled:opacity-50"><Archive className="h-3.5 w-3.5" /></button>
-                      )}
-                      {canManageInvoices && invoice.processingStatus === 'Archived' && (
-                        <button type="button" onClick={() => handleRestoreInvoice(invoice)} disabled={activeLifecycleInvoiceId === invoice.id} className="rounded-full border border-primary/30 px-3 py-2 font-sans text-xs font-extrabold text-primary disabled:opacity-50"><RotateCcw className="h-3.5 w-3.5" /></button>
-                      )}
-                      {canManageInvoices && invoice.processingStatus !== 'Processing' && (
-                        <button type="button" onClick={() => handleDeleteInvoice(invoice)} disabled={activeLifecycleInvoiceId === invoice.id} className="rounded-full border border-error/30 px-3 py-2 font-sans text-xs font-extrabold text-error disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /></button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              )) : isLoading ? (
-                <tr><td colSpan={4} className="px-4 py-10 text-center"><p className="font-sans text-sm font-bold text-on-surface-variant">Loading invoices...</p></td></tr>
-              ) : (
-                <tr><td colSpan={4} className="px-4 py-10 text-center"><Upload className="mx-auto h-8 w-8 text-outline" /><p className="mt-3 font-sans text-sm font-bold text-on-surface-variant">{searchQuery || statusFilter ? 'No invoices match your filters.' : 'No invoices uploaded yet.'}</p></td></tr>
-              )}
-            </tbody>
+        <div className="flex items-center justify-between text-xs text-on-surface-variant"><span>{visibleInvoices.length} invoices · dates use invoice financial information</span><button type="button" onClick={() => { clearStatusFilter(); setSearchQuery(''); setSupplierFilter(''); setAccountingFilter(''); setFromDate(''); setToDate(''); }} className="rounded-full border border-surface-container-high px-3 py-1.5 text-primary">Clear filters</button></div>
+        <div className="overflow-x-auto rounded-lg border border-surface-container-high">
+          <table className="w-full min-w-[980px] text-left text-[13px] text-primary">
+            <thead className="bg-surface-container-low"><tr>{['Supplier / invoice', 'Invoice date', 'Uploaded', 'Total', 'OCR status', 'Accounting', 'Ingredients', 'Actions'].map(label => <th key={label} className="px-3 py-2 font-semibold">{label}</th>)}</tr></thead>
+            <tbody>{visibleInvoices.map(invoice => {
+              const info = invoiceFinancials(invoice, region.timeZone), accounting = invoiceAccounting(invoice);
+              const busy = Boolean(activeLifecycleInvoiceId || processingInvoiceId);
+              return <tr key={invoice.id} className="border-t border-surface-container-high align-top hover:bg-surface-container-low/50">
+                <td className="max-w-[240px] px-3 py-2"><p className="break-words font-semibold">{info.supplier || 'Supplier not available'}</p><p>{info.number || 'Invoice number missing'}</p><p className="mt-1 truncate text-xs text-on-surface-variant" title={getInvoiceDisplayName(invoice)}>{getInvoiceDisplayName(invoice)}</p>{info.incomplete && <p className="mt-1 text-xs text-error">Incomplete financial information</p>}</td>
+                <td className="whitespace-nowrap px-3 py-2">{info.date || 'Not available'}</td><td className="px-3 py-2 text-xs">{formatUploadDate(invoice.uploadDate)}</td>
+                <td className="whitespace-nowrap px-3 py-2 font-semibold">{info.amount === null || !info.currency ? 'Not available' : `${info.currency} ${info.amount.toFixed(2)}`}</td>
+                <td className="px-3 py-2"><span className={`inline-block rounded-full px-2 py-1 text-xs ${statusClassName[invoice.processingStatus]}`}>{invoice.processingStatus}</span></td>
+                <td className="px-3 py-2"><span className={`inline-block rounded-full px-2 py-1 text-xs ${accounting.recorded ? 'bg-primary/10 text-primary' : 'bg-surface-container-high text-on-surface-variant'}`}>{accounting.recorded ? 'Recorded' : 'Not Recorded'}</span>{accounting.legacy && <p className="mt-1 text-xs text-on-surface-variant">Historical approved import</p>}</td>
+                <td className="px-3 py-2">{accounting.imported ? 'Imported' : 'Not Imported'}</td>
+                <td className="px-3 py-2"><div className="flex flex-wrap gap-2"><button type="button" onClick={() => onOpenInvoice(invoice.id)} className="rounded-full border border-primary/30 px-3 py-1.5 font-semibold">View Invoice</button>
+                {canManageInvoices && ['Pending', 'Failed'].includes(invoice.processingStatus) && !invoice.expenseRecord && <button type="button" disabled={busy} onClick={() => void handleProcessInvoice(invoice)} className="rounded-full bg-primary px-3 py-1.5 text-on-primary disabled:opacity-50">{processingInvoiceId === invoice.id ? 'Extracting…' : invoice.processingStatus === 'Failed' ? 'Retry OCR' : 'Extract details'}</button>}
+                {canManageInvoices && invoice.processingStatus !== 'Processing' && <><button type="button" disabled={busy} onClick={() => void (invoice.processingStatus === 'Archived' ? handleRestoreInvoice(invoice) : handleArchiveInvoice(invoice))} className="rounded-full border border-surface-container-high px-3 py-1.5 disabled:opacity-50">{invoice.processingStatus === 'Archived' ? 'Restore' : 'Archive'}</button>{!invoice.expenseRecord && <button type="button" disabled={busy} onClick={() => void handleDeleteInvoice(invoice)} className="rounded-full border border-error/30 px-3 py-1.5 text-error disabled:opacity-50">Delete</button>}</>}
+                </div></td>
+              </tr>;
+            })}{!visibleInvoices.length && <tr><td colSpan={8} className="px-3 py-6 text-center text-on-surface-variant">{isLoading ? 'Loading invoices…' : 'No invoices match this view. Clear filters or upload an invoice.'}</td></tr>}</tbody>
           </table>
         </div>
       </section>

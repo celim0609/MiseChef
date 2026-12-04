@@ -1,0 +1,47 @@
+import type { CostingInvoice } from '../types';
+import { getBusinessDateKey, getInvoiceKpiTotal, isPurchaseKpiEligible, normalizeInvoiceDate } from '../../business/purchaseKpi';
+
+export const invoiceAccounting = (invoice: CostingInvoice) => ({
+  recorded: isPurchaseKpiEligible(invoice),
+  legacy: !invoice.expenseRecord && isPurchaseKpiEligible(invoice),
+  imported: Boolean(invoice.approvedAt) || invoice.processingStatus === 'Imported',
+});
+export const invoiceFinancials = (invoice: CostingInvoice, timeZone: string) => {
+  const snapshot = invoice.expenseRecord;
+  const supplier = snapshot?.supplier || invoice.supplier || invoice.extractedData?.supplier || '';
+  const number = snapshot?.invoiceNumber || invoice.invoiceNumber || invoice.extractedData?.invoiceNumber || '';
+  const date = normalizeInvoiceDate(snapshot?.invoiceDate || invoice.invoiceDate || invoice.extractedData?.invoiceDate, timeZone);
+  const currency = (snapshot?.currency || invoice.currency || invoice.extractedData?.currency || '').trim().toUpperCase();
+  const raw = snapshot ? snapshot.totalMinor / 100 : invoice.total ?? invoice.extractedData?.total;
+  const amount = typeof raw === 'number' && Number.isFinite(raw) ? raw : null;
+  return { supplier, number, date, currency, amount, incomplete: !supplier || !number || !date || !/^[A-Z]{3}$/.test(currency) || amount === null || amount <= 0 };
+};
+export const invoiceDashboard = (invoices: CostingInvoice[], today: Date, timeZone: string) => {
+  const month = getBusinessDateKey(today, timeZone).slice(0, 7);
+  const totals: Record<string, number> = {};
+  let recorded = 0, unrecorded = 0, pending = 0, incomplete = 0;
+  for (const invoice of invoices) {
+    const accounting = invoiceAccounting(invoice), financial = invoiceFinancials(invoice, timeZone);
+    if (accounting.recorded) {
+      recorded++;
+      if (financial.incomplete) incomplete++;
+      if (financial.date.startsWith(month) && financial.amount !== null && /^[A-Z]{3}$/.test(financial.currency)) {
+        totals[financial.currency] = (totals[financial.currency] || 0) + Math.round(getInvoiceKpiTotal(invoice) * 100);
+      }
+    } else unrecorded++;
+    if (['Pending', 'Processing', 'Failed'].includes(invoice.processingStatus)) pending++;
+  }
+  return { month, totals, recorded, unrecorded, pending, incomplete };
+};
+export interface InvoiceFilters { search: string; supplier: string; from: string; to: string; processing: string; accounting: string; archived: boolean }
+export const filterInvoiceHistory = (invoices: CostingInvoice[], filters: InvoiceFilters, timeZone: string) => invoices.filter(invoice => {
+  if (!filters.archived && invoice.processingStatus === 'Archived') return false;
+  if (filters.processing && invoice.processingStatus !== filters.processing) return false;
+  const info = invoiceFinancials(invoice, timeZone), accounting = invoiceAccounting(invoice);
+  if (filters.accounting && accounting.recorded !== (filters.accounting === 'Recorded')) return false;
+  if (filters.supplier && info.supplier !== filters.supplier) return false;
+  if (filters.from && (!info.date || info.date < filters.from)) return false;
+  if (filters.to && (!info.date || info.date > filters.to)) return false;
+  const search = filters.search.trim().toLowerCase();
+  return !search || [invoice.fileName, invoice.displayName, info.supplier, info.number].some(value => value?.toLowerCase().includes(search));
+});
