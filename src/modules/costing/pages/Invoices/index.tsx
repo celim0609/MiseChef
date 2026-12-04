@@ -377,7 +377,7 @@ export default function CostingInvoicesPage({ userId, workspaceId, canManageInvo
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap gap-2">
                       <button type="button" onClick={() => handleProcessInvoice(invoice)} disabled={invoice.processingStatus !== 'Pending' || processingInvoiceId === invoice.id} className="rounded-full bg-primary px-4 py-2 font-sans text-xs font-extrabold text-on-primary active:scale-95 transition-all disabled:cursor-not-allowed disabled:opacity-50">
-                        {processingInvoiceId === invoice.id ? 'Processing...' : invoice.processingStatus === 'Pending' ? 'Process Invoice' : invoice.processingStatus}
+                        {processingInvoiceId === invoice.id ? 'Processing...' : invoice.processingStatus === 'Pending' ? 'Extract Invoice Details' : invoice.processingStatus}
                       </button>
                       {canManageInvoices && invoice.processingStatus !== 'Archived' && (
                         <button type="button" onClick={() => handleArchiveInvoice(invoice)} disabled={activeLifecycleInvoiceId === invoice.id || invoice.processingStatus === 'Processing'} className="rounded-full border border-surface-container-high px-3 py-2 font-sans text-xs font-extrabold text-primary disabled:opacity-50"><Archive className="h-3.5 w-3.5" /></button>

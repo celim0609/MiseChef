@@ -11,3 +11,32 @@ test('stale review, failed OCR, imported and inactive workspaces cannot post exp
 test('exact cents and valid accounting metadata are required',()=>{for(const changes of [{total:0},{total:13.581},{total:NaN},{invoiceDate:'31/02/2026'},{supplier:''},{invoiceNumber:''},{currency:''}])assert.throws(()=>invoiceExpenseSnapshot({...invoice,...changes}));assert.equal(invoiceExpenseSnapshot(invoice).totalMinor,1358);});
 
 test('duplicate supplier invoice cannot be posted under another document',async()=>{const {db,docs}=fixture();docs['invoices/other']={...structuredClone(invoice),approvedAt:'2026-12-03',processingStatus:'Imported'};await assert.rejects(recordInvoiceExpense({db,uid:'owner',input}),/already been recorded or imported/);assert.ok(!docs['invoices/i'].expenseRecord);});
+
+test('invoice-level OCR fields record full amount without any ingredient or inventory data',async()=>{
+ const {db,docs}=fixture();
+ const extracted={supplier:invoice.supplier,invoiceNumber:'QA-ZERO-ROWS',invoiceDate:'2026-12-04',currency:'MYR',total:123.45,items:[]};
+ docs['invoices/i']={workspaceId:'s',processingStatus:'Processed',extractedData:extracted,fileUrl:'https://example.test/original.pdf',storagePath:'original.pdf',errorMessage:null};
+ const before=structuredClone(docs['invoices/i']);
+ const expected=invoiceExpenseSnapshot(before);
+ const result=await recordInvoiceExpense({db,uid:'owner',input:{...input,expected}});
+ assert.equal(result.expenseRecord.totalMinor,12345);
+ assert.deepEqual(docs['invoices/i'],{...before,expenseRecord:result.expenseRecord});
+ assert.deepEqual(docs['ingredients/p'],{currentPrice:99});
+ assert.equal(Object.keys(docs).filter(k=>k.startsWith('invoiceAuditLogs/')).length,1);
+});
+
+test('removed or invalid ingredient drafts never alter purchase amount; later import and retries retain one expense',async()=>{
+ const {db,docs}=fixture();
+ docs['invoices/i'].extractedData.items=[{name:'',quantity:0,unit:'',total:999}];
+ docs['invoices/i'].importReview={items:[{decision:'Remove',ingredientName:'',quantity:0,unit:'',category:''}]};
+ const before=structuredClone(docs['invoices/i']);
+ const result=await recordInvoiceExpense({db,uid:'owner',input});
+ assert.equal(result.expenseRecord.totalMinor,1358);
+ assert.deepEqual(docs['invoices/i'],{...before,expenseRecord:result.expenseRecord});
+ Object.assign(docs['invoices/i'],{processingStatus:'Imported',approvedAt:'2026-12-04',approvedBy:'owner'});
+ const retry=await recordInvoiceExpense({db,uid:'owner',input});
+ assert.equal(retry.alreadyRecorded,true);
+ assert.deepEqual(retry.expenseRecord,result.expenseRecord);
+ assert.equal(Object.keys(docs).filter(k=>k.startsWith('invoiceAuditLogs/')).length,1);
+ assert.equal(Object.keys(docs).filter(k=>k.startsWith('invoiceExpenseIndex/')).length,1);
+});

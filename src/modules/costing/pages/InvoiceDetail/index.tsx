@@ -126,7 +126,7 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
   }, [invoiceId, userId, workspaceId]);
 
   const processInvoice = async (action: 'process' | 'reprocess') => {
-    if (!invoice || processingAction) return;
+    if (!invoice || !canManageInvoices || processingAction) return;
 
     const processingStartedAt = new Date().toISOString();
     setProcessingAction(action);
@@ -180,7 +180,8 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
       const reviewDrafts = createInvoiceReviewItems(extractedData?.items || []);
       setReviewItems(reviewDrafts);
       setIngredientMatches(matchInvoiceItemsToIngredients(reviewDrafts, ingredients, workspaceId || userId || ''));
-      setReviewMessage('OCR complete. Review the extracted items before approving import.');
+      setReviewMessage('Invoice details extracted. Process Invoice records the purchase expense; ingredient import is optional.');
+      return processedInvoice;
     } catch (err) {
       const processingCompletedAt = new Date().toISOString();
       const errorText = getCustomerFriendlyErrorMessage(err, 'Unable to process invoice.');
@@ -284,11 +285,21 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
   };
 
   const handleRecordExpense = async () => {
-    if(!invoice || !userId || isImporting || invoice.expenseRecord) return;
-    if(!window.confirm('Record this invoice as an expense only? Ingredient prices, recipes and inventory will remain unchanged. Check the supplier, invoice date, currency and total before confirming.')) return;
-    setIsImporting(true);setErrorMessage('');setReviewMessage('');
-    try {const result=await invoiceService.recordExpenseOnly(invoice,workspaceId || userId);setInvoice(current=>current?{...current,expenseRecord:result.expenseRecord}:current);notifyInvoiceLifecycleChanged();setReviewMessage('Expense recorded once in financial reporting. No ingredients or prices were changed.');}
-    catch(error){setErrorMessage(getCustomerFriendlyErrorMessage(error,'Unable to record expense.'));}finally{setIsImporting(false);}
+    if (!invoice || !userId || !canManageInvoices || isProcessing || isImporting || isImported || isArchived || invoice.expenseRecord) return;
+    setIsImporting(true); setErrorMessage(''); setReviewMessage('');
+    try {
+      const reviewedInvoice = invoice.processingStatus === 'Processed'
+        ? invoice
+        : await processInvoice(invoice.processingStatus === 'Pending' ? 'process' : 'reprocess');
+      if (!reviewedInvoice) return;
+      if (!window.confirm('Process this invoice and record its full purchase expense? Ingredient and inventory importing is optional and separate. Review the supplier, invoice date, currency and total before confirming.')) return;
+      const result = await invoiceService.recordExpenseOnly(reviewedInvoice, workspaceId || userId);
+      setInvoice(current => current ? { ...current, expenseRecord: result.expenseRecord } : current);
+      notifyInvoiceLifecycleChanged();
+      setReviewMessage('Purchase expense recorded once in Accounting. Ingredient and inventory importing remains optional.');
+    } catch (error) {
+      setErrorMessage(getCustomerFriendlyErrorMessage(error, 'Unable to record expense.'));
+    } finally { setIsImporting(false); }
   };
 
   const handleApproveImport = async () => {
@@ -643,20 +654,20 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
           </div>
 
           {invoice.expenseRecord && <p role="status" className="rounded-xl border p-3 text-sm">Expense recorded · No duplicate purchase will be posted if ingredients are imported later. Financial snapshot: {invoice.expenseRecord.currency} {(invoice.expenseRecord.totalMinor/100).toFixed(2)}. Ingredient rollback does not reverse this expense. Expense correction or reversal is not supported here; request financial review from the Workspace Owner.</p>}
-          <button type="button" onClick={()=>void handleRecordExpense()} disabled={!canManageInvoices || isProcessing || isImporting || isImported || isArchived || Boolean(invoice.expenseRecord) || invoice.processingStatus!=='Processed'} className="rounded-full border border-primary px-5 py-3 text-sm font-bold disabled:opacity-50">{invoice.expenseRecord?'Expense recorded':'Record Expense Only'}</button>
+          <button type="button" onClick={()=>void handleRecordExpense()} disabled={!canManageInvoices || isProcessing || isImporting || isImported || isArchived || Boolean(invoice.expenseRecord)} className="rounded-full bg-primary px-5 py-3 text-sm font-bold text-on-primary disabled:opacity-50">{invoice.expenseRecord?'Expense recorded':isImporting?'Processing Invoice...':'Process Invoice'}</button>
           <div className="flex flex-col gap-2 sm:flex-row xl:flex-col 2xl:flex-row">
             <button type="button" onClick={handleApproveImport} title={!isImported ? importValidationError : undefined} disabled={!canManageInvoices || isProcessing || isImporting || isImported || isArchived || extractedItems.length === 0 || Boolean(importValidationError)} className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 font-sans text-xs font-extrabold text-on-primary disabled:cursor-not-allowed disabled:opacity-50">
               <CheckCircle2 className="h-4 w-4" />
-              {isImporting ? 'Approving...' : isImported ? 'Imported' : 'Approve Import'}
+              {isImporting ? 'Approving...' : isImported ? 'Imported' : 'Import Ingredients (optional)'}
             </button>
             <button type="button" onClick={onBack} disabled={isProcessing} className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-surface-container-high px-5 py-3 font-sans text-xs font-extrabold text-primary disabled:cursor-not-allowed disabled:opacity-50">
               <XCircle className="h-4 w-4" />
               Cancel
             </button>
           </div>
-          <button type="button" onClick={() => processInvoice(invoice.processingStatus === 'Pending' ? 'process' : 'reprocess')} disabled={isProcessing || isArchived || Boolean(invoice.expenseRecord)} className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-primary/30 bg-primary/5 px-5 py-3 font-sans text-xs font-extrabold text-primary disabled:cursor-not-allowed disabled:opacity-50">
+          <button type="button" onClick={() => processInvoice(invoice.processingStatus === 'Pending' ? 'process' : 'reprocess')} disabled={!canManageInvoices || isProcessing || isImporting || isArchived || isImported || Boolean(invoice.expenseRecord)} className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-primary/30 bg-primary/5 px-5 py-3 font-sans text-xs font-extrabold text-primary disabled:cursor-not-allowed disabled:opacity-50">
             {isProcessing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCw className="h-4 w-4" />}
-            {isProcessing ? 'Processing Invoice...' : invoice.processingStatus === 'Pending' ? 'Process Invoice' : 'Reprocess'}
+            {isProcessing ? 'Extracting Invoice...' : 'Extract Invoice Details'}
           </button>
         </aside>
       </div>
@@ -665,8 +676,9 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
         <div>
           <p className="font-sans text-[10px] font-extrabold uppercase tracking-[0.2em] text-secondary">Ingredient Matching</p>
           <h3 className="font-display text-2xl font-bold text-primary tracking-tight mt-1">Ingredient Review</h3>
-          <p className="mt-2 font-sans text-sm font-bold text-on-surface-variant">Possible matches are suggestions only. Explicitly use an existing Workspace Ingredient or create a new one.</p>
+          <p className="mt-2 font-sans text-sm font-bold text-on-surface-variant">Optional: import ingredients separately after processing the purchase expense. Removing ingredients does not change the full invoice amount.</p>
         </div>
+        <button type="button" disabled={!canManageInvoices || isImported || isImporting || isProcessing || isArchived || ingredientMatches.every(match => match.decision === 'Remove')} onClick={() => setIngredientMatches(current => current.map(match => ({ ...match, matchedIngredientId: undefined, decision: 'Remove', status: 'Remove' })))} className="rounded-full border border-error/30 px-4 py-2 text-sm font-bold text-error disabled:opacity-50">Remove All Ingredients</button>
         <div className="overflow-x-auto rounded-2xl border border-surface-container-high bg-white shadow-sm">
           <table className="w-full min-w-[820px] text-left font-sans text-sm">
             <thead className="bg-surface-container-low text-primary">
