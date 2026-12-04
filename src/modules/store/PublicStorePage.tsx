@@ -2051,7 +2051,7 @@ export default function PublicStorePage({ slug, productSlug, promotionId, groupO
         </aside>
       </div>
 
-      {cartCount > 0 && isCatalogueCartVisible && !isCheckoutOpen && (
+      {cartCount > 0 && (Boolean(productSlug) || isCatalogueCartVisible) && !isCheckoutOpen && (
         <button type="button" onClick={() => setIsCheckoutOpen(true)} className="fixed bottom-6 right-6 z-40 hidden min-h-12 items-center rounded-full bg-primary px-5 py-3 font-sans text-sm font-extrabold text-on-primary shadow-xl shadow-primary/25 transition-transform hover:-translate-y-0.5 lg:inline-flex">View Cart · {cartCount} {cartCount === 1 ? 'item' : 'items'} · {fulfilmentMethod === 'delivery' && !deliveryQuoteReady ? 'Delivery pending' : formatRegionCurrency(checkoutTotal, store.currency)}</button>
       )}
 
