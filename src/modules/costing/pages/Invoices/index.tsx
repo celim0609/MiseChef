@@ -55,7 +55,7 @@ const notifyInvoiceLifecycleChanged = () => {
 };
 
 export default function CostingInvoicesPage({ userId, workspaceId, canManageInvoices = false, openUploadRequest, onQuickAddHandled, onOpenInvoice }: CostingInvoicesPageProps) {
-  const { region } = useWorkspaceRegion();
+  const region = useWorkspaceRegion();
   const { confirm, finish, dialog } = useInvoiceConfirmation();
   const [supplierFilter, setSupplierFilter] = useState('');
   const [accountingFilter, setAccountingFilter] = useState('');
