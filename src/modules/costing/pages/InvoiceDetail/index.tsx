@@ -625,6 +625,23 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
             <h3 className="font-display text-xl font-bold text-primary tracking-tight mt-1">Purchase & accounting</h3>
             <p className="mt-2 font-sans text-sm font-bold text-on-surface-variant">Review the invoice total before recording the purchase expense. Ingredient importing is optional.</p>
           </div>
+          <div className="rounded-xl bg-surface-container-low p-3 text-primary"><p className="text-xs text-on-surface-variant">Total purchase amount</p><p className="mt-1 text-xl font-bold">{formatMoney(invoice.expenseRecord ? invoice.expenseRecord.totalMinor / 100 : totalAmount, invoice.expenseRecord?.currency || invoice.currency || invoice.extractedData?.currency)}</p><div className="mt-3 flex flex-wrap gap-2 text-xs"><span className="rounded-full border border-surface-container-high px-2 py-1">Accounting: {invoiceAccounting(invoice).recorded ? 'Recorded' : 'Not Recorded'}</span><span className="rounded-full border border-surface-container-high px-2 py-1">Ingredients: {isImported ? 'Imported' : 'Not Imported'}</span></div>{invoiceAccounting(invoice).legacy && <p className="mt-2 text-xs text-on-surface-variant">Historical approved import · original accounting treatment preserved.</p>}{invoiceFinancials(invoice, region.timeZone).incomplete && <p className="mt-2 text-xs text-error">Incomplete financial information. Review the original invoice; no historical expense will be recorded automatically.</p>}</div>
+          {invoice.expenseRecord && <p role="status" className="rounded-xl border p-3 text-sm">Expense recorded · No duplicate purchase will be posted if ingredients are imported later. Financial snapshot: {invoice.expenseRecord.currency} {(invoice.expenseRecord.totalMinor/100).toFixed(2)}. Ingredient rollback does not reverse this expense. Expense correction or reversal is not supported here; request financial review from the Workspace Owner.</p>}
+          <button type="button" onClick={()=>void handleRecordExpense()} disabled={!canManageInvoices || isProcessing || isImporting || isImported || isArchived || Boolean(invoice.expenseRecord)} className="rounded-full bg-primary px-5 py-3 text-sm font-bold text-on-primary disabled:opacity-50">{invoice.expenseRecord?'Expense recorded':isImporting?'Working…':'Record Expense Only'}</button>
+          <div className="flex flex-col gap-2 sm:flex-row xl:flex-col 2xl:flex-row">
+            <button type="button" onClick={() => setIngredientReviewOpen(true)} disabled={isProcessing || isImporting || isArchived} className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-primary/30 px-5 py-3 font-sans text-xs font-extrabold text-primary disabled:cursor-not-allowed disabled:opacity-50">
+              <CheckCircle2 className="h-4 w-4" />
+              {isImported ? 'View Imported Ingredients' : 'Import Ingredients'}
+            </button>
+            <button type="button" onClick={onBack} disabled={isProcessing} className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-surface-container-high px-5 py-3 font-sans text-xs font-extrabold text-primary disabled:cursor-not-allowed disabled:opacity-50">
+              <XCircle className="h-4 w-4" />
+              Cancel
+            </button>
+          </div>
+          <button type="button" onClick={() => processInvoice(invoice.processingStatus === 'Pending' ? 'process' : 'reprocess')} disabled={!canManageInvoices || isProcessing || isImporting || isArchived || isImported || Boolean(invoice.expenseRecord)} className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-primary/30 bg-primary/5 px-5 py-3 font-sans text-xs font-extrabold text-primary disabled:cursor-not-allowed disabled:opacity-50">
+            {isProcessing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCw className="h-4 w-4" />}
+            {isProcessing ? 'Extracting Invoice...' : 'Extract Invoice Details'}
+          </button>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
             {[
               ['Supplier', invoice.supplier || invoice.extractedData?.supplier || 'Not extracted yet'],
@@ -660,23 +677,7 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
             </dl>
           </div>
 
-          <div className="rounded-xl bg-surface-container-low p-3 text-primary"><p className="text-xs text-on-surface-variant">Total purchase amount</p><p className="mt-1 text-xl font-bold">{formatMoney(invoice.expenseRecord ? invoice.expenseRecord.totalMinor / 100 : totalAmount, invoice.expenseRecord?.currency || invoice.currency || invoice.extractedData?.currency)}</p><div className="mt-3 flex flex-wrap gap-2 text-xs"><span className="rounded-full border border-surface-container-high px-2 py-1">Accounting: {invoiceAccounting(invoice).recorded ? 'Recorded' : 'Not Recorded'}</span><span className="rounded-full border border-surface-container-high px-2 py-1">Ingredients: {isImported ? 'Imported' : 'Not Imported'}</span></div>{invoiceAccounting(invoice).legacy && <p className="mt-2 text-xs text-on-surface-variant">Historical approved import · original accounting treatment preserved.</p>}{invoiceFinancials(invoice, region.timeZone).incomplete && <p className="mt-2 text-xs text-error">Incomplete financial information. Review the original invoice; no historical expense will be recorded automatically.</p>}</div>
-          {invoice.expenseRecord && <p role="status" className="rounded-xl border p-3 text-sm">Expense recorded · No duplicate purchase will be posted if ingredients are imported later. Financial snapshot: {invoice.expenseRecord.currency} {(invoice.expenseRecord.totalMinor/100).toFixed(2)}. Ingredient rollback does not reverse this expense. Expense correction or reversal is not supported here; request financial review from the Workspace Owner.</p>}
-          <button type="button" onClick={()=>void handleRecordExpense()} disabled={!canManageInvoices || isProcessing || isImporting || isImported || isArchived || Boolean(invoice.expenseRecord)} className="rounded-full bg-primary px-5 py-3 text-sm font-bold text-on-primary disabled:opacity-50">{invoice.expenseRecord?'Expense recorded':isImporting?'Working…':'Record Expense Only'}</button>
-          <div className="flex flex-col gap-2 sm:flex-row xl:flex-col 2xl:flex-row">
-            <button type="button" onClick={() => setIngredientReviewOpen(true)} disabled={isProcessing || isImporting || isArchived} className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-primary/30 px-5 py-3 font-sans text-xs font-extrabold text-primary disabled:cursor-not-allowed disabled:opacity-50">
-              <CheckCircle2 className="h-4 w-4" />
-              {isImported ? 'View Imported Ingredients' : 'Import Ingredients'}
-            </button>
-            <button type="button" onClick={onBack} disabled={isProcessing} className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-surface-container-high px-5 py-3 font-sans text-xs font-extrabold text-primary disabled:cursor-not-allowed disabled:opacity-50">
-              <XCircle className="h-4 w-4" />
-              Cancel
-            </button>
-          </div>
-          <button type="button" onClick={() => processInvoice(invoice.processingStatus === 'Pending' ? 'process' : 'reprocess')} disabled={!canManageInvoices || isProcessing || isImporting || isArchived || isImported || Boolean(invoice.expenseRecord)} className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-primary/30 bg-primary/5 px-5 py-3 font-sans text-xs font-extrabold text-primary disabled:cursor-not-allowed disabled:opacity-50">
-            {isProcessing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCw className="h-4 w-4" />}
-            {isProcessing ? 'Extracting Invoice...' : 'Extract Invoice Details'}
-          </button>
+
         </aside>
       </div>
 
