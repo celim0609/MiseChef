@@ -326,7 +326,7 @@ export default function CostingInvoicesPage({ userId, workspaceId, canManageInvo
         </div>
         <div className="flex items-center justify-between text-xs text-on-surface-variant"><span>{visibleInvoices.length} invoices · dates use invoice financial information</span><button type="button" onClick={() => { clearStatusFilter(); setSearchQuery(''); setSupplierFilter(''); setAccountingFilter(''); setFromDate(''); setToDate(''); }} className="rounded-full border border-surface-container-high px-3 py-1.5 text-primary">Clear filters</button></div>
         <div className="invoice-v4-history overflow-x-auto rounded-lg border border-surface-container-high">
-          <table className="w-full min-w-[980px] text-left text-[13px] text-primary">
+          <table className="w-full text-left text-[13px] text-primary">
             <thead className="hidden bg-surface-container-low md:table-header-group"><tr>{['Supplier / invoice', 'Invoice date', 'Total', 'Status', 'Actions'].map(label => <th key={label} className="px-3 py-2 font-semibold">{label}</th>)}</tr></thead>
             <tbody>{visibleInvoices.map(invoice => {
               const info = invoiceFinancials(invoice, region.timeZone), accounting = invoiceAccounting(invoice);

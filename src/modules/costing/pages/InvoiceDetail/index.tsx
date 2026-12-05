@@ -147,7 +147,7 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
     } : current);
 
     try {
-      await invoiceService.updateInvoice(invoice.id, {
+      if (!invoice.expenseRecord) await invoiceService.updateInvoice(invoice.id, {
         processingStatus: 'Processing',
         status: 'Processing',
         processingStartedAt,
@@ -200,7 +200,7 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
         errorMessage: errorText
       };
 
-      await invoiceService.updateInvoice(invoice.id, failedUpdates).catch(() => undefined);
+      if (!invoice.expenseRecord) await invoiceService.updateInvoice(invoice.id, failedUpdates).catch(() => undefined);
       setInvoice(current => current ? { ...current, ...failedUpdates } : current);
       setErrorMessage(errorText);
     } finally {
