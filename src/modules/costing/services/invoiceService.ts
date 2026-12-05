@@ -76,6 +76,15 @@ const uploadInvoiceFile = ({
 };
 
 export const invoiceService = {
+  async recoveryPreview(workspaceId: string) {
+    if (!functions) throw new Error('Invoice service is unavailable.');
+    return (await httpsCallable<{workspaceId:string}, {readOnly:boolean;invoices:Array<{invoiceId:string;classification:string;missingInformation:string[];duplicateRisk:string[];proposedAction:string;supplier:string;invoiceDate:string;totalMinor:number;currency:string;existingAccountingReferences:unknown}>}>(functions,'previewInvoiceRecovery')({workspaceId})).data;
+  },
+  async saveFinancials(invoice: CostingInvoice, financial: Record<string, unknown>, reason: string) {
+    if (!functions) throw new Error('Invoice service is unavailable.');
+    const response = await httpsCallable<unknown, {invoice: CostingInvoice}>(functions, 'saveInvoiceFinancials')({workspaceId: invoice.workspaceId, invoiceId: invoice.id, expectedRevision: invoice.financialRevision || 0, financial, reason, verified: true});
+    return response.data.invoice;
+  },
   async recordExpenseOnly(invoice: CostingInvoice, workspaceId: string) {
     if (!functions) throw new Error('Invoice service is unavailable.');
     const {invoiceExpenseSnapshot}=await import('../../../../functions/invoiceExpenseSnapshot.js');

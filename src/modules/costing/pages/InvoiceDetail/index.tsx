@@ -1,3 +1,4 @@
+import InvoiceFinancialEditor from '../../components/InvoiceFinancialEditor';
 import { useEffect, useState, type ChangeEvent } from 'react';
 import { Archive, ArrowLeft, CheckCircle2, Download, FileJson, FileSpreadsheet, Loader2, RotateCcw, RotateCw, Sparkles, Trash2, XCircle, ZoomIn, ZoomOut } from 'lucide-react';
 import { createInvoiceReviewItems, getInvoiceDisplayName, getInvoiceSecondaryLabel, getInvoiceSupplierName, ingredientService, invoiceImportService, invoiceLifecycleService, invoiceProcessor, invoiceService, matchInvoiceItemsToIngredients, validateInvoiceImportMatches } from '../../services';
@@ -7,7 +8,7 @@ import type { CostingIngredient, CostingInvoice, CostingInvoiceReviewedItem, Cos
 import { useWorkspaceRegion } from '../../../../regions';
 import IngredientNutritionSetup from '../../../nutrition/components/IngredientNutritionSetup';
 import { InvoiceNotice, useInvoiceConfirmation } from '../../components/InvoiceFeedback';
-import { invoiceAccounting, invoiceFinancials } from '../../services/invoicePresentation';
+import { unifiedInvoiceStatusClass, unifiedInvoiceStatus, invoiceAccounting, invoiceFinancials } from '../../services/invoicePresentation';
 import type { IngredientNutritionSelection } from '../../../nutrition/services/ingredientNutritionProfileService';
 
 interface InvoiceDetailPageProps {
@@ -131,8 +132,9 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
 
   const processInvoice = async (action: 'process' | 'reprocess') => {
     if (!invoice || !canManageInvoices || processingAction) return;
+    if (invoice.approvedAt && !invoice.expenseRecord) {setReviewMessage('Historical approved invoice: reconcile its existing accounting treatment before reprocessing. Recovery preview is read only.');return invoice;}
 
-    if (action === 'reprocess' && !await confirm({ title: 'Reprocess invoice', invoice, message: 'Extract the invoice details again from the original attachment. Unsaved ingredient review choices will be reset. No purchase expense is recorded or reversed.', confirmLabel: 'Reprocess' })) return;
+    if (action === 'reprocess' && !await confirm({ title: 'Reprocess invoice', invoice, message: 'Extract the invoice details again from the original attachment. Unsaved ingredient review choices will be reset. Verified financial information and recorded expenses are preserved.', confirmLabel: 'Reprocess' })) return;
     const processingStartedAt = new Date().toISOString();
     setProcessingAction(action);
     setErrorMessage('');
@@ -146,7 +148,7 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
     } : current);
 
     try {
-      await invoiceService.updateInvoice(invoice.id, {
+      if (!invoice.expenseRecord && !invoice.approvedAt) await invoiceService.updateInvoice(invoice.id, {
         processingStatus: 'Processing',
         status: 'Processing',
         processingStartedAt,
@@ -162,7 +164,7 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
       });
       const extractedData = result.extractedData;
       const processingCompletedAt = new Date().toISOString();
-      const processedUpdates: Partial<CostingInvoice> = {
+      let processedUpdates: Partial<CostingInvoice> = {
         processingStatus: 'Processed',
         status: 'Processed',
         processingCompletedAt,
@@ -178,14 +180,16 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
         errorMessage: null
       };
 
-      await invoiceService.updateInvoice(invoice.id, processedUpdates);
+      const persisted = await invoiceService.getInvoice(invoice.id);
+      if (!persisted) throw new Error('Unable to reload the processed invoice. Retry safely.');
+      processedUpdates = persisted;
       const processedInvoice = { ...invoice, ...processedUpdates };
       setInvoice(current => current ? { ...current, ...processedUpdates } : current);
       if (!invoice.displayName) setDisplayNameDraft(getInvoiceDisplayName(processedInvoice));
       const reviewDrafts = createInvoiceReviewItems(extractedData?.items || []);
       setReviewItems(reviewDrafts);
       setIngredientMatches(matchInvoiceItemsToIngredients(reviewDrafts, ingredients, workspaceId || userId || ''));
-      setReviewMessage('Invoice details extracted. Process Invoice records the purchase expense; ingredient import is optional.');
+      setReviewMessage(persisted.expenseRecord ? 'Purchase recorded in Accounting. Ingredient import remains optional.' : 'Needs Review: ' + (persisted.reviewReasons?.join(' ') || 'Review financial information.'));
       return processedInvoice;
     } catch (err) {
       const processingCompletedAt = new Date().toISOString();
@@ -197,7 +201,7 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
         errorMessage: errorText
       };
 
-      await invoiceService.updateInvoice(invoice.id, failedUpdates).catch(() => undefined);
+      if (!invoice.expenseRecord && !invoice.approvedAt) await invoiceService.updateInvoice(invoice.id, failedUpdates).catch(() => undefined);
       setInvoice(current => current ? { ...current, ...failedUpdates } : current);
       setErrorMessage(errorText);
     } finally {
@@ -288,24 +292,6 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
       decision: 'Remove',
       status: 'Remove'
     } : match));
-  };
-
-  const handleRecordExpense = async () => {
-    if (!invoice || !userId || !canManageInvoices || isProcessing || isImporting || isImported || isArchived || invoice.expenseRecord) return;
-    setIsImporting(true); setErrorMessage(''); setReviewMessage('');
-    try {
-      const reviewedInvoice = invoice.processingStatus === 'Processed'
-        ? invoice
-        : await processInvoice(invoice.processingStatus === 'Pending' ? 'process' : 'reprocess');
-      if (!reviewedInvoice) return;
-      if (!await confirm({ title: 'Record Expense Only', invoice: reviewedInvoice, message: 'Record the full purchase amount once in Accounting. No ingredients, prices or inventory will be changed. The financial snapshot cannot be deleted or reversed here.', confirmLabel: 'Record Expense Only' })) return;
-      const result = await invoiceService.recordExpenseOnly(reviewedInvoice, workspaceId || userId);
-      setInvoice(current => current ? { ...current, expenseRecord: result.expenseRecord } : current);
-      notifyInvoiceLifecycleChanged();
-      setReviewMessage('Purchase expense recorded once in Accounting. Ingredient and inventory importing remains optional.');
-    } catch (error) {
-      setErrorMessage(getCustomerFriendlyErrorMessage(error, 'Unable to record expense.'));
-    } finally { finish(); setIsImporting(false); }
   };
 
   const handleApproveImport = async () => {
@@ -483,7 +469,7 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
   }
 
   const extractedItems = reviewItems;
-  const isProcessing = processingAction !== null || invoice.processingStatus === 'Processing';
+  const isProcessing = processingAction !== null || unifiedInvoiceStatus(invoice) === 'Processing';
   const currency = region.currency;
   const invoiceCurrency = invoice.expenseRecord?.currency || invoice.currency || invoice.extractedData?.currency;
   const subtotal = invoice.subtotal ?? invoice.extractedData?.subtotal;
@@ -623,11 +609,12 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
           <div>
             <p className="font-sans text-[10px] font-extrabold uppercase tracking-[0.2em] text-secondary">Purchase invoice</p>
             <h3 className="font-display text-xl font-bold text-primary tracking-tight mt-1">Purchase & accounting</h3>
-            <p className="mt-2 font-sans text-sm font-bold text-on-surface-variant">Review the invoice total before recording the purchase expense. Ingredient importing is optional.</p>
+            <p className="mt-2 font-sans text-sm font-bold text-on-surface-variant">Process records validated financial information in Accounting. Ingredient importing is optional.</p>
           </div>
           <div className="rounded-xl bg-surface-container-low p-3 text-primary"><p className="text-xs text-on-surface-variant">Total purchase amount</p><p className="mt-1 text-xl font-bold">{formatMoney(invoice.expenseRecord ? invoice.expenseRecord.totalMinor / 100 : totalAmount, invoice.expenseRecord?.currency || invoice.currency || invoice.extractedData?.currency)}</p><div className="mt-3 flex flex-wrap gap-2 text-xs"><span className="rounded-full border border-surface-container-high px-2 py-1">Accounting: {invoiceAccounting(invoice).recorded ? 'Recorded' : 'Not Recorded'}</span><span className="rounded-full border border-surface-container-high px-2 py-1">Ingredients: {isImported ? 'Imported' : 'Not Imported'}</span></div>{invoiceAccounting(invoice).legacy && <p className="mt-2 text-xs text-on-surface-variant">Historical approved import · original accounting treatment preserved.</p>}{invoiceFinancials(invoice, region.timeZone).incomplete && <p className="mt-2 text-xs text-error">Incomplete financial information. Review the original invoice; no historical expense will be recorded automatically.</p>}</div>
-          {invoice.expenseRecord && <p role="status" className="rounded-xl border p-3 text-sm">Expense recorded · No duplicate purchase will be posted if ingredients are imported later. Financial snapshot: {invoice.expenseRecord.currency} {(invoice.expenseRecord.totalMinor/100).toFixed(2)}. Ingredient rollback does not reverse this expense. Expense correction or reversal is not supported here; request financial review from the Workspace Owner.</p>}
-          <button type="button" onClick={()=>void handleRecordExpense()} disabled={!canManageInvoices || isProcessing || isImporting || isImported || isArchived || Boolean(invoice.expenseRecord)} className="rounded-full bg-primary px-5 py-3 text-sm font-bold text-on-primary disabled:opacity-50">{invoice.expenseRecord?'Expense recorded':isImporting?'Working…':'Record Expense Only'}</button>
+          {invoice.expenseRecord && <p role="status" className="rounded-xl border p-3 text-sm">Expense recorded · No duplicate purchase will be posted if ingredients are imported later. Financial snapshot: {invoice.expenseRecord.currency} {(invoice.expenseRecord.totalMinor/100).toFixed(2)}. Ingredient rollback does not reverse this expense. Financial corrections require a reason and preserve the original snapshot and audit history.</p>}
+          <InvoiceFinancialEditor key={`${invoice.id}:${invoice.financialRevision || 0}`} invoice={invoice} disabled={!canManageInvoices || isProcessing || isImporting || isArchived} onSaved={updated=>{setInvoice(updated);notifyInvoiceLifecycleChanged();setReviewMessage(updated.expenseRecord?'Purchase recorded in Accounting.':'Financial details saved. Review the remaining issues.');}} />
+          {invoice.reviewReasons?.map(reason=><p key={reason} role="status" className="text-sm text-error">{reason}</p>)}
           <div className="flex flex-col gap-2 sm:flex-row xl:flex-col 2xl:flex-row">
             <button type="button" onClick={() => setIngredientReviewOpen(true)} disabled={isProcessing || isImporting || isArchived} className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-primary/30 px-5 py-3 font-sans text-xs font-extrabold text-primary disabled:cursor-not-allowed disabled:opacity-50">
               <CheckCircle2 className="h-4 w-4" />
@@ -638,9 +625,9 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
               Cancel
             </button>
           </div>
-          <button type="button" onClick={() => processInvoice(invoice.processingStatus === 'Pending' ? 'process' : 'reprocess')} disabled={!canManageInvoices || isProcessing || isImporting || isArchived || isImported || Boolean(invoice.expenseRecord)} className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-primary/30 bg-primary/5 px-5 py-3 font-sans text-xs font-extrabold text-primary disabled:cursor-not-allowed disabled:opacity-50">
+          <button type="button" onClick={() => processInvoice(invoice.processingStatus === 'Pending' ? 'process' : 'reprocess')} disabled={!canManageInvoices || isProcessing || isImporting || isArchived} className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-primary/30 bg-primary/5 px-5 py-3 font-sans text-xs font-extrabold text-primary disabled:cursor-not-allowed disabled:opacity-50">
             {isProcessing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCw className="h-4 w-4" />}
-            {isProcessing ? 'Extracting Invoice...' : 'Extract Invoice Details'}
+            {isProcessing ? 'Processing Invoice...' : 'Process Invoice'}
           </button>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {[
@@ -661,19 +648,19 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
           <div className="rounded-xl border border-surface-container-high p-4">
             <div className="flex items-center justify-between gap-3">
               <span className="font-sans text-xs font-extrabold uppercase tracking-[0.14em] text-primary">Processing Status</span>
-              <span className={`rounded-full px-3 py-1 font-sans text-[10px] font-extrabold ${statusClassName[invoice.processingStatus]}`}>{isProcessing ? 'Processing...' : invoice.processingStatus}</span>
+              <span className={`rounded-full px-3 py-1 font-sans text-[10px] font-extrabold ${unifiedInvoiceStatusClass(invoice)}`}>{isProcessing ? 'Processing' : unifiedInvoiceStatus(invoice)}</span>
             </div>
             <p className="mt-3 font-sans text-xs font-bold text-on-surface-variant">Uploaded {formatDate(invoice.uploadDate)}</p>
           </div>
 
-          <div className="rounded-xl border border-surface-container-high bg-surface-container-low p-4">
-            <p className="font-sans text-xs font-extrabold uppercase tracking-[0.14em] text-primary">OCR Metadata</p>
+          <details className="rounded-xl border border-surface-container-high bg-surface-container-low p-4">
+            <summary className="cursor-pointer text-xs">Processing details</summary>
             <dl className="mt-3 space-y-2 font-sans text-xs font-bold text-on-surface-variant">
               <div className="flex items-center justify-between gap-3"><dt>OCR Model</dt><dd className="text-primary">Gemini 2.5 Flash</dd></div>
               <div className="flex items-center justify-between gap-3"><dt>Processed At</dt><dd className="text-primary">{formatDate(invoice.processingCompletedAt)}</dd></div>
               <div className="flex items-center justify-between gap-3"><dt>Processing Time</dt><dd className="text-primary">{formatProcessingTime(invoice.processingStartedAt, invoice.processingCompletedAt)}</dd></div>
             </dl>
-          </div>
+          </details>
 
 
         </aside>

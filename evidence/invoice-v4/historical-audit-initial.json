@@ -1,0 +1,18 @@
+{
+  "readOnly": true,
+  "invoiceCount": 93,
+  "classificationCounts": {
+    "Missing or unreliable financial information": 32,
+    "Unrecorded requiring financial verification": 7,
+    "Existing import marker; accounting reconciliation pending": 54
+  },
+  "internalStatuses": {
+    "Imported": 54,
+    "Processed": 26,
+    "Pending": 4,
+    "Processing": 7,
+    "Failed": 2
+  },
+  "note": "Field presence does not verify OCR accuracy. Duplicate and reference reconciliation remain pending. No recovery authorized or executed.",
+  "details": "Per-invoice Production data is retained locally outside version control. Only aggregate findings are published."
+}
