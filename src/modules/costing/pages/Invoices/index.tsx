@@ -269,7 +269,7 @@ export default function CostingInvoicesPage({ userId, workspaceId, canManageInvo
       if (!persisted) throw new Error('Unable to reload the processed invoice. Retry safely.');
       processedUpdates = persisted;
       updateInvoiceInHistory(invoice.id, processedUpdates);
-      setMessage(persisted.expenseRecord ? 'Purchase recorded in Accounting.' : 'Needs Review: ' + (persisted.reviewReasons?.join(' ') || 'Review financial information.'));
+      setMessage(persisted.expenseRecord ? 'Invoice OCR completed. Purchase recorded in Accounting.' : 'Invoice OCR completed. Needs Review: ' + (persisted.reviewReasons?.join(' ') || 'Review financial information.'));
     } catch (err) {
       const processingCompletedAt = new Date().toISOString();
       const errorText = getCustomerFriendlyErrorMessage(err, 'Unable to process invoice.');
