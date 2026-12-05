@@ -67,8 +67,7 @@ export const getInvoiceKpiDate = (invoice: CostingInvoice, timeZone: string) => 
 
   if (invoiceDates.length > 0) return '';
 
-  return normalizeInvoiceDate(invoice.processingCompletedAt, timeZone)
-    || normalizeInvoiceDate(invoice.uploadDate, timeZone);
+  return ''; // An upload or processing timestamp is not an invoice date.
 };
 
 export const getInvoiceKpiTotal = (invoice: CostingInvoice) => {

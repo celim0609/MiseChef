@@ -1,3 +1,5 @@
+import {invoiceRecoveryPreview} from './invoiceRecoveryPreview.js';
+import {saveInvoiceAccounting} from './invoiceV4.js';
 import {recordInvoiceExpense} from './invoiceExpense.js';
 import {getPosPromotionCatalog} from './posPromotionCatalog.js';
 import {syncPosHistoryIndex, retryHistoryIndexSync} from './posHistoryIndex.js';
@@ -1343,6 +1345,7 @@ const portfolioResumeResponseSchema = {
 
 const invoiceOcrResponseSchema = {
   type: Type.OBJECT,
+  required: ['supplier','invoiceNumber','invoiceDate','currency','subtotal','gst','total','financialWarnings','items'],
   properties: {
     supplier: { type: Type.STRING },
     invoiceNumber: { type: Type.STRING },
@@ -1351,6 +1354,7 @@ const invoiceOcrResponseSchema = {
     subtotal: { type: Type.NUMBER },
     gst: { type: Type.NUMBER },
     total: { type: Type.NUMBER },
+    financialWarnings: { type: Type.ARRAY, items: { type: Type.STRING } },
     items: {
       type: Type.ARRAY,
       items: {
@@ -1748,6 +1752,7 @@ const sanitizeInvoiceOcr = value => {
   const items = Array.isArray(source.items) ? source.items : [];
 
   return {
+    financialWarnings: Array.isArray(source.financialWarnings) ? source.financialWarnings.filter(v=>typeof v==='string').slice(0,20) : ['OCR financial reliability was not supplied. Verify against the attachment.'],
     supplier: readString(source.supplier),
     invoiceNumber: readString(source.invoiceNumber),
     invoiceDate: readString(source.invoiceDate),
@@ -1838,7 +1843,17 @@ const sanitizeInvoiceStorageFileName = fileName => {
   return sanitized || 'invoice';
 };
 
-export const recordInvoiceExpenseOnly = onCall({region: REGION, invoker: 'public'}, request => recordInvoiceExpense({db,uid:requireAuthenticatedUser(request),input:request.data}));
+export const recordInvoiceExpenseOnly = onCall({region: REGION, invoker: 'public'}, request => { requireAuthenticatedUser(request); throw new HttpsError('failed-precondition','Use Process or save verified financial details. Historical recovery is preview only.'); });
+
+export const previewInvoiceRecovery = onCall({region: REGION, invoker: 'public'}, async request => {
+ const uid=requireAuthenticatedUser(request),workspaceId=readString(request.data?.workspaceId);
+ const access=await requireWorkspaceEntitlements({db,uid,workspaceId});
+ if(!['Owner','Manager'].includes(access.role))throw new HttpsError('permission-denied','Only an Owner or Manager can preview historical recovery.');
+ const [invoices,indexes]=await Promise.all([db.collection('invoices').where('workspaceId','==',workspaceId).get(),db.collection('invoiceExpenseIndex').where('workspaceId','==',workspaceId).get()]);
+ return {readOnly:true,recoveryEnabled:false,approvalRequired:true,invoices:invoiceRecoveryPreview(invoices.docs.map(d=>({...d.data(),id:d.id})),indexes.docs.map(d=>({...d.data(),id:d.id})))};
+});
+
+export const saveInvoiceFinancials = onCall({region: REGION, invoker: 'public'}, request => saveInvoiceAccounting({db,uid:requireAuthenticatedUser(request),input:request.data}));
 
 export const createInvoiceUpload = onCall({
   region: REGION,
@@ -1871,6 +1886,7 @@ export const createInvoiceUpload = onCall({
       fileUrl: '',
       fileType,
       uploadDate,
+      accountingLifecycleVersion: 4,
       status: 'Pending',
       processingStatus: 'Pending',
       extractedData: null,
@@ -2104,6 +2120,7 @@ export const parseInvoiceToJson = onCall({
       throw new HttpsError('permission-denied', 'Your workspace role cannot process invoices.');
     }
     companyId = entitlements.workspaceId;
+    if(invoiceRecord.approvedAt && !invoiceRecord.expenseRecord)return {invoice:invoiceRecord.extractedData || null,persistedInvoice:invoiceRecord,requiresHistoricalReview:true};
 
     const fileUrl = readString(invoiceRecord.fileUrl);
     if (!fileUrl || !isFirebaseStorageUrl(fileUrl)) {
@@ -2146,9 +2163,11 @@ export const parseInvoiceToJson = onCall({
           text: [
             'Extract structured data from this supplier invoice for chef costing review.',
             'Return ONLY valid JSON with this exact shape:',
-            '{"supplier":"","invoiceNumber":"","invoiceDate":"","currency":"","subtotal":0,"gst":0,"total":0,"items":[{"name":"","quantity":0,"unit":"","unitPrice":0,"total":0}]}',
+            '{"supplier":"","invoiceNumber":"","invoiceDate":"","currency":"","subtotal":0,"gst":0,"total":0,"financialWarnings":[],"items":[{"name":"","quantity":0,"unit":"","unitPrice":0,"total":0}]}',
             'Rules:',
             '- Do not invent values that are not visible in the invoice.',
+            '- Return financialWarnings as an array: list every missing, unreadable, ambiguous, conflicting or uncertain supplier, invoice number, invoice date, final total or currency. Use an empty array only when all are clearly readable.',
+            '- Return dates as YYYY-MM-DD only when the actual invoice date is unambiguous. Otherwise leave invoiceDate empty and explain in financialWarnings.',
             '- Keep item names as written on the invoice, cleaned only for obvious OCR spacing issues.',
             '- Use numbers only for quantity, unitPrice, subtotal, gst, and total.',
             '- Use the invoice currency code or visible symbol text when clear.',
@@ -2167,7 +2186,19 @@ export const parseInvoiceToJson = onCall({
     const invoice = sanitizeInvoiceOcr(parseJsonResponse(response.text, {}, includeDiagnostics));
     logger.info('AI invoice OCR parsed', { requesterId, action, attempts, supplierPresent: Boolean(invoice.supplier), itemCount: invoice.items.length });
     await logRequest({ requesterId, companyId, action, status: 'success', attempts, response, responseTime: Date.now() - startedAt });
-    return { invoice };
+    let persisted;
+    try {
+      persisted = await saveInvoiceAccounting({db,uid:requesterId,input:{workspaceId:companyId,invoiceId,expectedRevision:invoiceRecord.financialRevision||0},extraction:invoice});
+    } catch (accountingError) {
+      // OCR succeeded: retain its result for review/retry without a partial expense.
+      persisted = await db.runTransaction(async tx=>{
+        const ref=db.collection('invoices').doc(invoiceId),snapshot=await tx.get(ref),current=snapshot.data();
+        if(current.expenseRecord || (current.financialRevision||0)!==(invoiceRecord.financialRevision||0))return {invoice:current};
+        const updates={extractedData:invoice,processingStatus:'Processed',status:'Processed',processingCompletedAt:new Date().toISOString(),accountingState:'Needs Review',reviewReasons:[`OCR succeeded but Accounting could not record the purchase: ${accountingError.message}. Review the financial details and save to retry safely.`],errorMessage:null};
+        tx.update(ref,updates);return {invoice:{...current,...updates}};
+      });
+    }
+    return { invoice, persistedInvoice: persisted.invoice };
   } catch (err) {
     await releaseMonthlySubscriptionUsage({ db, reservation: usageReservation }).catch(releaseError => {
       logger.warn('Unable to release invoice OCR subscription usage', { requesterId, ...getErrorDiagnostics(releaseError) });

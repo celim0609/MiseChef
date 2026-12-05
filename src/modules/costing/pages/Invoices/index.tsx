@@ -3,7 +3,7 @@ import { getInvoiceDisplayName, invoiceLifecycleService, invoiceProcessor, invoi
 import { getCustomerFriendlyErrorMessage } from '../../../../utils/customerErrorMessages';
 import type { CostingInvoice, CostingInvoiceFileType, CostingInvoiceStatus } from '../../types';
 import { useWorkspaceRegion } from '../../../../regions';
-import { filterInvoiceHistory, invoiceAccounting, invoiceDashboard, invoiceFinancials } from '../../services/invoicePresentation';
+import { unifiedInvoiceStatusClass, unifiedInvoiceStatus, type UnifiedInvoiceStatus, filterInvoiceHistory, invoiceAccounting, invoiceDashboard, invoiceFinancials } from '../../services/invoicePresentation';
 import { InvoiceNotice, useInvoiceConfirmation } from '../../components/InvoiceFeedback';
 
 interface CostingInvoicesPageProps {
@@ -41,12 +41,12 @@ const getFileType = (file: File): CostingInvoiceFileType => (
 );
 
 const isDirectDeleteStatus = (status: CostingInvoiceStatus) => ['Pending', 'Processed', 'Failed'].includes(status);
-const invoiceStatuses: CostingInvoiceStatus[] = ['Pending', 'Processing', 'Processed', 'Imported', 'Failed', 'Archived'];
+const invoiceStatuses: UnifiedInvoiceStatus[] = ['Pending', 'Processing', 'Recorded', 'Needs Review', 'Failed'];
 
-const getInitialStatusFilter = (): CostingInvoiceStatus | null => {
+const getInitialStatusFilter = (): UnifiedInvoiceStatus | null => {
   const requestedStatus = new URLSearchParams(window.location.search).get('status');
-  return invoiceStatuses.includes(requestedStatus as CostingInvoiceStatus)
-    ? requestedStatus as CostingInvoiceStatus
+  return invoiceStatuses.includes(requestedStatus as UnifiedInvoiceStatus)
+    ? requestedStatus as UnifiedInvoiceStatus
     : null;
 };
 
@@ -57,6 +57,7 @@ const notifyInvoiceLifecycleChanged = () => {
 export default function CostingInvoicesPage({ userId, workspaceId, canManageInvoices = false, openUploadRequest, onQuickAddHandled, onOpenInvoice }: CostingInvoicesPageProps) {
   const region = useWorkspaceRegion();
   const { confirm, finish, dialog } = useInvoiceConfirmation();
+  const [recoveryPreview, setRecoveryPreview] = useState<Awaited<ReturnType<typeof invoiceService.recoveryPreview>> | null>(null);
   const [supplierFilter, setSupplierFilter] = useState('');
   const [accountingFilter, setAccountingFilter] = useState('');
   const singleUploadInputRef = useRef<HTMLInputElement | null>(null);
@@ -69,7 +70,7 @@ export default function CostingInvoicesPage({ userId, workspaceId, canManageInvo
   const [activeLifecycleInvoiceId, setActiveLifecycleInvoiceId] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<CostingInvoiceStatus | null>(getInitialStatusFilter);
+  const [statusFilter, setStatusFilter] = useState<UnifiedInvoiceStatus | null>(getInitialStatusFilter);
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [message, setMessage] = useState('');
@@ -253,7 +254,7 @@ export default function CostingInvoicesPage({ userId, workspaceId, canManageInvo
       const result = await invoiceProcessor.processInvoice({ ...invoice, processingStatus: 'Processing', status: 'Processing', processingStartedAt, errorMessage: null });
       const extractedData = result.extractedData;
       const processingCompletedAt = new Date().toISOString();
-      const processedUpdates: Partial<CostingInvoice> = {
+      let processedUpdates: Partial<CostingInvoice> = {
         processingStatus: 'Processed', status: 'Processed', processingCompletedAt, extractedData,
         supplier: extractedData?.supplier || invoice.supplier,
         invoiceNumber: extractedData?.invoiceNumber || invoice.invoiceNumber,
@@ -264,9 +265,11 @@ export default function CostingInvoicesPage({ userId, workspaceId, canManageInvo
         total: extractedData?.total ?? invoice.total,
         errorMessage: null
       };
-      await invoiceService.updateInvoice(invoice.id, processedUpdates);
+      const persisted = await invoiceService.getInvoice(invoice.id);
+      if (!persisted) throw new Error('Unable to reload the processed invoice. Retry safely.');
+      processedUpdates = persisted;
       updateInvoiceInHistory(invoice.id, processedUpdates);
-      setMessage('Invoice OCR completed.');
+      setMessage(persisted.expenseRecord ? 'Invoice OCR completed. Purchase recorded in Accounting.' : 'Invoice OCR completed. Needs Review: ' + (persisted.reviewReasons?.join(' ') || 'Review financial information.'));
     } catch (err) {
       const processingCompletedAt = new Date().toISOString();
       const errorText = getCustomerFriendlyErrorMessage(err, 'Unable to process invoice.');
@@ -299,46 +302,46 @@ export default function CostingInvoicesPage({ userId, workspaceId, canManageInvo
       <section aria-label="Invoice dashboard" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {[['Recorded purchases · ' + dashboard.month, Object.entries(dashboard.totals).map(([currency, minor]) => currency + ' ' + (minor / 100).toFixed(2)).join(' · ') || 'No recorded purchases'], ['Recorded invoices', dashboard.recorded], ['Unrecorded invoices', dashboard.unrecorded], ['Pending processing', dashboard.pending]].map(([label, value]) => <div key={label} className="rounded-xl border border-surface-container-high bg-surface p-4"><p className="text-xs text-on-surface-variant">{label}</p><p className="mt-1 break-words text-lg font-bold text-primary">{isLoading ? '…' : value}</p></div>)}
       </section>
-      <p className="text-xs text-on-surface-variant">Counts include archived invoices. Pending processing includes failed extractions. Historical approved imports retain their existing accounting treatment; OCR completion alone is not a recorded expense.{dashboard.incomplete > 0 && ` ${dashboard.incomplete} recorded historical invoice(s) have incomplete financial information.`}</p>
+      <p className="text-xs text-on-surface-variant">Counts include archived invoices. Open Needs Review invoices to correct missing or uncertain financial information.{dashboard.incomplete > 0 && ` ${dashboard.incomplete} recorded historical invoice(s) have incomplete financial information.`}</p>
       <section aria-label="Invoice upload" className="rounded-xl border border-surface-container-high bg-surface p-4">
-        <p className="text-on-surface-variant">Upload PDF, JPG, PNG or WEBP (up to 10 MB). Review extracted invoice details, then choose Record Expense Only. No ingredient fields are required.</p>
+        <p className="text-on-surface-variant">Upload PDF, JPG, PNG or WEBP (up to 10 MB). Process automatically records validated purchases in Accounting. No ingredient fields are required.</p>
         <input aria-label="Upload invoice file" ref={singleUploadInputRef} type="file" accept={INVOICE_FILE_ACCEPT} onChange={handleInvoiceUpload} className="hidden" />
         <input aria-label="Upload multiple invoice files" ref={multipleUploadInputRef} type="file" accept={INVOICE_FILE_ACCEPT} multiple onChange={handleInvoiceUpload} className="hidden" />
         {isUploading && <div role="status" className="mt-3"><p>Uploading… {uploadProgress || 0}%</p><progress aria-label="Invoice upload progress" value={uploadProgress || 0} max={100} className="mt-1 w-full accent-primary" /></div>}
-        {processingInvoiceId && <p role="status" className="mt-2 text-primary">Extracting invoice details… Keep this page open. No purchase expense is recorded during OCR.</p>}
+        {processingInvoiceId && <p role="status" className="mt-2 text-primary">Processing invoice… Validated purchases are recorded automatically.</p>}
       </section>
       <InvoiceNotice message={message} /><InvoiceNotice message={errorMessage} error />
       {errorMessage && <button type="button" onClick={() => { setErrorMessage(''); invoiceService.listInvoices(userId, { includeArchived: true, workspaceId: workspaceId || userId }).then(setInvoiceHistory).catch(error => setErrorMessage(getCustomerFriendlyErrorMessage(error, 'Unable to reload invoices.'))); }} className="rounded-full border border-surface-container-high px-4 py-2 text-primary">Reload invoices</button>}
+      <style>{`@media(max-width:767px){.invoice-v4-history{overflow:visible!important}.invoice-v4-history table,.invoice-v4-history tbody{display:block;width:100%;min-width:0!important}.invoice-v4-history tr{display:grid;grid-template-columns:minmax(0,1fr) auto;padding:8px 0}.invoice-v4-history td{display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere;padding:6px}.invoice-v4-history td:first-child,.invoice-v4-history td:last-child{grid-column:1/-1}.invoice-v4-history td:nth-child(4){grid-column:1/-1}}`}</style>
+      {canManageInvoices && <button type="button" className="rounded-full border px-4 py-2 text-sm" onClick={async()=>{try{setRecoveryPreview(await invoiceService.recoveryPreview(workspaceId||userId||''));}catch(e){setErrorMessage(getCustomerFriendlyErrorMessage(e,'Unable to preview recovery.'));}}}>Preview historical recovery</button>}
+      {recoveryPreview&&<section className="space-y-3 rounded-xl border p-4"><h3 className="font-bold">Historical recovery preview</h3><p className="text-sm">Read only. No recovery will run. Financial verification and explicit approval are required before historical recovery.</p>{recoveryPreview.invoices.map(row=><article key={row.invoiceId} className="break-words rounded border p-3 text-sm"><p className="font-semibold">{row.supplier||'Supplier missing'} · {row.invoiceDate||'Invoice date missing'} · {row.currency||'Currency missing'} {row.totalMinor===null?'Amount missing':(row.totalMinor/100).toFixed(2)}</p><p>{row.invoiceId} · {row.classification}</p><p>{row.missingInformation.join(' ')}</p>{row.duplicateRisk.length>0&&<p>Duplicate risk: {row.duplicateRisk.join(', ')}</p>}<p>References: {JSON.stringify(row.existingAccountingReferences)}</p><p>{row.proposedAction}</p></article>)}</section>}
       <section aria-labelledby="invoice-history-title" className="space-y-3 rounded-xl border border-surface-container-high bg-surface p-4">
         <div className="flex flex-wrap items-center justify-between gap-3"><h3 id="invoice-history-title" className="text-lg font-bold text-primary">Invoice History</h3><label className="flex items-center gap-2 text-on-surface-variant"><input type="checkbox" checked={showArchived} onChange={event => setShowArchived(event.target.checked)} />Include archived</label></div>
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           <label className="text-xs text-on-surface-variant">Search<input aria-label="Search invoices" value={searchQuery} onChange={event => setSearchQuery(event.target.value)} placeholder="Supplier, invoice number or filename" className="mt-1 w-full rounded-lg border border-surface-container-high bg-surface px-3 py-2 text-sm text-primary" /></label>
           <label className="text-xs text-on-surface-variant">Supplier<select value={supplierFilter} onChange={event => setSupplierFilter(event.target.value)} className="mt-1 w-full rounded-lg border border-surface-container-high bg-surface px-3 py-2 text-sm text-primary"><option value="">All suppliers</option>{suppliers.map(supplier => <option key={supplier}>{supplier}</option>)}</select></label>
-          <label className="text-xs text-on-surface-variant">OCR status<select value={statusFilter || ''} onChange={event => setStatusFilter(event.target.value as CostingInvoiceStatus || null)} className="mt-1 w-full rounded-lg border border-surface-container-high bg-surface px-3 py-2 text-sm text-primary"><option value="">All statuses</option>{invoiceStatuses.map(status => <option key={status}>{status}</option>)}</select></label>
-          <label className="text-xs text-on-surface-variant">Accounting status<select value={accountingFilter} onChange={event => setAccountingFilter(event.target.value)} className="mt-1 w-full rounded-lg border border-surface-container-high bg-surface px-3 py-2 text-sm text-primary"><option value="">All accounting statuses</option><option>Recorded</option><option>Not Recorded</option></select></label>
+          <label className="text-xs text-on-surface-variant">Status<select value={statusFilter || ''} onChange={event => setStatusFilter(event.target.value as UnifiedInvoiceStatus || null)} className="mt-1 w-full rounded-lg border border-surface-container-high bg-surface px-3 py-2 text-sm text-primary"><option value="">All statuses</option>{invoiceStatuses.map(status => <option key={status}>{status}</option>)}</select></label>
           <label className="text-xs text-on-surface-variant">Invoice date from<input type="date" value={fromDate} max={toDate || undefined} onChange={event => setFromDate(event.target.value)} className="mt-1 w-full rounded-lg border border-surface-container-high bg-surface px-3 py-2 text-sm text-primary" /></label>
           <label className="text-xs text-on-surface-variant">Invoice date to<input type="date" value={toDate} min={fromDate || undefined} onChange={event => setToDate(event.target.value)} className="mt-1 w-full rounded-lg border border-surface-container-high bg-surface px-3 py-2 text-sm text-primary" /></label>
         </div>
         <div className="flex items-center justify-between text-xs text-on-surface-variant"><span>{visibleInvoices.length} invoices · dates use invoice financial information</span><button type="button" onClick={() => { clearStatusFilter(); setSearchQuery(''); setSupplierFilter(''); setAccountingFilter(''); setFromDate(''); setToDate(''); }} className="rounded-full border border-surface-container-high px-3 py-1.5 text-primary">Clear filters</button></div>
-        <div className="overflow-x-auto rounded-lg border border-surface-container-high">
-          <table className="w-full min-w-[980px] text-left text-[13px] text-primary">
-            <thead className="bg-surface-container-low"><tr>{['Supplier / invoice', 'Invoice date', 'Uploaded', 'Total', 'OCR status', 'Accounting', 'Ingredients', 'Actions'].map(label => <th key={label} className="px-3 py-2 font-semibold">{label}</th>)}</tr></thead>
+        <div className="invoice-v4-history overflow-x-auto rounded-lg border border-surface-container-high">
+          <table className="w-full text-left text-[13px] text-primary">
+            <thead className="hidden bg-surface-container-low md:table-header-group"><tr>{['Supplier / invoice', 'Invoice date', 'Total', 'Status', 'Actions'].map(label => <th key={label} className="px-3 py-2 font-semibold">{label}</th>)}</tr></thead>
             <tbody>{visibleInvoices.map(invoice => {
               const info = invoiceFinancials(invoice, region.timeZone), accounting = invoiceAccounting(invoice);
               const busy = Boolean(activeLifecycleInvoiceId || processingInvoiceId);
               return <tr key={invoice.id} className="border-t border-surface-container-high align-top hover:bg-surface-container-low/50">
-                <td className="max-w-[240px] px-3 py-2"><p className="break-words font-semibold">{info.supplier || 'Supplier not available'}</p><p>{info.number || 'Invoice number missing'}</p><p className="mt-1 truncate text-xs text-on-surface-variant" title={getInvoiceDisplayName(invoice)}>{getInvoiceDisplayName(invoice)}</p>{info.incomplete && <p className="mt-1 text-xs text-error">Incomplete financial information</p>}</td>
-                <td className="whitespace-nowrap px-3 py-2">{info.date || 'Not available'}</td><td className="px-3 py-2 text-xs">{formatUploadDate(invoice.uploadDate)}</td>
-                <td className="whitespace-nowrap px-3 py-2 font-semibold">{info.amount === null || !info.currency ? 'Not available' : `${info.currency} ${info.amount.toFixed(2)}`}</td>
-                <td className="px-3 py-2"><span className={`inline-block rounded-full px-2 py-1 text-xs ${statusClassName[invoice.processingStatus]}`}>{invoice.processingStatus}</span></td>
-                <td className="px-3 py-2"><span className={`inline-block rounded-full px-2 py-1 text-xs ${accounting.recorded ? 'bg-primary/10 text-primary' : 'bg-surface-container-high text-on-surface-variant'}`}>{accounting.recorded ? 'Recorded' : 'Not Recorded'}</span>{accounting.legacy && <p className="mt-1 text-xs text-on-surface-variant">Historical approved import</p>}</td>
-                <td className="px-3 py-2">{accounting.imported ? 'Imported' : 'Not Imported'}</td>
+                <td className="max-w-[240px] px-3 py-2"><p className="break-words font-semibold">{info.supplier || 'Supplier not available'}</p><p>{info.number || 'Invoice number missing'}</p>{info.incomplete && <p className="mt-1 text-xs text-error">Incomplete financial information</p>}</td>
+                <td className="whitespace-nowrap px-3 py-2">{info.date || 'Not available'}</td>
+                <td className="whitespace-nowrap px-3 py-2 font-semibold">{info.amount === null ? 'Total missing' : !info.currency ? 'Currency missing' : `${info.currency} ${info.amount.toFixed(2)}`}</td>
+                <td className="px-3 py-2"><span className={`inline-block rounded-full px-2 py-1 text-xs ${unifiedInvoiceStatusClass(invoice)}`}>{unifiedInvoiceStatus(invoice)}</span>{invoice.reviewReasons?.map(reason=><p key={reason} className="mt-1 text-xs text-error">{reason}</p>)}</td>
                 <td className="px-3 py-2"><div className="flex flex-wrap gap-2"><button type="button" onClick={() => onOpenInvoice(invoice.id)} className="rounded-full border border-primary/30 px-3 py-1.5 font-semibold">View Invoice</button>
-                {canManageInvoices && ['Pending', 'Failed'].includes(invoice.processingStatus) && !invoice.expenseRecord && <button type="button" disabled={busy} onClick={() => void handleProcessInvoice(invoice)} className="rounded-full bg-primary px-3 py-1.5 text-on-primary disabled:opacity-50">{processingInvoiceId === invoice.id ? 'Extracting…' : invoice.processingStatus === 'Failed' ? 'Retry OCR' : 'Extract details'}</button>}
-                {canManageInvoices && invoice.processingStatus !== 'Processing' && <><button type="button" disabled={busy} onClick={() => void (invoice.processingStatus === 'Archived' ? handleRestoreInvoice(invoice) : handleArchiveInvoice(invoice))} className="rounded-full border border-surface-container-high px-3 py-1.5 disabled:opacity-50">{invoice.processingStatus === 'Archived' ? 'Restore' : 'Archive'}</button>{!invoice.expenseRecord && <button type="button" disabled={busy} onClick={() => void handleDeleteInvoice(invoice)} className="rounded-full border border-error/30 px-3 py-1.5 text-error disabled:opacity-50">Delete</button>}</>}
+                {canManageInvoices && ['Pending', 'Failed', 'Needs Review'].includes(unifiedInvoiceStatus(invoice)) && !invoice.expenseRecord && !invoice.approvedAt && <button type="button" disabled={busy} onClick={() => void handleProcessInvoice(invoice)} className="rounded-full bg-primary px-3 py-1.5 text-on-primary disabled:opacity-50">{processingInvoiceId === invoice.id ? 'Extracting…' : invoice.processingStatus === 'Failed' ? 'Retry OCR' : 'Process'}</button>}
+                {canManageInvoices && invoice.processingStatus !== 'Processing' && <><button type="button" disabled={busy} onClick={() => void (invoice.processingStatus === 'Archived' ? handleRestoreInvoice(invoice) : handleArchiveInvoice(invoice))} className="rounded-full border border-surface-container-high px-3 py-1.5 disabled:opacity-50">{invoice.processingStatus === 'Archived' ? 'Restore' : 'Archive'}</button>{!invoice.expenseRecord && !invoice.approvedAt && <button type="button" disabled={busy} onClick={() => void handleDeleteInvoice(invoice)} className="rounded-full border border-error/30 px-3 py-1.5 text-error disabled:opacity-50">Delete</button>}</>}
                 </div></td>
               </tr>;
-            })}{!visibleInvoices.length && <tr><td colSpan={8} className="px-3 py-6 text-center text-on-surface-variant">{isLoading ? 'Loading invoices…' : 'No invoices match this view. Clear filters or upload an invoice.'}</td></tr>}</tbody>
+            })}{!visibleInvoices.length && <tr><td colSpan={5} className="px-3 py-6 text-center text-on-surface-variant">{isLoading ? 'Loading invoices…' : 'No invoices match this view. Clear filters or upload an invoice.'}</td></tr>}</tbody>
           </table>
         </div>
       </section>
