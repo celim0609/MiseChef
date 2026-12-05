@@ -26,6 +26,7 @@ export async function saveInvoiceAccounting({db,uid,input,extraction,now=new Dat
   if(!ws.exists||!hasActiveBusinessEntitlement(workspace,now)||!(workspace.ownerId===uid||membership?.status==='Active'&&['Owner','Manager','Head Chef','Purchasing'].includes(membership.role)))throw new HttpsError('permission-denied','Your workspace role cannot record invoice expenses.');
   if(!document.exists||invoice.workspaceId!==workspaceId)throw new HttpsError('permission-denied','Invoice is outside this workspace.');
   if(invoice.processingStatus==='Archived')failure('Restore this invoice before processing or correcting it.');
+  if(!extraction && invoice.approvedAt && !invoice.expenseRecord)failure('Historical accounting must be reconciled and verified before financial correction. Recovery is preview only.');
   const revision=invoice.financialRevision || 0;
   if(extraction && input.expectedRevision!==undefined && input.expectedRevision!==revision) {if(invoice.expenseRecord)return {invoice,alreadyRecorded:true};failure('Invoice changed during processing. Reload and retry.');}
   if(!extraction && input.expectedRevision!==revision)failure('Invoice changed. Reload before saving financial corrections.');

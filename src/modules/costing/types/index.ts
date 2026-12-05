@@ -74,7 +74,6 @@ export interface InvoiceExpenseRecord {
 }
 
 export interface CostingInvoice {
-  accountingReconciliation?: {recognized: boolean};
   accountingLifecycleVersion?: number;
   financialRevision?: number;
   accountingState?: string;

@@ -48,7 +48,7 @@ export const filterInvoiceHistory = (invoices: CostingInvoice[], filters: Invoic
 
 export type UnifiedInvoiceStatus = 'Pending' | 'Processing' | 'Recorded' | 'Needs Review' | 'Failed';
 export const unifiedInvoiceStatus = (invoice: CostingInvoice): UnifiedInvoiceStatus => {
- if (invoice.expenseRecord || invoice.accountingReconciliation?.recognized || isPurchaseKpiEligible(invoice) && !invoiceFinancials(invoice, 'UTC').incomplete) return 'Recorded';
+ if (invoice.expenseRecord || isPurchaseKpiEligible(invoice) && !invoiceFinancials(invoice, 'UTC').incomplete) return 'Recorded';
  if (invoice.accountingState === 'Needs Review' || invoice.reviewReasons?.length) return 'Needs Review';
  if (invoice.processingStatus === 'Pending') return 'Pending';
  if (invoice.processingStatus === 'Processing') return invoice.processingStartedAt && Date.now()-Date.parse(invoice.processingStartedAt)<10*60*1000 ? 'Processing' : 'Needs Review';
