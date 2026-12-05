@@ -8,7 +8,7 @@ import type { CostingIngredient, CostingInvoice, CostingInvoiceReviewedItem, Cos
 import { useWorkspaceRegion } from '../../../../regions';
 import IngredientNutritionSetup from '../../../nutrition/components/IngredientNutritionSetup';
 import { InvoiceNotice, useInvoiceConfirmation } from '../../components/InvoiceFeedback';
-import { unifiedInvoiceStatus, invoiceAccounting, invoiceFinancials } from '../../services/invoicePresentation';
+import { unifiedInvoiceStatusClass, unifiedInvoiceStatus, invoiceAccounting, invoiceFinancials } from '../../services/invoicePresentation';
 import type { IngredientNutritionSelection } from '../../../nutrition/services/ingredientNutritionProfileService';
 
 interface InvoiceDetailPageProps {
@@ -647,7 +647,7 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
           <div className="rounded-xl border border-surface-container-high p-4">
             <div className="flex items-center justify-between gap-3">
               <span className="font-sans text-xs font-extrabold uppercase tracking-[0.14em] text-primary">Processing Status</span>
-              <span className={`rounded-full px-3 py-1 font-sans text-[10px] font-extrabold ${statusClassName[invoice.processingStatus]}`}>{isProcessing ? 'Processing' : unifiedInvoiceStatus(invoice)}</span>
+              <span className={`rounded-full px-3 py-1 font-sans text-[10px] font-extrabold ${unifiedInvoiceStatusClass(invoice)}`}>{isProcessing ? 'Processing' : unifiedInvoiceStatus(invoice)}</span>
             </div>
             <p className="mt-3 font-sans text-xs font-bold text-on-surface-variant">Uploaded {formatDate(invoice.uploadDate)}</p>
           </div>

@@ -13,7 +13,7 @@ export const invoiceFinancials = (invoice: CostingInvoice, timeZone: string) => 
   const date = normalizeInvoiceDate(snapshot?.invoiceDate || invoice.invoiceDate || invoice.extractedData?.invoiceDate, timeZone);
   const currency = (snapshot?.currency || invoice.currency || invoice.extractedData?.currency || '').trim().toUpperCase();
   const raw = snapshot ? snapshot.totalMinor / 100 : invoice.total ?? invoice.extractedData?.total;
-  const amount = typeof raw === 'number' && Number.isFinite(raw) ? raw : null;
+  const amount = typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : null;
   return { supplier, number, date, currency, amount, incomplete: !supplier || !number || !date || !/^[A-Z]{3}$/.test(currency) || amount === null || amount <= 0 };
 };
 export const invoiceDashboard = (invoices: CostingInvoice[], today: Date, timeZone: string) => {
@@ -55,3 +55,8 @@ export const unifiedInvoiceStatus = (invoice: CostingInvoice): UnifiedInvoiceSta
  if (invoice.processingStatus === 'Pending') return 'Pending';
  return 'Needs Review';
 };
+
+export const unifiedInvoiceStatusClass = (invoice: CostingInvoice) => ({
+ Pending: 'bg-yellow-100 text-yellow-800', Processing: 'bg-blue-100 text-blue-800',
+ Recorded: 'bg-green-100 text-green-800', 'Needs Review': 'bg-amber-100 text-amber-900', Failed: 'bg-red-100 text-red-800'
+}[unifiedInvoiceStatus(invoice)]);
