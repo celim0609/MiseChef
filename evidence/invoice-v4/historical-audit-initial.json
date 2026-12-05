@@ -1,0 +1,880 @@
+{
+  "readOnly": true,
+  "invoiceCount": 93,
+  "classificationCounts": {
+    "Missing or unreliable financial information": 32,
+    "Unrecorded requiring financial verification": 7,
+    "Existing import marker; accounting reconciliation pending": 54
+  },
+  "internalStatuses": {
+    "Imported": 54,
+    "Processed": 26,
+    "Pending": 4,
+    "Processing": 7,
+    "Failed": 2
+  },
+  "note": "Field presence does not verify OCR accuracy. Duplicate and reference reconciliation remain pending. No recovery authorized or executed.",
+  "invoices": [
+    {
+      "invoiceId": "0R88a03tI9CDq5NKG5iL",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [
+        "currency"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "1RCt6dBEW9WSncV4Yrl1",
+      "classification": "Missing or unreliable financial information",
+      "missing": [
+        "invoiceNumber",
+        "invoiceDate",
+        "currency"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "27fMyYJYEmZfQb4PaKwy",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [
+        "invoiceNumber",
+        "invoiceDate"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "391LsFlYNm9ljJdYKBP1",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [
+        "currency"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "4a9W990PGxQoL5CNMlpy",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "4phMm3rYXQJaGa8miRAo",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "5rJEyMxO0VhLfgu3Lqh2",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "7HZwIXxrM9XFQpl5PJYu",
+      "classification": "Missing or unreliable financial information",
+      "missing": [
+        "invoiceNumber",
+        "invoiceDate",
+        "currency"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "7WoxMQEKxYiclmRmfFyP",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [
+        "invoiceNumber",
+        "currency"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "7p77gbzFuw5ydG2V4yKv",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [
+        "invoiceNumber",
+        "invoiceDate"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "7sdT8QEQ7dttkxyT5GdO",
+      "classification": "Missing or unreliable financial information",
+      "missing": [
+        "supplier",
+        "invoiceNumber",
+        "invoiceDate",
+        "currency",
+        "total"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "8lvlraqgAILnULr6fWBv",
+      "classification": "Missing or unreliable financial information",
+      "missing": [
+        "invoiceNumber",
+        "invoiceDate",
+        "currency"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "96nsA2eepxOcxpPPuIh8",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [
+        "invoiceNumber",
+        "invoiceDate"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "AQrbctREG5s06GmVPSxK",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [
+        "currency"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "B4OQuX3LiUyS5RcJT6Iq",
+      "classification": "Unrecorded requiring financial verification",
+      "missing": [],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "BHMTBKpOoSazYJDP8glI",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [
+        "currency"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "DLMsTjxpb4LzfDfmMS33",
+      "classification": "Missing or unreliable financial information",
+      "missing": [
+        "supplier",
+        "invoiceNumber",
+        "invoiceDate",
+        "currency",
+        "total"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "DjQKtcMvbMYl0zBJK5lc",
+      "classification": "Missing or unreliable financial information",
+      "missing": [
+        "supplier",
+        "invoiceNumber",
+        "invoiceDate",
+        "currency",
+        "total"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "Ful1oVwHYSjbTYVODViG",
+      "classification": "Missing or unreliable financial information",
+      "missing": [
+        "invoiceNumber",
+        "invoiceDate",
+        "currency"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "GEcWxESbpKKQfEegiPai",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "GGtPPyJFfw8sGlK1jw2r",
+      "classification": "Missing or unreliable financial information",
+      "missing": [
+        "supplier",
+        "invoiceNumber",
+        "invoiceDate",
+        "currency",
+        "total"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "HJDRtwsWc4YoJmHSzAUA",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "HrkE4uh2OqpPOaXKFshq",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "I3tLjiROaI3tln7haAtp",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [
+        "currency"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "IPzo8U12iLmdpuFG8Q4H",
+      "classification": "Missing or unreliable financial information",
+      "missing": [
+        "supplier",
+        "invoiceNumber",
+        "invoiceDate",
+        "currency",
+        "total"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "IkecSw62ow0NOxeMR8fX",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [
+        "invoiceNumber",
+        "invoiceDate"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "J1PDPb6TWpMfBwWnXf3a",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "JgJgRie3gGBrguvWZiP8",
+      "classification": "Missing or unreliable financial information",
+      "missing": [
+        "currency"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "JyIgIfKYFbu5zTSdhvna",
+      "classification": "Unrecorded requiring financial verification",
+      "missing": [],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "K42kKUvadRscVd12rUkl",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [
+        "currency"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "MVoZzVwtGHZooDYJ5hmj",
+      "classification": "Missing or unreliable financial information",
+      "missing": [
+        "currency"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "NWQWiRxGWdi6o4mCYE8i",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [
+        "currency"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "OIsJt4HBCQI7fcDitckj",
+      "classification": "Missing or unreliable financial information",
+      "missing": [
+        "supplier",
+        "invoiceNumber",
+        "invoiceDate",
+        "currency",
+        "total"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "OylfKYsIXSTGJZxIIRxH",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [
+        "invoiceNumber",
+        "invoiceDate"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "PKmrwZ0VDCO7vzM5Fj0t",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [
+        "currency"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "PjJj6hq4FIlKVtBlef5B",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "Pk0cIwU7EtvqzdvojPSk",
+      "classification": "Missing or unreliable financial information",
+      "missing": [
+        "supplier",
+        "invoiceNumber",
+        "invoiceDate",
+        "currency",
+        "total"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "RWcjd31X5IebAH5nWoNm",
+      "classification": "Missing or unreliable financial information",
+      "missing": [
+        "currency"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "SGmJepfHm2dmVKgFQqZ7",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "ShJdINfMNqESnOo85ony",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "Snxo9ZUd10rGFOjiZ2j8",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [
+        "invoiceNumber",
+        "invoiceDate"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "TFTprDF65Uj2kfrsDlV7",
+      "classification": "Missing or unreliable financial information",
+      "missing": [
+        "invoiceNumber",
+        "invoiceDate"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "U37dm6eVLBG0ULCfWBIH",
+      "classification": "Missing or unreliable financial information",
+      "missing": [
+        "supplier",
+        "invoiceNumber",
+        "invoiceDate",
+        "currency",
+        "total"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "U7QXTGSAcoEoupxFL9nY",
+      "classification": "Missing or unreliable financial information",
+      "missing": [
+        "invoiceNumber",
+        "invoiceDate",
+        "currency"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "VajSyZci7UlrpykQsDoe",
+      "classification": "Missing or unreliable financial information",
+      "missing": [
+        "invoiceNumber",
+        "invoiceDate",
+        "currency"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "VvAoXrHd5foVn3J3dF2L",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "WStUcptfH6yO38CMFsUV",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "WUyNLWFVywugPPC7sNza",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [
+        "invoiceNumber",
+        "invoiceDate"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "WnPfDd4iJLcOMLDoDkCE",
+      "classification": "Missing or unreliable financial information",
+      "missing": [
+        "invoiceNumber",
+        "invoiceDate",
+        "currency"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "XFkvj2J2TlqJoBB3jxaf",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "ZFW8BCa0gi4KilVXZuKk",
+      "classification": "Missing or unreliable financial information",
+      "missing": [
+        "supplier",
+        "invoiceNumber",
+        "invoiceDate",
+        "currency",
+        "total"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "ZPj75f5ttxmZXY4PaCcr",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "ZgxiqJBlT9xxKMgx2WJU",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [
+        "invoiceDate"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "aQfJdsPimHdKxmh5kLoH",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "e2e_invoice_20260704043702",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "f4YYErOXMofapyYcGUlM",
+      "classification": "Missing or unreliable financial information",
+      "missing": [
+        "supplier",
+        "invoiceNumber",
+        "invoiceDate",
+        "currency",
+        "total"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "fAqNMtgTE6s7lQKI8wpM",
+      "classification": "Missing or unreliable financial information",
+      "missing": [
+        "invoiceNumber",
+        "invoiceDate"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "fDia19TzzQhWneKu9N80",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [
+        "currency"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "g4lAsgSC0ap68KbK2qWj",
+      "classification": "Missing or unreliable financial information",
+      "missing": [
+        "invoiceNumber",
+        "invoiceDate"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "hNWUH9ZUPCbwZn8Ohm1G",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [
+        "currency"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "iOBefUk4ty04kTbqxVCN",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [
+        "currency"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "isqhwS1lP2abSpjILjcL",
+      "classification": "Missing or unreliable financial information",
+      "missing": [
+        "supplier",
+        "invoiceNumber",
+        "invoiceDate",
+        "currency",
+        "total"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "j0clhJjePSMRDraCVN0K",
+      "classification": "Missing or unreliable financial information",
+      "missing": [
+        "invoiceNumber",
+        "invoiceDate",
+        "currency"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "jbrvs3inm8oZiZgIjo61",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "jfjoiGv1FSuB3GoBu0nh",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [
+        "currency"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "mDb66x80vV8eMX1LrFQa",
+      "classification": "Missing or unreliable financial information",
+      "missing": [
+        "currency"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "mRTkd82DsUqX99vIDDGt",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [
+        "invoiceNumber"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "mxEUp8KvJ4SSxxk0jGIN",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "nsomcpgKeScRz6f4GKPV",
+      "classification": "Unrecorded requiring financial verification",
+      "missing": [],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "o0yXUiZL1Qv7rOwkvs0Y",
+      "classification": "Missing or unreliable financial information",
+      "missing": [
+        "supplier",
+        "invoiceNumber",
+        "invoiceDate",
+        "currency",
+        "total"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "oONUhRI3ePV4uLnNxnqf",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [
+        "currency"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "oXvoEJ0ceS3S37JhqvnL",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "p6Emjk5wox6okW1RgMd2",
+      "classification": "Unrecorded requiring financial verification",
+      "missing": [],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "qHTT9vd4FHwjUIlysdLR",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [
+        "invoiceNumber",
+        "invoiceDate"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "qn4t3ykr3c0ZkUZu5a5N",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [
+        "currency"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "rFmPhjSXFZWBGhKeIG0q",
+      "classification": "Missing or unreliable financial information",
+      "missing": [
+        "invoiceNumber"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "rezkZjwbJ1gEqmgYucKE",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "sZ8Zkdw76Wem6K1AbWrP",
+      "classification": "Missing or unreliable financial information",
+      "missing": [
+        "supplier",
+        "invoiceNumber",
+        "invoiceDate",
+        "currency",
+        "total"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "sxP3IQEXvoHuQt8pR6P1",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [
+        "currency"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "szfwylGY9yD28m8kMlel",
+      "classification": "Missing or unreliable financial information",
+      "missing": [
+        "invoiceNumber",
+        "invoiceDate"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "uRNjBGdOXw1YZsu8rTui",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "uknjsV1kIARXlmOWJu9X",
+      "classification": "Unrecorded requiring financial verification",
+      "missing": [],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "vH2QFSUkR7OClUgWDzsH",
+      "classification": "Missing or unreliable financial information",
+      "missing": [
+        "currency"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "vOcKTCmM4Nm5nB4zDcYE",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "vaOqN76ojkzzncREnJMz",
+      "classification": "Unrecorded requiring financial verification",
+      "missing": [],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "vwuhhOdkDZ5m0FrnQiOC",
+      "classification": "Missing or unreliable financial information",
+      "missing": [
+        "invoiceNumber",
+        "invoiceDate"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "w44VXG0SDYSaw8SPJtAz",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [
+        "currency"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "wfzQlmgwuNkBG9bjtDXb",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [
+        "currency"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "x0DpvxKUJR6dFsQJrAZM",
+      "classification": "Unrecorded requiring financial verification",
+      "missing": [],
+      "hasExpenseRecord": false,
+      "hasImportReference": false
+    },
+    {
+      "invoiceId": "y5uL5QyuYmf94VnxAlPS",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "yBL9uRpjqM554JumRbdb",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [
+        "invoiceNumber",
+        "invoiceDate"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "yRlHnVGjqTK0Nd99Q4mn",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [
+        "currency"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    },
+    {
+      "invoiceId": "zoIF5XD2DmpmvHwxv2yC",
+      "classification": "Existing import marker; accounting reconciliation pending",
+      "missing": [
+        "invoiceNumber",
+        "invoiceDate"
+      ],
+      "hasExpenseRecord": false,
+      "hasImportReference": true
+    }
+  ]
+}

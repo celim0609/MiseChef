@@ -1,0 +1,3268 @@
+{
+  "readOnly": true,
+  "productionWrites": 0,
+  "invoiceCount": 93,
+  "accountingModel": "Accounting purchases are projected from persisted invoices: expenseRecord OR Imported + approvedAt + no errorMessage. There is no separate expense document created by the existing service. Ingredient price history is not accounting persistence.",
+  "collectionsRead": {
+    "invoices": 93,
+    "invoiceExpenseIndex": 0,
+    "invoiceAuditLogs": 9,
+    "ingredientPriceHistory": 348
+  },
+  "classificationCounts": {
+    "Inconsistent or missing accounting references": 44,
+    "Missing or unreliable financial information": 37,
+    "Potential duplicates": 4,
+    "Unrecorded requiring financial verification": 2,
+    "Already recorded": 6
+  },
+  "verification": "No historical invoice has been newly financially verified. Field presence is not verification. Recovery remains disabled.",
+  "invoices": [
+    {
+      "invoiceId": "0R88a03tI9CDq5NKG5iL",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-11-06",
+        "amount": 19.9,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 1,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "1RCt6dBEW9WSncV4Yrl1",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": null,
+        "amount": 239.2,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "27fMyYJYEmZfQb4PaKwy",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": null,
+        "amount": 43.05,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 1,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "391LsFlYNm9ljJdYKBP1",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-08-12",
+        "amount": 13,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 5,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "4a9W990PGxQoL5CNMlpy",
+      "invoiceDate": "2026-06-15",
+      "totalMinor": 21415,
+      "currency": "SGD",
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": "2026-06-15",
+        "totalMinor": 21415
+      },
+      "missingInformation": [],
+      "duplicateRisk": [
+        "uRNjBGdOXw1YZsu8rTui"
+      ],
+      "classification": "Potential duplicates",
+      "verified": false,
+      "proposedAction": "Preserve accounting; reconcile flagged references",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-06-15",
+        "amount": 214.15,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 27,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "4phMm3rYXQJaGa8miRAo",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-08-24",
+        "amount": 73.6,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 7,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "5rJEyMxO0VhLfgu3Lqh2",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-08-14",
+        "amount": 17.3,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 10,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "7HZwIXxrM9XFQpl5PJYu",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": null,
+        "amount": 57.77,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "7WoxMQEKxYiclmRmfFyP",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-08-20",
+        "amount": 22.6,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 5,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "7p77gbzFuw5ydG2V4yKv",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": null,
+        "amount": 66.75,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 6,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "7sdT8QEQ7dttkxyT5GdO",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense.",
+        "Review a positive invoice total with at most two decimals."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": null,
+        "amount": 0,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "8lvlraqgAILnULr6fWBv",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": null,
+        "amount": 40.95,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "96nsA2eepxOcxpPPuIh8",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": null,
+        "amount": 39.25,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 1,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "AQrbctREG5s06GmVPSxK",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-11-10",
+        "amount": 13.1,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 1,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "B4OQuX3LiUyS5RcJT6Iq",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": "2026-09-19",
+        "amount": 51.5,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "BHMTBKpOoSazYJDP8glI",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-11-24",
+        "amount": 41.05,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 1,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "DLMsTjxpb4LzfDfmMS33",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense.",
+        "Review a positive invoice total with at most two decimals."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": null,
+        "amount": 0,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "DjQKtcMvbMYl0zBJK5lc",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense.",
+        "Review a positive invoice total with at most two decimals."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": null,
+        "amount": 0,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "Ful1oVwHYSjbTYVODViG",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": null,
+        "amount": 8.6,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "GEcWxESbpKKQfEegiPai",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-11-24",
+        "amount": 15.4,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 1,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "GGtPPyJFfw8sGlK1jw2r",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense.",
+        "Review a positive invoice total with at most two decimals."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": null,
+        "amount": 0,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "HJDRtwsWc4YoJmHSzAUA",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-11-11",
+        "amount": 32.8,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 1,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "HrkE4uh2OqpPOaXKFshq",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-08-15",
+        "amount": 33.3,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 4,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "I3tLjiROaI3tln7haAtp",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-11-16",
+        "amount": 6.5,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 2,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "IPzo8U12iLmdpuFG8Q4H",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense.",
+        "Review a positive invoice total with at most two decimals."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": null,
+        "amount": 0,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "IkecSw62ow0NOxeMR8fX",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": null,
+        "amount": 3.9,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 1,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "J1PDPb6TWpMfBwWnXf3a",
+      "invoiceDate": "2026-06-02",
+      "totalMinor": 44510,
+      "currency": "SGD",
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": "2026-06-02",
+        "totalMinor": 44510
+      },
+      "missingInformation": [],
+      "duplicateRisk": [
+        "vOcKTCmM4Nm5nB4zDcYE"
+      ],
+      "classification": "Potential duplicates",
+      "verified": false,
+      "proposedAction": "Preserve accounting; reconcile flagged references",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-06-02",
+        "amount": 445.1,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 27,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "JgJgRie3gGBrguvWZiP8",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": "2026-10-25",
+        "amount": 6.9,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "JyIgIfKYFbu5zTSdhvna",
+      "invoiceDate": "2026-06-15",
+      "totalMinor": 21415,
+      "currency": "SGD",
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": "2026-06-15",
+        "totalMinor": 21415
+      },
+      "missingInformation": [],
+      "duplicateRisk": [],
+      "classification": "Unrecorded requiring financial verification",
+      "verified": false,
+      "proposedAction": "Verify financial data against attachment; require explicit recovery approval",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": "2026-06-15",
+        "amount": 214.15,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "K42kKUvadRscVd12rUkl",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-09-13",
+        "amount": 73.1,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 13,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "MVoZzVwtGHZooDYJ5hmj",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": "2026-10-25",
+        "amount": 27.55,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "NWQWiRxGWdi6o4mCYE8i",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-08-18",
+        "amount": 45.4,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 1,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "OIsJt4HBCQI7fcDitckj",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense.",
+        "Review a positive invoice total with at most two decimals."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": null,
+        "amount": 0,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "OylfKYsIXSTGJZxIIRxH",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": null,
+        "amount": 61.2,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 4,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "PKmrwZ0VDCO7vzM5Fj0t",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-09-30",
+        "amount": 39,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 1,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "PjJj6hq4FIlKVtBlef5B",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2020-09-14",
+        "amount": 109.45,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 13,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "Pk0cIwU7EtvqzdvojPSk",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense.",
+        "Review a positive invoice total with at most two decimals."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": null,
+        "amount": 0,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "RWcjd31X5IebAH5nWoNm",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": "2026-12-01",
+        "amount": 17.8,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "SGmJepfHm2dmVKgFQqZ7",
+      "invoiceDate": "2026-04-21",
+      "totalMinor": 21473,
+      "currency": "SGD",
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": "2026-04-21",
+        "totalMinor": 21473
+      },
+      "missingInformation": [],
+      "duplicateRisk": [],
+      "classification": "Already recorded",
+      "verified": false,
+      "proposedAction": "Preserve accounting; reconcile flagged references",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-04-21",
+        "amount": 214.73,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 11,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "ShJdINfMNqESnOo85ony",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-10-01",
+        "amount": 44.4,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 2,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "Snxo9ZUd10rGFOjiZ2j8",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": null,
+        "amount": 8.65,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 1,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "TFTprDF65Uj2kfrsDlV7",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": null,
+        "amount": 39.25,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "U37dm6eVLBG0ULCfWBIH",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense.",
+        "Review a positive invoice total with at most two decimals."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": null,
+        "amount": 0,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "U7QXTGSAcoEoupxFL9nY",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": null,
+        "amount": 114.95,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "VajSyZci7UlrpykQsDoe",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": null,
+        "amount": 26.8,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "VvAoXrHd5foVn3J3dF2L",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-09-30",
+        "amount": 147.1,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 9,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "WStUcptfH6yO38CMFsUV",
+      "invoiceDate": "2026-06-02",
+      "totalMinor": 44510,
+      "currency": "SGD",
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": "2026-06-02",
+        "totalMinor": 44510
+      },
+      "missingInformation": [],
+      "duplicateRisk": [],
+      "classification": "Already recorded",
+      "verified": false,
+      "proposedAction": "Preserve accounting; reconcile flagged references",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-06-02",
+        "amount": 445.1,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 25,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "WUyNLWFVywugPPC7sNza",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": null,
+        "amount": 47.5,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 1,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "WnPfDd4iJLcOMLDoDkCE",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": null,
+        "amount": 135,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "XFkvj2J2TlqJoBB3jxaf",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-11-16",
+        "amount": 62.7,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 4,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "ZFW8BCa0gi4KilVXZuKk",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense.",
+        "Review a positive invoice total with at most two decimals."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": null,
+        "amount": 0,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "ZPj75f5ttxmZXY4PaCcr",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-10-28",
+        "amount": 110.3,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 2,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "ZgxiqJBlT9xxKMgx2WJU",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": null,
+        "amount": 3.9,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 1,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "aQfJdsPimHdKxmh5kLoH",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-11-10",
+        "amount": 133.1,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 1,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "e2e_invoice_20260704043702",
+      "invoiceDate": "2026-07-04",
+      "totalMinor": 5777,
+      "currency": "SGD",
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": "2026-07-04",
+        "totalMinor": 5777
+      },
+      "missingInformation": [],
+      "duplicateRisk": [],
+      "classification": "Already recorded",
+      "verified": false,
+      "proposedAction": "Preserve accounting; reconcile flagged references",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-07-04",
+        "amount": 57.77,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 2,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "f4YYErOXMofapyYcGUlM",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense.",
+        "Review a positive invoice total with at most two decimals."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": null,
+        "amount": 0,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "fAqNMtgTE6s7lQKI8wpM",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": null,
+        "amount": 2.5,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "fDia19TzzQhWneKu9N80",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-11-16",
+        "amount": 25.2,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 4,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "g4lAsgSC0ap68KbK2qWj",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": null,
+        "amount": 31.8,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "hNWUH9ZUPCbwZn8Ohm1G",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-08-24",
+        "amount": 55,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 8,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "iOBefUk4ty04kTbqxVCN",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-11-06",
+        "amount": 12.3,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 1,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "isqhwS1lP2abSpjILjcL",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense.",
+        "Review a positive invoice total with at most two decimals."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": null,
+        "amount": 0,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "j0clhJjePSMRDraCVN0K",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": null,
+        "amount": 51.1,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "jbrvs3inm8oZiZgIjo61",
+      "invoiceDate": "2026-06-02",
+      "totalMinor": 44510,
+      "currency": "SGD",
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": "2026-06-02",
+        "totalMinor": 44510
+      },
+      "missingInformation": [],
+      "duplicateRisk": [],
+      "classification": "Already recorded",
+      "verified": false,
+      "proposedAction": "Preserve accounting; reconcile flagged references",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-06-02",
+        "amount": 445.1,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 26,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "jfjoiGv1FSuB3GoBu0nh",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-11-22",
+        "amount": 11.35,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 1,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "mDb66x80vV8eMX1LrFQa",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": "2026-09-28",
+        "amount": 46.2,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "mRTkd82DsUqX99vIDDGt",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2020-11-09",
+        "amount": 48.05,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 6,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "mxEUp8KvJ4SSxxk0jGIN",
+      "invoiceDate": "2026-11-23",
+      "totalMinor": 2860,
+      "currency": "MYR",
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": "2026-11-23",
+        "totalMinor": 2860
+      },
+      "missingInformation": [],
+      "duplicateRisk": [],
+      "classification": "Already recorded",
+      "verified": false,
+      "proposedAction": "Preserve accounting; reconcile flagged references",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-11-23",
+        "amount": 28.6,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 1,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "nsomcpgKeScRz6f4GKPV",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": "2026-10-20",
+        "amount": 13.05,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "o0yXUiZL1Qv7rOwkvs0Y",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense.",
+        "Review a positive invoice total with at most two decimals."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": null,
+        "amount": 0,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "oONUhRI3ePV4uLnNxnqf",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-08-14",
+        "amount": 13,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 4,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "oXvoEJ0ceS3S37JhqvnL",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-10-19",
+        "amount": 67.5,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 5,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "p6Emjk5wox6okW1RgMd2",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": "2026-10-01",
+        "amount": 17.95,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "qHTT9vd4FHwjUIlysdLR",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": null,
+        "amount": 64.9,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 1,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "qn4t3ykr3c0ZkUZu5a5N",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-10-01",
+        "amount": 40.1,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 5,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "rFmPhjSXFZWBGhKeIG0q",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": "2026-08-14",
+        "amount": 24.75,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "rezkZjwbJ1gEqmgYucKE",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-11-29",
+        "amount": 30.55,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 1,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "sZ8Zkdw76Wem6K1AbWrP",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense.",
+        "Review a positive invoice total with at most two decimals."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": null,
+        "amount": 0,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "sxP3IQEXvoHuQt8pR6P1",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-08-05",
+        "amount": 31.55,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 3,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "szfwylGY9yD28m8kMlel",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": null,
+        "amount": 26.8,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "uRNjBGdOXw1YZsu8rTui",
+      "invoiceDate": "2026-06-15",
+      "totalMinor": 21415,
+      "currency": "SGD",
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": "2026-06-15",
+        "totalMinor": 21415
+      },
+      "missingInformation": [],
+      "duplicateRisk": [
+        "4a9W990PGxQoL5CNMlpy"
+      ],
+      "classification": "Potential duplicates",
+      "verified": false,
+      "proposedAction": "Preserve accounting; reconcile flagged references",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-06-15",
+        "amount": 214.15,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 27,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "uknjsV1kIARXlmOWJu9X",
+      "invoiceDate": "2026-09-30",
+      "totalMinor": 4480,
+      "currency": "MYR",
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": "2026-09-30",
+        "totalMinor": 4480
+      },
+      "missingInformation": [],
+      "duplicateRisk": [],
+      "classification": "Unrecorded requiring financial verification",
+      "verified": false,
+      "proposedAction": "Verify financial data against attachment; require explicit recovery approval",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": "2026-09-30",
+        "amount": 44.8,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "vH2QFSUkR7OClUgWDzsH",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": "2026-09-19",
+        "amount": 191.5,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "vOcKTCmM4Nm5nB4zDcYE",
+      "invoiceDate": "2026-06-02",
+      "totalMinor": 44510,
+      "currency": "SGD",
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": "2026-06-02",
+        "totalMinor": 44510
+      },
+      "missingInformation": [],
+      "duplicateRisk": [
+        "J1PDPb6TWpMfBwWnXf3a"
+      ],
+      "classification": "Potential duplicates",
+      "verified": false,
+      "proposedAction": "Preserve accounting; reconcile flagged references",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-06-02",
+        "amount": 445.1,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 26,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "vaOqN76ojkzzncREnJMz",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": "2026-08-19",
+        "amount": 43.55,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "vwuhhOdkDZ5m0FrnQiOC",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": null,
+        "amount": 21.55,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "w44VXG0SDYSaw8SPJtAz",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-11-03",
+        "amount": 23.2,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 1,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "wfzQlmgwuNkBG9bjtDXb",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-09-30",
+        "amount": 13.1,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 1,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "x0DpvxKUJR6dFsQJrAZM",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": false,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": false,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Missing or unreliable financial information",
+      "verified": false,
+      "proposedAction": "Manual review against original attachment",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": false,
+        "actualInvoiceDate": "2026-10-19",
+        "amount": 28.9,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 0,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "y5uL5QyuYmf94VnxAlPS",
+      "invoiceDate": "2026-07-06",
+      "totalMinor": 64157,
+      "currency": "SGD",
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": "2026-07-06",
+        "totalMinor": 64157
+      },
+      "missingInformation": [],
+      "duplicateRisk": [],
+      "classification": "Already recorded",
+      "verified": false,
+      "proposedAction": "Preserve accounting; reconcile flagged references",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-07-06",
+        "amount": 641.57,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 30,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "yBL9uRpjqM554JumRbdb",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": null,
+        "amount": 3.9,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 1,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "yRlHnVGjqTK0Nd99Q4mn",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": "2026-11-11",
+        "amount": 36.9,
+        "reportableWithActualDate": true,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 3,
+        "independentExpenseCollection": false
+      }
+    },
+    {
+      "invoiceId": "zoIF5XD2DmpmvHwxv2yC",
+      "invoiceDate": null,
+      "totalMinor": null,
+      "currency": null,
+      "existingAccountingReferences": {
+        "expenseRecord": false,
+        "importedPurchaseProjection": true,
+        "indexes": []
+      },
+      "actualAccounting": {
+        "source": "invoice purchase projection",
+        "recognized": true,
+        "date": null,
+        "totalMinor": null
+      },
+      "missingInformation": [
+        "Review the supplier and invoice number before recording the expense.",
+        "Review a valid invoice date before recording the expense.",
+        "Review the invoice currency before recording the expense."
+      ],
+      "duplicateRisk": [],
+      "classification": "Inconsistent or missing accounting references",
+      "verified": false,
+      "proposedAction": "Preserve existing financial history; verify missing invoice financial data before any correction",
+      "recoveryAllowed": false,
+      "accountingReconciliation": {
+        "projectionRecognized": true,
+        "actualInvoiceDate": null,
+        "amount": 30.7,
+        "reportableWithActualDate": false,
+        "auditEntries": 0,
+        "ingredientPriceEntries": 1,
+        "independentExpenseCollection": false
+      }
+    }
+  ]
+}

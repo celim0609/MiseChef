@@ -31,8 +31,8 @@ test('current month uses Malaysia date boundary and excludes prior month expense
 });
 test('history filters combine supplier, financial date, OCR and accounting without mutating persisted invoices', () => {
   const list=[invoice(),invoice({id:'saved',expenseRecord:expense}),invoice({id:'archive',processingStatus:'Archived',expenseRecord:expense})];const before=structuredClone(list);
-  const filters={search:'snap1',supplier:'Snapshot supplier',from:'2026-12-01',to:'2026-12-31',processing:'Processed',accounting:'Recorded',archived:false};
+  const filters={search:'snap1',supplier:'Snapshot supplier',from:'2026-12-01',to:'2026-12-31',processing:'Recorded',accounting:'Recorded',archived:false};
   assert.deepEqual(filterInvoiceHistory(list,filters,'Asia/Kuala_Lumpur').map(i=>i.id),['saved']);
   assert.deepEqual(list,before);
-  assert.equal(filterInvoiceHistory(list,{...filters,search:'',supplier:'',accounting:'Not Recorded'},'Asia/Kuala_Lumpur').length,1);
+  assert.equal(filterInvoiceHistory(list,{...filters,search:'',supplier:'',processing:'Needs Review',accounting:'Not Recorded'},'Asia/Kuala_Lumpur').length,1);
 });
