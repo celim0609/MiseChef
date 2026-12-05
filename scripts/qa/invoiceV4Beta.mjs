@@ -11,7 +11,7 @@ const {getAuth}=require('firebase-admin/auth');
 const {getStorage}=require('firebase-admin/storage');
 const expected=process.argv[2],projectId='misechef-beta-fa4bf';assert.match(expected||'',/^[a-f0-9]{40}$/);assert.ok(!process.env.FIRESTORE_EMULATOR_HOST);
 const manifest=await (await fetch(`https://${projectId}.web.app/.well-known/misechef-beta-release.json?invoice-v4=${Date.now()}`,{cache:'no-store'})).json();assert.equal(manifest.sourceCommit,expected);
-const env=Object.fromEntries(readFileSync('.env.beta','utf8').split('\n').filter(v=>v.includes('=')).map(v=>{const i=v.indexOf('=');return [v.slice(0,i),v.slice(i+1).replace(/^["']|["']$/g,'')];}));assert.equal(env.VITE_FIREBASE_PROJECT_ID,projectId);
+const config=await (await fetch(`https://${projectId}.web.app/__/firebase/init.json`)).json();const env={VITE_FIREBASE_PROJECT_ID:config.projectId,VITE_FIREBASE_API_KEY:config.apiKey,VITE_FIREBASE_STORAGE_BUCKET:config.storageBucket};assert.equal(env.VITE_FIREBASE_PROJECT_ID,projectId);
 const app=initializeApp({credential:applicationDefault(),projectId,storageBucket:env.VITE_FIREBASE_STORAGE_BUCKET});const db=getFirestore(app),auth=getAuth(app),bucket=getStorage(app).bucket();
 const runId='invoice-v4-qa-'+Date.now(),password=randomUUID()+'aA1!',email=runId+'@example.test',workspaceId=runId;const files=[],invoiceIds=[];let uid,token;
 const report={candidateSha:expected,runId,checks:[],cleanup:false};

@@ -1345,6 +1345,7 @@ const portfolioResumeResponseSchema = {
 
 const invoiceOcrResponseSchema = {
   type: Type.OBJECT,
+  required: ['supplier','invoiceNumber','invoiceDate','currency','subtotal','gst','total','financialWarnings','items'],
   properties: {
     supplier: { type: Type.STRING },
     invoiceNumber: { type: Type.STRING },
@@ -2161,7 +2162,7 @@ export const parseInvoiceToJson = onCall({
           text: [
             'Extract structured data from this supplier invoice for chef costing review.',
             'Return ONLY valid JSON with this exact shape:',
-            '{"supplier":"","invoiceNumber":"","invoiceDate":"","currency":"","subtotal":0,"gst":0,"total":0,"items":[{"name":"","quantity":0,"unit":"","unitPrice":0,"total":0}]}',
+            '{"supplier":"","invoiceNumber":"","invoiceDate":"","currency":"","subtotal":0,"gst":0,"total":0,"financialWarnings":[],"items":[{"name":"","quantity":0,"unit":"","unitPrice":0,"total":0}]}',
             'Rules:',
             '- Do not invent values that are not visible in the invoice.',
             '- Return financialWarnings as an array: list every missing, unreadable, ambiguous, conflicting or uncertain supplier, invoice number, invoice date, final total or currency. Use an empty array only when all are clearly readable.',

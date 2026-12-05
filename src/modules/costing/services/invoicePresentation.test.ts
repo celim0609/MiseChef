@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { CostingInvoice } from '../types';
-import { filterInvoiceHistory, invoiceAccounting, invoiceDashboard, invoiceFinancials } from './invoicePresentation';
+import { unifiedInvoiceStatus, filterInvoiceHistory, invoiceAccounting, invoiceDashboard, invoiceFinancials } from './invoicePresentation';
 const invoice = (patch: Partial<CostingInvoice> = {}): CostingInvoice => ({ id: 'i', workspaceId: 's', createdBy: 'owner', fileName: 'qa.pdf', fileType: 'PDF', fileUrl: '', size: 1, uploadDate: '2026-12-01', status: 'Processed', processingStatus: 'Processed', supplier: 'Supplier', invoiceNumber: 'INV1', invoiceDate: '2026-12-01', currency: 'MYR', total: 13.58, ...patch } as CostingInvoice);
 const expense = { version: 1 as const, totalMinor: 1358, currency: 'MYR', supplier: 'Snapshot supplier', invoiceNumber: 'SNAP1', invoiceDate: '2026-12-01', recordedAt: '2026-12-04', recordedBy: 'owner' };
 test('OCR completion alone is not a purchase expense; persisted snapshots survive archive and rollback', () => {
@@ -36,3 +36,4 @@ test('history filters combine supplier, financial date, OCR and accounting witho
   assert.deepEqual(list,before);
   assert.equal(filterInvoiceHistory(list,{...filters,search:'',supplier:'',processing:'Needs Review',accounting:'Not Recorded'},'Asia/Kuala_Lumpur').length,1);
 });
+test('active retry and OCR failure override an earlier review state; accounting persistence remains Recorded',()=>{const recent=invoice({processingStatus:'Processing',processingStartedAt:new Date().toISOString(),accountingState:'Needs Review',reviewReasons:['Missing total']});assert.equal(unifiedInvoiceStatus(recent),'Processing');assert.equal(unifiedInvoiceStatus({...recent,processingStatus:'Failed'}),'Failed');assert.equal(unifiedInvoiceStatus({...recent,expenseRecord:expense}),'Recorded');});
