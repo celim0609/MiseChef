@@ -1,0 +1,164 @@
+name: Reviewed Invoice V4 Clean-Lineage Transition
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Exact reviewed operation; recover modes require a failed private journal
+        type: choice
+        required: true
+        options: [migrate, recover-target, recover-rollback]
+      controller_sha:
+        description: Exact reviewed additive main controller commit
+        type: string
+        required: true
+      review_digest:
+        description: SHA-256 of the exact privately reviewed contract
+        type: string
+        required: true
+      confirmation:
+        description: Type EXECUTE REVIEWED CLEAN BETA V4
+        type: string
+        required: true
+      recovery_digest:
+        description: Exact failed journal resource fingerprint; blank for initial migrate
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: misechef-beta-deployment
+  cancel-in-progress: false
+
+jobs:
+  deploy-beta:
+    if: ${{ github.ref == 'refs/heads/main' && github.sha == inputs.controller_sha && inputs.confirmation == 'EXECUTE REVIEWED CLEAN BETA V4' }}
+    runs-on: ubuntu-latest
+    environment: beta
+    timeout-minutes: 60
+    env:
+      MISECHEF_BETA_PROTECTED_BASELINE: ${{ vars.MISECHEF_BETA_PROTECTED_BASELINE }}
+      MISECHEF_BETA_CI_LOCK_ID: misechef-beta-deployment
+      FIREBASE_DEPLOY_TARGET: beta
+      GCLOUD_PROJECT: misechef-beta-fa4bf
+      GOOGLE_CLOUD_PROJECT: misechef-beta-fa4bf
+      MISECHEF_REVIEWED_CONTROLLER_SHA: ${{ inputs.controller_sha }}
+      MISECHEF_V4_OPERATION: ${{ inputs.operation }}
+      MISECHEF_V4_REVIEW_DIGEST: ${{ inputs.review_digest }}
+      MISECHEF_V4_RECOVERY_DIGEST: ${{ inputs.recovery_digest }}
+      VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+      VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+      VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+      VITE_FIREBASE_STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET }}
+      VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+      VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+      VITE_STRIPE_PUBLISHABLE_KEY: ${{ vars.VITE_STRIPE_PUBLISHABLE_KEY }}
+    steps:
+      - name: Check out exact reviewed controller
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.controller_sha }}
+          path: controller
+          fetch-depth: 0
+      - name: Bind only the reviewed application or clean rollback
+        id: selection
+        env:
+          OPERATION: ${{ inputs.operation }}
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync,appendFileSync} from 'node:fs';
+          const c=JSON.parse(readFileSync('controller/config/invoice-v4-clean-lineage-review.json','utf8'));
+          if(!['migrate','recover-target','recover-rollback'].includes(process.env.OPERATION))throw new Error('Unapproved operation');
+          const selected=process.env.OPERATION==='recover-rollback'?c.rollback:c.candidate;
+          appendFileSync(process.env.GITHUB_OUTPUT,`sha=${selected.sha}\n`);
+          JS
+      - name: Check out immutable trusted Beta gate
+        uses: actions/checkout@v4
+        with:
+          ref: 9c2173b9f9ae42b1fc09826c57cef46697759452
+          path: trusted-gate
+          fetch-depth: 0
+
+      - name: Check out exact release candidate
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.selection.outputs.sha }}
+          path: candidate
+          fetch-depth: 0
+
+      - name: Verify exact approved candidate SHA
+        env:
+          EXPECTED_SHA: ${{ steps.selection.outputs.sha }}
+        run: |
+          resolved_sha="$(git -C "$GITHUB_WORKSPACE/candidate" rev-parse HEAD)"
+          if [[ ! "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Expected candidate SHA must be an exact lowercase 40-character Git SHA." >&2
+            exit 1
+          fi
+          if [[ "$resolved_sha" != "$EXPECTED_SHA" ]]; then
+            echo "Release candidate mismatch: expected $EXPECTED_SHA but resolved $resolved_sha" >&2
+            exit 1
+          fi
+          echo "Approved release candidate: $resolved_sha"
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Java 21 for mandatory Firebase Rules emulators
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install immutable trusted gate dependencies
+        run: npm --prefix "$GITHUB_WORKSPACE/trusted-gate" ci
+
+      - name: Install candidate application dependencies
+        run: npm --prefix "$GITHUB_WORKSPACE/candidate" ci
+
+      - name: Install candidate Functions dependencies
+        run: npm --prefix "$GITHUB_WORKSPACE/candidate/functions" ci
+
+      - name: Install pinned Firebase CLI
+        run: npm install --global firebase-tools@14.22.0
+
+      - name: Validate actual release candidate with immutable trusted gate
+        run: >-
+          node "$GITHUB_WORKSPACE/trusted-gate/scripts/validateBetaReleaseBaseline.mjs"
+          --trusted-root "$GITHUB_WORKSPACE/trusted-gate"
+          --candidate-root "$GITHUB_WORKSPACE/candidate"
+
+      - name: Run complete immutable trusted candidate regression gate
+        run: >-
+          node "$GITHUB_WORKSPACE/trusted-gate/scripts/runBetaProtectedTests.mjs"
+          --trusted-root "$GITHUB_WORKSPACE/trusted-gate"
+          --candidate-root "$GITHUB_WORKSPACE/candidate"
+
+      - name: Run Store Sets Firestore authorization suite
+        run: npm --prefix "$GITHUB_WORKSPACE/candidate" run test:store-sets:rules
+
+      - name: Set up official Google Cloud CLI for read-only inventory
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: misechef-beta-fa4bf
+      - name: Test reviewed migration authorization and anti-tampering
+        run: |
+          git -C controller diff --exit-code HEAD
+          test -z "$(git -C controller status --porcelain=v1 --untracked-files=all)"
+          git -C trusted-gate diff --exit-code HEAD
+          node --test controller/scripts/invoiceV4MigrationPolicy.test.mjs controller/scripts/invoiceV4MigrationVerification.test.mjs controller/scripts/invoiceV4MigrationJournal.test.mjs
+      - name: Authenticate to Beta only
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_MISECHEF_BETA }}
+
+      - name: Run canonical protected full-resource Beta release
+        env:
+          MISECHEF_BETA_TRUSTED_GATE_ROOT: ${{ github.workspace }}/trusted-gate
+          MISECHEF_V4_CANDIDATE_ROOT: ${{ github.workspace }}/candidate
+          VITE_GOOGLE_PLACES_API_KEY: ${{ secrets.VITE_GOOGLE_PLACES_API_KEY }}
+        run: node controller/scripts/invoiceV4CleanLineageRecovery.mjs
