@@ -2210,7 +2210,7 @@ async function processInvoiceRequest(request,recoveryContext=null) {
   }
 }
 export const parseInvoiceToJson = onCall({region:REGION,invoker:'public',secrets:[geminiApiKey],timeoutSeconds:120,memory:'512MiB'},request=>processInvoiceRequest(request));
-export const batchReprocessAndRecordInvoices = onCall({region:REGION,invoker:'public',secrets:[geminiApiKey],timeoutSeconds:540,memory:'512MiB'},request=>runInvoiceRecoveryBatch({db,uid:requireAuthenticatedUser(request),input:request.data,projectId:process.env.GCLOUD_PROJECT||process.env.GOOGLE_CLOUD_PROJECT,extractAndRecord:(invoiceId,context)=>processInvoiceRequest({...request,data:{invoiceId}},context)}));
+export const batchReprocessAndRecordInvoices = onCall({region:REGION,invoker:'public',secrets:[geminiApiKey],timeoutSeconds:540,memory:'512MiB'},request=>{requireAuthenticatedUser(request);throw new HttpsError('failed-precondition','Batch recovery is paused by this rollback release.');});
 
 export const extractPersonalExpenseReceipt = onCall({
   region: REGION,

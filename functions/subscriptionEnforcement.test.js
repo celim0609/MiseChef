@@ -98,7 +98,10 @@ test('callable reservations keep personal and supplier OCR counters independent'
   );
 
   assert.match(supplierCallable, /parseInvoiceToJson[\s\S]*request=>processInvoiceRequest\(request\)/);
-  assert.match(supplierCallable, /batchReprocessAndRecordInvoices[\s\S]*processInvoiceRequest/);
+  const batchRoute=supplierCallable.slice(supplierCallable.indexOf('export const batchReprocessAndRecordInvoices'));
+  assert.match(batchRoute,/requireAuthenticatedUser\(request\)/);
+  assert.match(batchRoute,/Batch recovery is paused by this rollback release/);
+  assert.doesNotMatch(batchRoute,/runInvoiceRecoveryBatch\(/);
   assert.match(supplierCallable, /increments:\s*\{ aiRequests: 1, invoiceOcr: 1 \}/);
   assert.doesNotMatch(supplierCallable, /personalExpenseOcr/);
   assert.match(personalCallable, /increments:\s*\{ aiRequests: 1, personalExpenseOcr: 1 \}/);

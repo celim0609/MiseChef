@@ -40,7 +40,7 @@ const invoiceV2Updates: Record<string,string> = {"functions/index.js": "47165a3b
 // Expected promotion eligibility errors now cross the callable boundary; pricing math is unchanged.
 const callableValidationUpdates: Record<string,string> = {"functions/manualPosOrders.js": "7e5d867a66982c2d265bb65e44f6c630af66f4977c33da6f9481f5ead094a84e", "functions/externalPosOrders.js": "c2c36584f64ab739f91ffde9294118321025bdfc65fafe62b3f3e033821a7fed", "functions/storePaymentsCore.js": "c7681c05a4302629c071a15f352920d2807e07d26ea278ab402c8a17c322149a"};
 // Invoice V4 changes only invoice processing, financial corrections and invoice Rules in shared files.
-const invoiceV4Updates: Record<string,string> = {"functions/index.js": "c1a64d6762164cd364c07810f3aec4641171322bc6320244fac3e6b92c97a104", "firestore.rules": "e6d976d3d8d87f2246466f922df60482d7608f222d1ce8b2115c6a5593e43db4"};
+const invoiceV4Updates: Record<string,string> = {"functions/index.js": "16e80b37a10b79d76bb980b2cdeac0df0fe3e480e31ec4ec837c37c4b7debc6f", "firestore.rules": "e6d976d3d8d87f2246466f922df60482d7608f222d1ce8b2115c6a5593e43db4"};
 test('POS UI refinement preserves accepted financial, delivery, permissions, date and history code bytes',()=>{
  for(const [file,hash] of Object.entries(pins))assert.equal(createHash('sha256').update(readFileSync(new URL('../../../'+file,import.meta.url))).digest('hex'),invoiceV4Updates[file] || callableValidationUpdates[file] || invoiceV2Updates[file] || promotionV2Updates[file] || stabilizationProjectionUpdates[file] || paymentRecoveryUpdates[file] || pendingEditUpdates[file] || curlecSecretScopeUpdates[file] || approvedTripHotfixUpdates[file] || hash,file);
 });
