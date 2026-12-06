@@ -256,7 +256,8 @@ export const storeOrderService = {
       onData([], []);
       return () => undefined;
     }
-    let knownOperationalOrderIds = new Set<string>();
+    const knownOperationalOrderIds = new Set<string>();
+    let hasServerSnapshot = false;
     return onSnapshot(
       query(
         collection(db, 'storeOrders'),
@@ -265,6 +266,7 @@ export const storeOrderService = {
         where('fulfilmentStatus', 'in', ACTIVE_FULFILMENT_STATUSES),
         orderBy('createdAt', 'desc')
       ),
+      { includeMetadataChanges: true },
       snapshot => {
         const orders = snapshot.docs.map(normalizeOrder).filter(order => !order.deletedAt);
         const operationalOrders = orders.filter(isOrderOperationallyEligible);
@@ -277,11 +279,16 @@ export const storeOrderService = {
           (operationalOrders.includes(order) && Boolean(toActivePosStatus(order.fulfilmentStatus)))
           || Boolean(order.groupOrder?.id && unresolvedGroupIds.has(order.groupOrder.id))
         ));
-        const nextOperationalOrderIds = new Set(operationalOrders.map(order => order.id));
         const addedNewOrderIds = operationalOrders
-          .filter(order => order.fulfilmentStatus === 'New' && !knownOperationalOrderIds.has(order.id))
+          .filter(order => hasServerSnapshot && !snapshot.metadata.fromCache
+            && order.fulfilmentStatus === 'New' && !knownOperationalOrderIds.has(order.id))
           .map(order => order.id);
-        knownOperationalOrderIds = nextOperationalOrderIds;
+        // Keep IDs after they leave the active query: reconnects/status changes
+        // must not replay an alert. Initial cache/server hydration stays silent.
+        if (!snapshot.metadata.fromCache) {
+          for (const order of operationalOrders) knownOperationalOrderIds.add(order.id);
+          hasServerSnapshot = true;
+        }
         onData(kitchenOrders, addedNewOrderIds);
       },
       error => onError(error)
