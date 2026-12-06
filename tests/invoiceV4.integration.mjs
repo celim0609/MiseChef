@@ -27,3 +27,10 @@ test('commit failure preserves no partial accounting; retry posts once',async()=
  await saveInvoiceAccounting({db,uid:'qa-owner',input:{...input,invoiceId:id},extraction:{...extracted,invoiceNumber:'QA-FAILURE'}});
  assert.equal((await db.collection('invoiceAuditLogs').where('invoiceId','==',id).get()).size,1);
 });
+test('confirmed historical batch is idempotent in concurrent Firestore transactions and keeps attachment history',async()=>{
+ const {runInvoiceRecoveryBatch}=await import('../functions/invoiceRecoveryBatch.js');const id='v4qa-batch-history';
+ await db.doc('invoices/'+id).set({workspaceId:'v4qa',processingStatus:'Processed',createdBy:'qa-owner',fileUrl:'immutable-original',extractedData:{supplier:'Old OCR',items:[]}});
+ const request={workspaceId:'v4qa',invoiceIds:[id],batchId:'real-firestore-batch-qa',confirmation:'REPROCESS AND RECORD'};
+ const execute=()=>runInvoiceRecoveryBatch({db,uid:'qa-owner',input:request,projectId:'misechef-beta-fa4bf',extractAndRecord:async(invoiceId,context)=>{const saved=await saveInvoiceAccounting({db,uid:'qa-owner',input:{workspaceId:'v4qa',invoiceId},extraction:{...extracted,invoiceNumber:'',total:33.45},recoveryContext:{...context,attachmentHash:'synthetic-attachment-hash'}});return {persistedInvoice:saved.invoice};}});
+ await Promise.all([execute(),execute()]);const saved=(await db.doc('invoices/'+id).get()).data();assert.equal(saved.expenseRecord.totalMinor,3345);assert.equal(saved.fileUrl,'immutable-original');assert.equal(saved.originalExtractionSnapshot.supplier,'Old OCR');assert.equal((await db.collection('invoiceAuditLogs').where('invoiceId','==',id).get()).size,1);
+});

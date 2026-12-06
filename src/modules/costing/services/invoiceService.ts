@@ -76,6 +76,11 @@ const uploadInvoiceFile = ({
 };
 
 export const invoiceService = {
+  canBatchRecovery: functions?.app.options.projectId === 'misechef-beta-fa4bf',
+  async reprocessAndRecordBatch(workspaceId: string, invoiceIds: string[], batchId: string) {
+    if (!functions) throw new Error('Invoice service is unavailable.');
+    return (await httpsCallable<unknown,{state:string;results:Record<string,{status:string;reason?:string}>}>(functions,'batchReprocessAndRecordInvoices',{timeout:540000})({workspaceId,invoiceIds,batchId,confirmation:'REPROCESS AND RECORD'})).data;
+  },
   async recoveryPreview(workspaceId: string) {
     if (!functions) throw new Error('Invoice service is unavailable.');
     return (await httpsCallable<{workspaceId:string}, {readOnly:boolean;invoices:Array<{invoiceId:string;classification:string;missingInformation:string[];duplicateRisk:string[];proposedAction:string;supplier:string;invoiceDate:string;totalMinor:number;currency:string;existingAccountingReferences:unknown}>}>(functions,'previewInvoiceRecovery')({workspaceId})).data;

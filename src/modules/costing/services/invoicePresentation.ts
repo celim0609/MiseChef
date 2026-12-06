@@ -14,7 +14,7 @@ export const invoiceFinancials = (invoice: CostingInvoice, timeZone: string) => 
   const currency = (snapshot?.currency || invoice.currency || invoice.extractedData?.currency || '').trim().toUpperCase();
   const raw = snapshot ? snapshot.totalMinor / 100 : invoice.total ?? invoice.extractedData?.total;
   const amount = typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : null;
-  return { supplier, number, date, currency, amount, incomplete: !supplier || !number || !date || !/^[A-Z]{3}$/.test(currency) || amount === null || amount <= 0 };
+  return { supplier, number, date, currency, amount, incomplete: !supplier || !date || !/^[A-Z]{3}$/.test(currency) || amount === null || amount <= 0 };
 };
 export const invoiceDashboard = (invoices: CostingInvoice[], today: Date, timeZone: string) => {
   const month = getBusinessDateKey(today, timeZone).slice(0, 7);

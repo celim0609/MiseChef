@@ -1342,7 +1342,7 @@ service cloud.firestore {
       allow read: if canAccessInvoices(existingWorkspaceId());
       allow update: if canAccessInvoices(existingWorkspaceId())
         && (!(request.resource.data.diff(resource.data).affectedKeys().hasAny(['approvedAt'])) || request.resource.data.approvedAt == null || ('expenseRecord' in resource.data))
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['expenseRecord','originalFinancialSnapshot','financialRevision','accountingLifecycleVersion','accountingState','reviewReasons'])
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['expenseRecord','originalFinancialSnapshot','financialRevision','accountingLifecycleVersion','accountingState','reviewReasons','originalExtractionSnapshot','recoveryBatchId'])
         && ((!('expenseRecord' in resource.data) && (!('accountingLifecycleVersion' in resource.data) || resource.data.accountingLifecycleVersion != 4)) || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['total','currency','supplier','invoiceNumber','invoiceDate','extractedData']))
         && request.resource.data.createdBy == resource.data.createdBy
         && request.resource.data.id == resource.data.id
@@ -1420,6 +1420,11 @@ service cloud.firestore {
         && request.resource.data.workspaceId == resource.data.workspaceId
         && request.resource.data.id == resource.data.id;
       allow delete: if false;
+    }
+
+    match /invoiceRecoveryBatches/{batchId} {
+      allow read: if isWorkspaceOwnerOrManager(existingWorkspaceId());
+      allow write: if false;
     }
 
     match /invoiceAuditLogs/{auditId} {
