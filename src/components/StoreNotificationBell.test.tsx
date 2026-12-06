@@ -50,3 +50,16 @@ test('notifications remain server-created and only their read timestamp is clien
   assert.match(rules, /affectedKeys\(\)\.hasOnly\(\['readAt'\]\)/);
   assert.match(rules, /allow create, delete: if false/);
 });
+
+test('unread styling persists from notification data and displays the actual count above 99', () => {
+  const render = (notifications: StoreNotification[]) => renderToStaticMarkup(<StoreNotificationBell notifications={notifications} onSelect={() => undefined} />);
+  const unread = render(Array.from({length: 125}, (_, index) => notification(String(index))));
+  assert.match(unread, /data-unread="true"/);
+  assert.match(unread, /125 unread Store notifications/);
+  assert.match(unread, />125<\/span>/);
+  assert.doesNotMatch(unread, /99\+/);
+  const read = render([notification('read', '2026-12-06T12:00:00Z')]);
+  assert.match(read, /data-unread="false"/);
+  assert.doesNotMatch(read, /store-notification-badge/);
+  assert.match(render([notification('new'), notification('read', 'read')]), /1 unread Store notifications/);
+});
