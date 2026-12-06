@@ -2191,7 +2191,7 @@ async function processInvoiceRequest(request,recoveryContext=null) {
       persisted = await db.runTransaction(async tx=>{
         const ref=db.collection('invoices').doc(invoiceId),snapshot=await tx.get(ref),current=snapshot.data();
         if(current.expenseRecord || current.approvedAt || current.processingStatus==='Archived' || (current.financialRevision||0)!==(invoiceRecord.financialRevision||0))return {invoice:current};
-        const updates={extractedData:invoice,processingStatus:'Processed',status:'Processed',processingCompletedAt:new Date().toISOString(),accountingState:'Needs Review',reviewReasons:[`OCR succeeded but Accounting could not record the purchase: ${accountingError.message}. Review the financial details and save to retry safely.`],errorMessage:null};
+        const updates={...(recoveryContext?{originalExtractionSnapshot:current.originalExtractionSnapshot??current.extractedData??null}:{}),extractedData:invoice,processingStatus:'Processed',status:'Processed',processingCompletedAt:new Date().toISOString(),accountingState:'Needs Review',reviewReasons:[`OCR succeeded but Accounting could not record the purchase: ${accountingError.message}. Review the financial details and save to retry safely.`],errorMessage:null};
         tx.update(ref,updates);return {invoice:{...current,...updates}};
       });
     }

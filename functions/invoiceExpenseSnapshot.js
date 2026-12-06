@@ -8,7 +8,8 @@ export function invoiceExpenseSnapshot(invoice,{requireInvoiceNumber=true}={}){
  const invoiceNumber=String(invoice.invoiceNumber || data.invoiceNumber || '').trim();
  const invoiceDate=String(invoice.invoiceDate || data.invoiceDate || '').trim();
  const currency=String(invoice.currency || data.currency || '').toUpperCase();
- if(!supplier||supplier.length>240||(requireInvoiceNumber&&!invoiceNumber)||invoiceNumber.length>240)fail('Review the supplier and invoice number before recording the expense.');
+ if(!supplier||supplier.length>240)fail('Review the invoice supplier before recording the expense.');
+ if((requireInvoiceNumber&&!invoiceNumber)||invoiceNumber.length>240)fail('Review the invoice number before recording the expense.');
  let match=invoiceDate.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);let parts=match?match.slice(1).map(Number):null;
  if(!parts){match=invoiceDate.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);if(match)parts=[Number(match[3]),Number(match[2]),Number(match[1])];}
  if(!parts)fail('Review a valid invoice date before recording the expense.');

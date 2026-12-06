@@ -10,7 +10,7 @@ export function financialProblems(invoice,{requireInvoiceNumber=true}={}){
  const messages=[];
  const valid={supplier:'Validation',invoiceNumber:'Validation',invoiceDate:'2026-01-01',currency:'MYR',total:1};
  for(const key of Object.keys(valid).filter(k=>requireInvoiceNumber||k!=='invoiceNumber')) {
-  try { invoiceExpenseSnapshot({...valid,[key]:invoice[key] ?? invoice.extractedData?.[key]}); } catch(e) {if(!messages.includes(e.message))messages.push(e.message);}
+  try { invoiceExpenseSnapshot({...valid,[key]:invoice[key] ?? invoice.extractedData?.[key]},{requireInvoiceNumber}); } catch(e) {if(!messages.includes(e.message))messages.push(e.message);}
  }
  if(invoice.extractedData?.financialWarnings?.length)messages.push(...invoice.extractedData.financialWarnings);
  return messages;
