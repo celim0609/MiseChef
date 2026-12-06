@@ -21,7 +21,7 @@ test('Recipe, Finance, Invoice, and Resume recovery paths remain integrated', ()
   assert.match(read('./components/SearchTab.tsx'), /formatRecipeCreatorLine\(recipe, workspaceMembers\)/);
   assert.match(read('./components/RecipeShareDialog.tsx'), /Download QR/);
   assert.match(read('./navigation/financeNavigation.ts'), /\/app\/finance\/personal-expenses/);
-  assert.match(read('./modules/costing/pages/Invoices/index.tsx'), /Invoice OCR completed\./);
+  assert.match(read('./modules/costing/pages/Invoices/index.tsx'), /Purchase recorded in Accounting\./);
   assert.match(read('./modules/costing/services/invoiceImportReview.ts'), /ingredient/);
   assert.match(read('./modules/chef-profile/ChefProfilePage.tsx'), /Accept Imported/);
   assert.match(read('./services/resumeImportJobs.ts'), /subscribeToResumeImportJob/);

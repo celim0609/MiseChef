@@ -98,6 +98,7 @@ export const invoiceImportService = {
     if (!invoiceWorkspaceId || invoiceWorkspaceId !== workspaceId) {
       throw new Error('This invoice does not belong to the active Workspace.');
     }
+    if (!latestData?.expenseRecord) throw new Error('Record verified financial details before importing ingredients. Historical recovery requires separate approval.');
     const sourceItems = latestData?.extractedData?.items || invoice.extractedData?.items || [];
     const sourceIndexes = new Set(matches.map(match => match.item.sourceItemIndex));
     if (sourceIndexes.size !== matches.length || matches.some(match => !sourceItems[match.item.sourceItemIndex])) {

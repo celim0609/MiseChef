@@ -67,13 +67,13 @@ test('Malaysia and Singapore use the correct local current day at the UTC bounda
   assert.equal(malaysiaKeys.includes('2026-07-31'), false);
 });
 
-test('timestamp fallbacks are converted to the workspace business date', () => {
+test('missing invoice dates never substitute processing or upload timestamps', () => {
   const invoice = createInvoice({
     invoiceDate: '',
     processingCompletedAt: '2026-08-20T16:30:00.000Z'
   });
-  assert.equal(getInvoiceKpiDate(invoice, 'Asia/Kuala_Lumpur'), '2026-08-21');
-  assert.equal(getInvoiceKpiDate(invoice, 'Asia/Singapore'), '2026-08-21');
+  assert.equal(getInvoiceKpiDate(invoice, 'Asia/Kuala_Lumpur'), '');
+  assert.equal(getInvoiceKpiDate(invoice, 'Asia/Singapore'), '');
 });
 
 test('an invalid present invoice date is rejected instead of falling back to processing time', () => {

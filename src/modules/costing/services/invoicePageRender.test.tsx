@@ -28,7 +28,10 @@ test('actual Invoice page renders with the real Malaysia and Singapore region pr
       const html = renderToStaticMarkup(<WorkspaceRegionProvider workspace={{country}}><Page onOpenInvoice={() => {}} /></WorkspaceRegionProvider>);
       assert.ok(html.includes('Invoices &amp; purchases'));
       assert.ok(html.includes('Invoice dashboard'));
-      assert.ok(html.includes('Accounting status'));
+      assert.ok(html.includes('Needs Review'));
+      assert.ok(html.includes('Recorded'));
+      assert.ok(!html.includes('OCR status'));
+      assert.ok(!html.includes('Record Expense Only'));
       assert.ok(html.includes('No invoices match this view.'));
     }
   } finally { if (previous) globalThis.window = previous; else delete (globalThis as any).window; }

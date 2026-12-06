@@ -1,0 +1,21 @@
+{
+  "readOnly": true,
+  "productionWrites": 0,
+  "invoiceCount": 93,
+  "accountingModel": "Accounting purchases are projected from persisted invoices: expenseRecord OR Imported + approvedAt + no errorMessage. There is no separate expense document created by the existing service. Ingredient price history is not accounting persistence.",
+  "collectionsRead": {
+    "invoices": 93,
+    "invoiceExpenseIndex": 0,
+    "invoiceAuditLogs": 9,
+    "ingredientPriceHistory": 348
+  },
+  "classificationCounts": {
+    "Inconsistent or missing accounting references": 44,
+    "Missing or unreliable financial information": 37,
+    "Potential duplicates": 4,
+    "Unrecorded requiring financial verification": 2,
+    "Already recorded": 6
+  },
+  "verification": "No historical invoice has been newly financially verified. Field presence is not verification. Recovery remains disabled.",
+  "details": "Per-invoice Production data is retained locally outside version control. Only aggregate findings are published."
+}
