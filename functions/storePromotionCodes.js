@@ -203,7 +203,7 @@ export const readCheckoutCode = async ({
   const config = snapshot.data();
   if (!config || config.storeId !== storeId || config.code !== normalized)
     fail("This code is invalid or unavailable.");
-  assertPromotionCodeEligible({ config, memberUid, now, currency });
+  promotionValidationForCallable(() => assertPromotionCodeEligible({ config, memberUid, now, currency }));
   const businessDate = malaysiaPromotionDay(now);
   const memberReference = memberUid
     ? db
@@ -469,7 +469,11 @@ export const assertPromotionCodeExpected = (expected,snapshot) => {
 // Keep pure pricing shared with the browser, but expose expected eligibility
 // failures through Firebase's supported callable validation boundary.
 export function pricePromotionCodeForCallable(input) {
-  try { return pricePromotionCode(input); }
+  return promotionValidationForCallable(() => pricePromotionCode(input));
+}
+
+function promotionValidationForCallable(validate) {
+  try { return validate(); }
   catch (error) {
     if (error instanceof Error && error.message.startsWith('Promotion code: '))
       throw new HttpsError('failed-precondition', error.message);
