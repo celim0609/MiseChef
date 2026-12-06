@@ -1,3 +1,4 @@
+const supportedCurrencies = new Set(Intl.supportedValuesOf('currency'));
 const fail=message=>{throw new Error(message);};
 export function invoiceExpenseSnapshot(invoice,{requireInvoiceNumber=true}={}){
  const data=invoice.extractedData || {};
@@ -15,6 +16,6 @@ export function invoiceExpenseSnapshot(invoice,{requireInvoiceNumber=true}={}){
  if(!parts)fail('Review a valid invoice date before recording the expense.');
  const [y,m,d]=parts,date=new Date(Date.UTC(y,m-1,d));
  if(date.getUTCFullYear()!==y||date.getUTCMonth()!==m-1||date.getUTCDate()!==d)fail('Review a valid invoice date before recording the expense.');
- if(!/^[A-Z]{3}$/.test(currency))fail('Review the invoice currency before recording the expense.');
+ if(!/^[A-Z]{3}$/.test(currency)||!supportedCurrencies.has(currency))fail('Review the invoice currency before recording the expense.');
  return {version:1,totalMinor:minor,currency,supplier,invoiceNumber,invoiceDate:`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`};
 }
