@@ -5,6 +5,10 @@ import path from 'node:path';
 const project='misechef-beta-fa4bf';
 const command=(args)=>JSON.parse(execFileSync('gcloud',args,{encoding:'utf8',stdio:['ignore','pipe','pipe']}));
 const sorted=values=>values.sort((a,b)=>String(a.name||a.id||'').localeCompare(String(b.name||b.id||'')));
+export const normalizeEventFilters = values => [...(values||[])].sort((a,b)=>String(a.attribute).localeCompare(String(b.attribute)));
+export function normalizeMigrationState(state) {
+ return {...state,functions:state.functions.map(f=>f.eventTrigger?{...f,eventTrigger:{...f.eventTrigger,eventFilters:normalizeEventFilters(f.eventTrigger.eventFilters)}}:f),eventarc:state.eventarc.map(e=>({...e,eventFilters:normalizeEventFilters(e.eventFilters)}))};
+}
 export async function readMigrationState(candidateRoot) {
  const {readLiveBetaFingerprint}=await import(pathToFileURL(path.join(candidateRoot,'scripts/betaLiveRelease.mjs')));
  const token=execFileSync('gcloud',['auth','print-access-token'],{encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
@@ -19,5 +23,5 @@ export async function readMigrationState(candidateRoot) {
  const indexes=command(['firestore','indexes','composite','list',`--project=${project}`,'--format=json']);
  const fieldSpecs=JSON.parse(readFileSync(path.join(candidateRoot,'firestore.indexes.json'),'utf8')).fieldOverrides||[];
  const fields=await Promise.all(fieldSpecs.map(v=>get(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/collectionGroups/${encodeURIComponent(v.collectionGroup)}/fields/${encodeURIComponent(v.fieldPath)}`)));
- return {web,fields:sorted(fields),runServices:runServices.sort((a,b)=>a.metadata.name.localeCompare(b.metadata.name)),scheduler:sorted(scheduler),eventarc:sorted(eventarc),functions:sorted(functions),indexes:sorted(indexes),rules:sorted(rules.releases||[]),hosting:hosting.releases||[]};
+ return normalizeMigrationState({web,fields:sorted(fields),runServices:runServices.sort((a,b)=>a.metadata.name.localeCompare(b.metadata.name)),scheduler:sorted(scheduler),eventarc:sorted(eventarc),functions:sorted(functions),indexes:sorted(indexes),rules:sorted(rules.releases||[]),hosting:hosting.releases||[]});
 }

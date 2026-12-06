@@ -20,7 +20,7 @@
   },
   "journalBucket": "misechef-beta-fa4bf.firebasestorage.app",
   "journalPrefix": "release-control/clean-lineage-v4",
-  "initialStateDigest": "856e96608e98265325055c25c3b41a01a4abd9f45b6d51e7c443cc551434aa6f",
+  "initialStateDigest": "697fb7b936ef10112ff8f488c2312791f19dcd2e57286e52ce81b690291969b2",
   "initialWeb": {
     "rootAsset": "/assets/index-CHJLx-FD.js",
     "storeAsset": "/assets/index-CHJLx-FD.js",
@@ -142,5 +142,5 @@
     "verifyMiseChefGroupDeliveryFee"
   ],
   "schedulerDigest": "53193547abb805da74d47913c365b818d4b7121b8dea3c33e23984f2f26e7731",
-  "eventarcSpecsDigest": "82fcd192b5c5422411f1159ff4026976ea2e514993411b57d1d5eff809f3ccda"
+  "eventarcSpecsDigest": "cdde4cf6ebcf5f2518aba94fdedb8fddf200306ad510a422a524489e54ba4808"
 }
