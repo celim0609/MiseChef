@@ -52,16 +52,15 @@ export default function StoreNotificationBell({
       <button
         type="button"
         aria-label={unreadCount > 0 ? `${unreadCount} unread Store notifications` : 'Store notifications'}
-        data-unread={unreadCount > 0}
         aria-haspopup="menu"
         aria-expanded={isOpen}
         onClick={() => setIsOpen(current => !current)}
-        className="store-notification-bell relative flex h-10 w-10 items-center justify-center rounded-full border border-surface-container-high shadow-sm transition-colors"
+        className="relative flex h-10 w-10 items-center justify-center rounded-full border border-surface-container-high bg-white text-primary shadow-sm transition-colors hover:bg-surface-container-low"
       >
         <Bell className="h-5 w-5" aria-hidden="true" />
         {unreadCount > 0 && (
-          <span className="store-notification-badge absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-error px-1 text-[10px] font-extrabold leading-none text-white">
-            {unreadCount}
+          <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-error px-1 text-[10px] font-extrabold leading-none text-white">
+            {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
       </button>

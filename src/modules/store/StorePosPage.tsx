@@ -173,7 +173,7 @@ const paymentStatusLabel = (status: StoreOrder['payment']['status']) => ({
 
 const createAlertToneUrl = () => {
   const sampleRate = 8_000;
-  const durationSeconds = 0.6;
+  const durationSeconds = 0.24;
   const sampleCount = Math.floor(sampleRate * durationSeconds);
   const buffer = new ArrayBuffer(44 + sampleCount * 2);
   const view = new DataView(buffer);
@@ -198,7 +198,7 @@ const createAlertToneUrl = () => {
     const envelope = Math.sin(Math.PI * progress) * (1 - progress * 0.55);
     const tone = Math.sin(2 * Math.PI * 880 * index / sampleRate)
       + 0.35 * Math.sin(2 * Math.PI * 1320 * index / sampleRate);
-    view.setInt16(44 + index * 2, Math.round(tone * envelope * 24_000), true);
+    view.setInt16(44 + index * 2, Math.round(tone * envelope * 11_000), true);
   }
   return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
 };
@@ -394,8 +394,6 @@ export default function StorePosPage({ storeId, workspaceId, workspaceName, onBa
   },[externalQuoteState,externalQuoteKey]);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const hasHydratedRef = useRef(false);
-  const alertPlayingRef = useRef(false);
-  const pendingAlertsRef = useRef(0);
   const soundEnabledRef = useRef(soundEnabled);
   const todayKey = toMalaysiaDateKey(now);
   const completedQueryDateKey = activeView === 'history' && historyDateBasis === 'completed'
@@ -411,7 +409,6 @@ export default function StorePosPage({ storeId, workspaceId, workspaceName, onBa
     if (!audio) return;
     const url = createAlertToneUrl();
     audio.src = url;
-    audio.volume = 1;
     return () => URL.revokeObjectURL(url);
   }, []);
 
@@ -446,22 +443,12 @@ export default function StorePosPage({ storeId, workspaceId, workspaceName, onBa
 
   const playAlert = () => {
     if (!soundEnabledRef.current || !audioRef.current) return;
-    if (alertPlayingRef.current) { pendingAlertsRef.current += 1; return; }
-    alertPlayingRef.current = true;
-    audioRef.current.volume = 1;
     audioRef.current.currentTime = 0;
-    void audioRef.current.play().then(() => setAudioBlocked(false)).catch(() => {
-      alertPlayingRef.current = false;
-      pendingAlertsRef.current = 0;
-      setAudioBlocked(true);
-    });
+    void audioRef.current.play().then(() => setAudioBlocked(false)).catch(() => setAudioBlocked(true));
   };
 
   useEffect(() => {
     hasHydratedRef.current = false;
-    pendingAlertsRef.current = 0;
-    alertPlayingRef.current = false;
-    audioRef.current?.pause();
     setIsLoading(true);
     setErrorMessage('');
     return storeOrderService.subscribePosOrders(
@@ -476,9 +463,7 @@ export default function StorePosPage({ storeId, workspaceId, workspaceName, onBa
           hasHydratedRef.current = true;
           return;
         }
-        if (addedNewOrderIds.length > 0) {
-          for (const _orderId of addedNewOrderIds) playAlert();
-        }
+        if (addedNewOrderIds.length > 0) playAlert();
       },
       error => {
         setIsLoading(false);
@@ -805,16 +790,11 @@ export default function StorePosPage({ storeId, workspaceId, workspaceName, onBa
   };
 
   const toggleSound = () => {
-    const nextEnabled = audioBlocked || !soundEnabled;
+    const nextEnabled = !soundEnabled;
     setSoundEnabled(nextEnabled);
     soundEnabledRef.current = nextEnabled;
     if (nextEnabled) playAlert();
-    else {
-      audioRef.current?.pause();
-      pendingAlertsRef.current = 0;
-      alertPlayingRef.current = false;
-      setAudioBlocked(false);
-    }
+    else setAudioBlocked(false);
   };
 
   const openHistory = (filter: OrderHistoryFilter = 'all') => {
@@ -852,13 +832,7 @@ export default function StorePosPage({ storeId, workspaceId, workspaceName, onBa
   const historyOrderCount=new Set(historyRows.map(row=>row.order.id)).size;
   return (
     <section data-pos-theme={isNightMode ? 'dark' : 'light'} className={`pos-screen flex min-h-screen flex-col transition-colors ${isNightMode ? 'bg-[#07111f] text-white' : 'bg-slate-100 text-slate-950'}`}>
-      <audio ref={audioRef} preload="auto" aria-hidden="true" onEnded={() => {
-        alertPlayingRef.current = false;
-        if (pendingAlertsRef.current > 0) {
-          pendingAlertsRef.current -= 1;
-          playAlert();
-        }
-      }} />
+      <audio ref={audioRef} preload="auto" aria-hidden="true" />
       <div hidden={externalOpen}>
       <header className={`pos-shared-header pos-light-surface ${isNightMode ? 'border-white/10 bg-[#0b1727]' : 'border-slate-300 bg-white'}`}>
         <div className="pos-header-identity" title={workspaceName}>
