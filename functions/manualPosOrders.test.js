@@ -870,11 +870,3 @@ test('unchanged catalog items retain saved prices when the current catalog chang
  for(const field of ['items','fulfilments','payment','total','totals','promotionSnapshot'])assert.deepEqual(saved[field],before[field],field);
  assert.equal(saved.total,51);
 });
-
-test('missing delivery address is a callable validation error; legacy destination-only drafts retain the address',()=>{
- const delivery={...line('prawn','2026-10-19'),method:'delivery',deliveryArrangement:'store',deliveryAddress:''};
- assert.throws(()=>buildManualOrder({...input(),lines:[delivery]},checkout,now,{owner:true}),e=>e.code==='failed-precondition' && /delivery address/.test(e.message));
- const {deliveryAddress,...legacy}=delivery;legacy.destination={formattedAddress:'Synthetic legacy unit 4',placeId:'qa-only',latitude:'4.6',longitude:'101.1'};
- const built=buildManualOrder({...input(),lines:[legacy]},checkout,now,{owner:true});assert.equal(built.fulfilments[0].destination.formattedAddress,'Synthetic legacy unit 4');
- assert.throws(()=>buildManualOrder({...input(),lines:[{...legacy,deliveryAddress:''}]},checkout,now,{owner:true}),/delivery address/);
-});

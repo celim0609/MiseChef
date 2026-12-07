@@ -51,11 +51,6 @@ test('ManualPosOrders.tsx payment state, service calls and permission calculatio
  const pendingBlock=source.slice(source.indexOf('  const editingFlags ='),source.indexOf('  const deliveryFee ='));
  assert.ok(pendingBlock.includes('manualOrderPricingKey'));
  source=source.replace(pendingBlock,'');
- // Strip only the reviewed delivery-address validation additions before the
- // existing byte-identity check of payment state and authorization logic.
- source=source.replace('  const addressError = manualDeliveryAddressError(draft.lines);\n','')
-  .replace('    if (addressError) { setError(addressError); return; }\n','')
-  .replace('if (addressError || retainSavedPricing || !open','if (retainSavedPricing || !open');
  const pendingChanges=[
   ['retainSavedPricing ? savedManualDeliveryFee(editing!) : hasStoreDelivery ?', 'hasStoreDelivery ?'],
   ['...input, ...editingFlags, manualPos: true', '...input, manualPos: true'],

@@ -92,7 +92,7 @@ export function buildManualOrder(input, checkout, now = new Date(), { owner = fa
     if (!owner && !getValidPickupDates(checkout.store, now).includes(date))
       fail("Choose an available Store date.");
     const arrangement = line.method === "delivery" && line.deliveryArrangement === "store" ? "store" : "customer";
-    const destination = { ...line.destination, formattedAddress: text(typeof line.deliveryAddress === 'string' ? line.deliveryAddress : line.destination?.formattedAddress, 500) };
+    const destination = { ...line.destination, formattedAddress: text(line.deliveryAddress, 500) };
     const tripId = line.method === 'delivery' ? deliveryTripIdentity({date, destination, deliverySession:line.deliverySession}) : undefined;
     const key = tripId ? `${tripId}_${arrangement}` : `${date}_${line.time.replace(":", "")}_${line.method}`;
     const entry = days.get(key) || {
@@ -114,10 +114,10 @@ export function buildManualOrder(input, checkout, now = new Date(), { owner = fa
         line.method === "pickup"
           ? checkout.store.pickupLocations?.[0]?.address || ""
           : "",
-      notes: destination.formattedAddress,
+      notes: text(line.deliveryAddress, 500),
       allocations: [],
     };
-    if (!tripId && entry.notes !== destination.formattedAddress)
+    if (!tripId && entry.notes !== text(line.deliveryAddress, 500))
       fail("Use one delivery address per schedule.");
     if (line.method === "delivery" && !entry.notes)
       fail("Enter the delivery address.");
@@ -290,7 +290,7 @@ export function manualDeliveryInput(input, products = []) {
     const weekly = products.find(product => product.id === line.selection?.productId)?.productType === 'weekly_meal_plan' && !line.selection?.healthyLunchDate;
     const dates = weekly ? getWeeklyDates(line.date) : [line.date];
     for (const date of dates) {
-      const destination = { ...line.destination, formattedAddress: text(typeof line.deliveryAddress === 'string' ? line.deliveryAddress : line.destination?.formattedAddress, 500) };
+      const destination = { ...line.destination, formattedAddress: line.deliveryAddress };
       const tripId = deliveryTripIdentity({date, destination, deliverySession:line.deliverySession});
       if (destinations[tripId]?.placeId && destination.placeId && destinations[tripId].placeId !== destination.placeId) fail('Review delivery locations for this trip and choose one common saved location.');
       destinations[tripId] = destination;

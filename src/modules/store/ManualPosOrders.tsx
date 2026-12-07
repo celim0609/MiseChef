@@ -9,7 +9,7 @@ import "./manualPosOrders.css";
 import PosAddressPicker from './PosAddressPicker';
 import { currentPosQuote, posInitialItemDate, claimPosAdd, type PosDestination, type PosQuote } from './posOrderEntryModel';
 import WhatsAppCustomerActions from "./WhatsAppCustomerActions";
-import { previewManualLines, manualDeliveryAddressError, applyCommonManualSchedule, type ManualLine } from "./manualPosPreview";
+import { previewManualLines, applyCommonManualSchedule, type ManualLine } from "./manualPosPreview";
 import {
   resolveHealthyLunchDay,
   resolvePlanMeal,
@@ -150,9 +150,7 @@ export default function ManualPosOrders({
   const codeState=usePosPromotionCode(workspaceId,{storeId,workspaceId,slug,source:draft.source,lines:draft.lines,...(draft.manualDiscount?{manualDiscount:draft.manualDiscount}:{}),...editingFlags},draft.promotionCode || '');
   const appliedCode=retainSavedPricing?editing?.promotionCodeSnapshot || codeState.snapshot:codeState.snapshot;
   const deliveryFee = retainSavedPricing ? savedManualDeliveryFee(editing!) : hasStoreDelivery ? feeMode === 'manual' ? draft.deliveryFeeOverride?.amount : usableQuote?.customerDeliveryFee : 0;
-  const addressError = manualDeliveryAddressError(draft.lines);
   const quoteDelivery = async () => {
-    if (addressError) { setError(addressError); return; }
     if (quotationInFlight.current) return;
     quotationInFlight.current = true;
     const key = deliveryKey;
@@ -171,7 +169,7 @@ export default function ManualPosOrders({
     return ()=>clearInterval(timer);
   },[deliveryQuote]);
   useEffect(()=>{
-    if (addressError || retainSavedPricing || !open || !hasStoreDelivery || feeMode!=='estimate' || quoting || usableQuote || attemptedQuoteKey.current===deliveryKey || !draft.customerName.trim() || preview.totalMinor===null || !draft.lines.every(line=>line.date && line.time && (line.deliveryArrangement!=='store' || line.destination?.placeId))) return;
+    if (retainSavedPricing || !open || !hasStoreDelivery || feeMode!=='estimate' || quoting || usableQuote || attemptedQuoteKey.current===deliveryKey || !draft.customerName.trim() || preview.totalMinor===null || !draft.lines.every(line=>line.date && line.time && (line.deliveryArrangement!=='store' || line.destination?.placeId))) return;
     const timer=setTimeout(()=>void quoteDelivery(),600);
     return ()=>clearTimeout(timer);
   },[deliveryKey,open,hasStoreDelivery,feeMode,quoting,retainSavedPricing]);
@@ -304,7 +302,6 @@ export default function ManualPosOrders({
     setError("");
     try {
       const input = { ...draft, source: normalizeManualOrderSource(draft.source) }; delete input.deliveryFeeOverride;
-      if (!retainSavedPricing && addressError) throw new Error(addressError);
       if (!retainSavedPricing && !promotionState.ready) throw new Error(promotionState.error || 'Wait for promotion pricing to load.');
       if (!retainSavedPricing && discountPreview.error) throw new Error(discountPreview.error);
       if(input.promotionCode?.trim() && !appliedCode)throw new Error('Apply your promotion code to these meals before saving.');
@@ -1167,7 +1164,7 @@ export default function ManualPosOrders({
                   <option value="estimate">Lalamove estimate</option>{posFullAccess && <option value="manual">Agreed / manual fee</option>}
                 </select></label>
                 {retainSavedPricing && feeMode === 'estimate' ? <p role="status">Saved delivery fee retained. Changing items, discounts, addresses or schedules requires a new estimate or agreed fee.</p> : feeMode === 'estimate' ? <>
-                  <button type="button" disabled={busy || quoting || Boolean(addressError)} onClick={() => void quoteDelivery()}>{quoting ? 'Estimating…' : 'Refresh delivery estimate'}</button>
+                  <button type="button" disabled={busy || quoting} onClick={() => void quoteDelivery()}>{quoting ? 'Estimating…' : 'Refresh delivery estimate'}</button>
                   {usableQuote ? <p role="status">Customer charge {displayMoney(Math.round(usableQuote.customerDeliveryFee * 100))} · provider cost {displayMoney(Math.round(usableQuote.providerDeliveryFee * 100))}. Expires {new Date(usableQuote.expiresAt).toLocaleTimeString('en-MY', { timeZone: 'Asia/Kuala_Lumpur' })} MYT.</p> : <p>Refresh after changing items, addresses or schedules.</p>}
                 </> : <>
                   <label>Customer delivery charge<input disabled={busy} type="number" min="0" max="100000" step="0.01" value={draft.deliveryFeeOverride?.amount ?? ''} onChange={e => setDraft({ ...draft, deliveryFeeOverride: { amount: e.target.value === '' ? NaN : Number(e.target.value), reason: draft.deliveryFeeOverride?.reason || '' } })} /></label>
@@ -1203,11 +1200,10 @@ export default function ManualPosOrders({
               </details>
             </section>
             {error && (!refined || showPending || open || saved || pay) && <p role="alert">{error}</p>}
-            {!retainSavedPricing && addressError && <p role="alert">{addressError}</p>}
             <div className="manual-actions">
               <button
                 disabled={
-                  busy || (!retainSavedPricing && Boolean(addressError)) || (Boolean(draft.promotionCode?.trim()) && !appliedCode) || (!retainSavedPricing && (!promotionState.ready || Boolean(discountPreview.error))) ||
+                  busy || (Boolean(draft.promotionCode?.trim()) && !appliedCode) || (!retainSavedPricing && (!promotionState.ready || Boolean(discountPreview.error))) ||
                   !slug ||
                   !draft.lines.length ||
                   !draft.customerName.trim() ||

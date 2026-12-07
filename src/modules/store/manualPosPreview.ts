@@ -46,17 +46,6 @@ export function applyCommonManualSchedule(line: ManualLine, patch: Partial<Manua
   return next;
 }
 // Preview only. Saving and payment confirmation always use the server's catalog and saved amount.
-// Validate the address required by the server before quoting or saving a draft.
-export function manualDeliveryAddressError(lines: ManualLine[]) {
-  for (const [index, line] of lines.entries()) {
-    if (line.method !== 'delivery') continue;
-    const address = typeof line.deliveryAddress === 'string' ? line.deliveryAddress : line.destination?.formattedAddress;
-    if (!address?.trim()) return `Enter a delivery address for item ${index + 1}.`;
-    if (address.length > 500) return `Keep the delivery address for item ${index + 1} within 500 characters.`;
-  }
-  return '';
-}
-
 export function previewManualLines(
   lines: ManualLine[],
   products: StoreProduct[],

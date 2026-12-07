@@ -1,4 +1,3 @@
-import { HttpsError } from 'firebase-functions/v2/https';
 import { deliveryTripIdentity, mergeDeliveryTripTime, DELIVERY_TRIP_VERSION } from './deliveryTripIdentity.js';
 import { productAllowsFulfilmentDate } from './storeProductAvailability.js';
 import { buildOrderItems, getValidPickupDates, getPickupTimeSlots } from './storePaymentsCore.js';
@@ -10,18 +9,18 @@ import { mergeMealOptionSnapshots, resolveSelectionMealOptions } from './healthy
 export function buildExternalOrderItems(input, checkout, now = new Date(), { owner = false, historicalWeekly = false } = {}) {
   if (owner) checkout = { ...checkout, products: checkout.products.map(p => ({ ...p, healthyLunchBlockedDates: [] })) };
   const method = input.fulfilmentMethod || 'pickup';
-  if (input.selections?.some(selection => !Number.isInteger(selection.quantity) || selection.quantity < 1 || selection.quantity > (owner ? 10000 : 20))) throw new HttpsError('failed-precondition', 'Choose a valid quantity.');
+  if (input.selections?.some(selection => !Number.isInteger(selection.quantity) || selection.quantity < 1 || selection.quantity > (owner ? 10000 : 20))) throw new Error('Choose a valid quantity.');
   if (owner) {
     const selectedIds = new Set(input.selections.flatMap(selection => [selection.productId, ...(selection.selectedSetItems || []).map(item => item.productId)].filter(Boolean)));
-    if (checkout.products.some(product => selectedIds.has(product.id) && (product.storeId !== checkout.store.id || product.workspaceId !== checkout.store.workspaceId))) throw new HttpsError('failed-precondition', 'A selected product belongs to another Store.');
-    if (checkout.products.some(product => selectedIds.has(product.id) && (!String(product.name || '').trim() || !Number.isFinite(product.price) || product.price < 0 || Math.round(product.price * 100) / 100 !== product.price))) throw new HttpsError('failed-precondition', 'This product configuration is invalid.');
+    if (checkout.products.some(product => selectedIds.has(product.id) && (product.storeId !== checkout.store.id || product.workspaceId !== checkout.store.workspaceId))) throw new Error('A selected product belongs to another Store.');
+    if (checkout.products.some(product => selectedIds.has(product.id) && (!String(product.name || '').trim() || !Number.isFinite(product.price) || product.price < 0 || Math.round(product.price * 100) / 100 !== product.price))) throw new Error('This product configuration is invalid.');
   }
-  if (!['pickup', 'delivery'].includes(method)) throw new HttpsError('failed-precondition', 'Choose Delivery or Pickup.');
+  if (!['pickup', 'delivery'].includes(method)) throw new Error('Choose Delivery or Pickup.');
   const address = typeof input.deliveryAddress === 'string' ? input.deliveryAddress.trim() : '';
-  if (method === 'delivery' && (!address || address.length > 1000)) throw new HttpsError('failed-precondition', 'Enter a delivery address (up to 1000 characters).');
+  if (method === 'delivery' && (!address || address.length > 1000)) throw new Error('Enter a delivery address (up to 1000 characters).');
   const exactTime = value => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
   const schedules = input.lineSchedules;
-  if (schedules !== undefined && (!Array.isArray(schedules) || schedules.length !== input.selections.length || schedules.some(line=>!line || typeof line.date!=='string' || typeof line.time!=='string'))) throw new HttpsError('failed-precondition', 'Schedule every cart line.');
+  if (schedules !== undefined && (!Array.isArray(schedules) || schedules.length !== input.selections.length || schedules.some(line=>!line || typeof line.date!=='string' || typeof line.time!=='string'))) throw new Error('Schedule every cart line.');
   const items = [], days = new Map();
   const immediateDate = new Date(now.getTime() + 28800000).toISOString().slice(0,10);
   const immediateTime = new Date(now.getTime() + 28800000).toISOString().slice(11,16);
@@ -31,26 +30,26 @@ export function buildExternalOrderItems(input, checkout, now = new Date(), { own
     const weekly = isFullWeekSelection(selection, checkout.products);
     const line = schedules?.[index];
     // A meal's selected day always wins over the order-level default.
-    if (!historicalWeekly && selection.healthyLunchDate && line?.date && selection.healthyLunchDate !== line.date) throw new HttpsError('failed-precondition', 'Keep the selected weekly meal fulfilment date.');
+    if (!historicalWeekly && selection.healthyLunchDate && line?.date && selection.healthyLunchDate !== line.date) throw new Error('Keep the selected weekly meal fulfilment date.');
     const menuDate = selection.healthyLunchDate;
     const date = historicalWeekly
       ? line?.date || input.fulfilmentDate || menuDate
       : menuDate || line?.date || input.fulfilmentDate;
-    if (historicalWeekly && !validCalendarDate(date)) throw new HttpsError('failed-precondition', 'Choose a valid historical fulfilment date.');
+    if (historicalWeekly && !validCalendarDate(date)) throw new Error('Choose a valid historical fulfilment date.');
     const time = line?.time || input.fulfilmentTime;
-    if (method === 'delivery' && (!date || !time)) throw new HttpsError('failed-precondition', 'Choose a delivery date and exact time.');
-    if (time && !exactTime(time)) throw new HttpsError('failed-precondition', 'Choose a valid exact fulfilment time.');
-    if (isWeeklyMealPlan(product) && !date) throw new HttpsError('failed-precondition', 'Choose a fulfilment date for this weekly menu.');
-    if ((date && !time) || (!date && time)) throw new HttpsError('failed-precondition', 'Choose both a fulfilment date and time.');
+    if (method === 'delivery' && (!date || !time)) throw new Error('Choose a delivery date and exact time.');
+    if (time && !exactTime(time)) throw new Error('Choose a valid exact fulfilment time.');
+    if (isWeeklyMealPlan(product) && !date) throw new Error('Choose a fulfilment date for this weekly menu.');
+    if ((date && !time) || (!date && time)) throw new Error('Choose both a fulfilment date and time.');
     if (!date) {
       const selectedProducts = selection.setId ? (selection.selectedSetItems || []).map(choice=>checkout.products.find(product=>product.id===choice.productId)) : [product];
-      if (!owner && selectedProducts.some(product=>product && !productAllowsFulfilmentDate(product,immediateDate))) throw new HttpsError('failed-precondition', 'Choose a fulfilment date matching the selected dish’s Available day.');
+      if (!owner && selectedProducts.some(product=>product && !productAllowsFulfilmentDate(product,immediateDate))) throw new Error('Choose a fulfilment date matching the selected dish’s Available day.');
     }
     let daily;
     if (date) {
       scheduled = true;
       const dates = weekly ? getWeeklyDates(date) : [menuDate || date];
-      if (!dates.length) throw new HttpsError('failed-precondition', 'Weekly plans must start on Monday.');
+      if (!dates.length) throw new Error('Weekly plans must start on Monday.');
       // Reuse catalog/day validation without requiring online delivery quotes or slots.
       daily = buildOrderFulfilments({ store: method === 'delivery' ? {...checkout.store,pickupLocations:[{id:'external',name:'',address:''}]} : checkout.store, products: checkout.products,
         draft: { selections: [selection], fulfilmentMethod:'pickup', pickupLocationId: method === 'delivery' ? 'external' : input.pickupLocationId || checkout.store.pickupLocations?.[0]?.id,
@@ -58,7 +57,7 @@ export function buildExternalOrderItems(input, checkout, now = new Date(), { own
         getDates:getValidPickupDates, getTimes: input.fulfilmentMethod ? () => [time] : getPickupTimeSlots, now, owner });
     }
     const [item] = buildOrderItems([selection], checkout.products, checkout.optionGroups, checkout.sets, menuDate || date, { owner, storeId: checkout.store.id, workspaceId: checkout.store.workspaceId });
-    if (!Number.isSafeInteger(Math.round(item.lineTotal * 100)) || item.lineTotal < 0) throw new HttpsError('failed-precondition', 'Order amount is unsafe.');
+    if (!Number.isSafeInteger(Math.round(item.lineTotal * 100)) || item.lineTotal < 0) throw new Error('Order amount is unsafe.');
     if (daily?.weeklyPlanSnapshot) item.weeklyPlanSnapshot = mergeMealOptionSnapshots(daily.weeklyPlanSnapshot, resolveSelectionMealOptions(selection, checkout.products, date));
     items.push(item);
     const entries = daily?.fulfilments || [{date:immediateDate,time:immediateTime,method:'pickup',pickupLocationId:checkout.store.pickupLocations?.[0]?.id || '',pickupLocationName:checkout.store.pickupLocations?.[0]?.name || '',pickupLocationAddress:checkout.store.pickupLocations?.[0]?.address || '',allocations:[{itemIndex:0,quantity:selection.quantity}]}];

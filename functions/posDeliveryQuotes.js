@@ -83,7 +83,7 @@ export async function resolvePosDeliveryCharge({ db, transaction, input, checkou
   }
   if (input.deliveryFeeOverride !== undefined) {
     if (!fullAccess) throw new HttpsError('permission-denied', 'Only Owner or Manager can override a delivery fee.');
-    for (const day of (built?.fulfilments || []).filter(day => day.method === 'delivery' && day.deliveryArrangement !== 'customer')) {
+    for (const day of built?.fulfilments || []) {
       const choice = input.deliveryDestinations?.[day.tripId] || input.deliveryDestinations?.[day.date] || day.destination || input.destination;
       const address = choice ? choice.formattedAddress : input.deliveryAddress;
       if (typeof address !== 'string' || !address.trim() || address.length > 1000) fail('Enter a delivery address for every delivery date.');
