@@ -156,6 +156,14 @@ const unsafeReadPatterns = Object.freeze([
   ['hard-coded Production read confirmation', /READ PRODUCTION FIRESTORE misechef-fa4bf/i]
 ]);
 
+// A Beta field-configuration GET inventories index metadata, not documents.
+// Recognize only this complete, encoded endpoint under an explicit Beta pin;
+// unknown URLs and every document/query/Admin/Web read remain fail-closed.
+const withoutPinnedBetaFieldMetadataUrls = source => {
+  if (!/^const project\s*=\s*['"]misechef-beta-fa4bf['"];$/m.test(source)) return source;
+  return source.replace(/`https:\/\/firestore\.googleapis\.com\/v1\/projects\/\$\{project\}\/databases\/\(default\)\/collectionGroups\/\$\{encodeURIComponent\([A-Za-z_$][\w$]*\.collectionGroup\)\}\/fields\/\$\{encodeURIComponent\([A-Za-z_$][\w$]*\.fieldPath\)\}`/g, '`<pinned-beta-field-metadata>`');
+};
+
 export const findUnguardedProductionFirestoreReads = files => {
   if (!Array.isArray(files)) throw new Error('Production Firestore policy input must be an array.');
   const findings = [];
@@ -170,7 +178,9 @@ export const findUnguardedProductionFirestoreReads = files => {
       && !source.includes(PRODUCTION_PROJECT_ID);
     if (emulatorOnly) continue;
     for (const [reason, pattern] of unsafeReadPatterns) {
-      if (pattern.test(source)) findings.push({ path: filePath, reason });
+      const inspectedSource = reason === 'raw Firestore REST endpoint'
+        ? withoutPinnedBetaFieldMetadataUrls(source) : source;
+      if (pattern.test(inspectedSource)) findings.push({ path: filePath, reason });
     }
   }
   return findings;

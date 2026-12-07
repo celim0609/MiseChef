@@ -860,3 +860,24 @@ test('repository has no unguarded Firestore collection-list utility', () => {
   assert.match(adminSource, /limit\(ADMIN_SUPPLIER_METRIC_INGREDIENT_CAP \+ 1\)/);
   assert.match(adminSource, /ingredientsSnapshot\.size > ADMIN_SUPPLIER_METRIC_INGREDIENT_CAP/);
 });
+
+
+test('Beta encoded field metadata is distinct from document reads, without exempting its collector', () => {
+  const metadata = "const project='misechef-beta-fa4bf';\n"
+    + 'await get(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/collectionGroups/${encodeURIComponent(v.collectionGroup)}/fields/${encodeURIComponent(v.fieldPath)}`);';
+  const inspect = source => findUnguardedProductionFirestoreReads([{path:'scripts/inventory.mjs',source}]);
+  assert.deepEqual(inspect(metadata), []);
+  for (const unsafe of [
+    metadata.replace('misechef-beta-fa4bf','misechef-fa4bf'),
+    metadata.replace('const project=', 'let project='),
+    metadata.replace('encodeURIComponent(v.collectionGroup)','v.collectionGroup'),
+    metadata.replace('encodeURIComponent(v.fieldPath)','v.fieldPath'),
+    metadata.replace('/fields/', '/documents/'),
+    metadata.replace('}`);','}/documents`);'),
+    metadata + '\nawait get("https://firestore.googleapis.com/v1/projects/another/databases/(default)/documents");',
+    metadata + '\nconst client = new Client({urlPrefix:"https://firestore.googleapis.com"});',
+    metadata + '\nawait getDocs(collection(db,"ingredients"));',
+    metadata + '\nawait db.collection("ingredients").get();',
+    metadata + '\nawait firestore.getAll(ref);'
+  ]) assert.ok(inspect(unsafe).length > 0, unsafe);
+});
