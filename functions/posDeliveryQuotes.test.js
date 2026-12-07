@@ -172,3 +172,18 @@ test('restored Add Order quote keeps its source context instead of rejecting the
  const quote=await createPosDeliveryQuote({...args,input:{...args.input,...manualOrderEditFlags({manualOrder:{posAddOrder:true}})}});
  assert.equal(quote.customerDeliveryFee,9.5);assert.equal(f.requests.length,1);
 });
+
+test('manual fee validates only chargeable delivery trips in a mixed pickup/delivery cart',async()=>{
+ const f=fixture();
+ const built={fulfilments:[{date:'2026-11-05',time:'12:00',method:'pickup'},{date:'2026-11-05',time:'13:00',method:'delivery',deliveryArrangement:'store',destination:{formattedAddress:'QA correct delivery address'}}]};
+ const request={...input,deliveryAddress:undefined,destination:undefined,deliveryFeeOverride:{amount:7.5,reason:'Agreed trip fee'}};
+ const before=JSON.stringify(built);
+ const result=await resolvePosDeliveryCharge({db:f.args.db,transaction:f.transaction,input:request,checkout,built,uid:'manager',fullAccess:true,now});
+ assert.equal(result.fee,7.5);assert.equal(result.snapshot.providerDeliveryFee,null);assert.equal(JSON.stringify(built),before);assert.equal(f.requests.length,0);
+ await assert.rejects(resolvePosDeliveryCharge({db:f.args.db,transaction:f.transaction,input:request,checkout,built:{fulfilments:[{...built.fulfilments[1],destination:{formattedAddress:''}}]},uid:'manager',fullAccess:true,now}),e=>e.code==='failed-precondition' && /address/.test(e.message));
+});
+test('missing quotation schedule/address return actionable validation before provider calls or quote writes',async()=>{
+ for(const changed of [{fulfilmentDate:undefined},{deliveryAddress:''}]){
+  const f=fixture();await assert.rejects(createPosDeliveryQuote({...f.args,input:{...input,...changed}}),e=>e.code==='failed-precondition');assert.equal(f.requests.length,0);assert.equal(f.docs.size,0);
+ }
+});
