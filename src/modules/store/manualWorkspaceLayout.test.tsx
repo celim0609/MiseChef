@@ -8,6 +8,9 @@ import ts from 'typescript';
 const source=readFileSync(new URL('./ManualPosOrders.tsx',import.meta.url),'utf8');
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 function handlers(text:string){
+ // Ignore only the new reviewed address guards; preserve the old handler pin.
+ text=text.replace('busy || (!retainSavedPricing && Boolean(addressError)) ||','busy ||')
+  .replace('busy || quoting || Boolean(addressError)','busy || quoting');
  // Only saved pending snapshots bypass current-catalog validation; keep all other handler pins.
  text=text.replace('<option value="" disabled>Choose source</option>','').replace('busy || (!retainSavedPricing && (!promotionState.ready || Boolean(discountPreview.error))) ||','busy || !promotionState.ready || Boolean(discountPreview.error) ||')
   .replace('(!retainSavedPricing && (preview.totalMinor === null || preview.totalMinor <= 0)) ||','preview.totalMinor === null ||\n                  preview.totalMinor <= 0 ||');
