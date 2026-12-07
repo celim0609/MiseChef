@@ -316,3 +316,8 @@ test('customer delivery quantities and multiple products keep one server trip pe
  const duplicate={...deliveryDraft,fulfilments:[{date:'2026-07-27',time:'12:20',itemIndexes:[0]},{date:'2026-07-27',time:'12:21',itemIndexes:[1]}]};
  assert.throws(()=>build({draft:duplicate}),/one valid date/);
 });
+
+test('malformed calendar dates and duplicate schedules reject as validation instead of RangeError or INTERNAL',()=>{
+ for(const date of ['2026-99-07','2026-02-31','2026-12-32'])assert.throws(()=>canonicalSchedule({fulfilments:[{date,time:'12:00',itemIndexes:[0]}]}),e=>e.code==='failed-precondition' && /date\/time/.test(e.message));
+ assert.throws(()=>canonicalSchedule({fulfilments:[{date:'2026-12-07',time:'',itemIndexes:[0]}]}),e=>e.code==='failed-precondition');
+});

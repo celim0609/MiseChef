@@ -214,3 +214,12 @@ test('Weekly Set inherits common time and delivery fields while preserving selec
  assert.equal(applyCommonManualSchedule({...weekly,inheritCommonTime:undefined},patch).time,'12:20');
  assert.equal(applyCommonManualSchedule({...weekly,inheritCommonDelivery:false,deliveryAddress:'Unit 2'},patch).deliveryAddress,'Unit 2');
 });
+
+test('delivery address validation blocks incomplete delivery lines but leaves pickup and legacy destination addresses valid',async()=>{
+ const {manualDeliveryAddressError}=await import('./manualPosPreview');
+ const base={quantity:1,date:'2026-12-08',time:'12:00',method:'pickup',deliveryAddress:'',notes:''};
+ assert.equal(manualDeliveryAddressError([base]),'');
+ assert.match(manualDeliveryAddressError([base,{...base,method:'delivery',deliveryArrangement:'store'}]),/item 2/);
+ assert.equal(manualDeliveryAddressError([{...base,method:'delivery',deliveryAddress:'Unit 1'}]),'');
+ assert.equal(manualDeliveryAddressError([{...base,method:'delivery',deliveryAddress:undefined,destination:{formattedAddress:'Legacy unit',latitude:'',longitude:''}}] as any),'');
+});

@@ -82,7 +82,14 @@ export const assertDeliveryDistance = (config, pickup, destination) => {
   if (!Number.isFinite(limit) || limit <= 0) throw deliveryError('Configure a valid maximum delivery distance.');
   if (distanceKm(pickup, destination) > limit) throw deliveryError('This delivery address is outside the Store’s maximum delivery distance.');
 };
-export const malaysiaPreorderScheduleAt = schedule => new Date(`${schedule.date}T${schedule.time}:00+08:00`).toISOString();
+export const malaysiaPreorderScheduleAt = schedule => {
+  const date = readString(schedule?.date), time = readString(schedule?.time);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)
+    || !Number.isFinite(Date.parse(`${date}T00:00:00Z`))
+    || new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date)
+    throw deliveryError('Choose a valid delivery date and exact time.');
+  return new Date(`${date}T${time}:00+08:00`).toISOString();
+};
 export const assertFutureLalamoveSchedule = (schedule, now = Date.now()) => {
   if (schedule.mode !== 'preorder') return schedule;
   if (Date.parse(malaysiaPreorderScheduleAt(schedule)) <= now) {
