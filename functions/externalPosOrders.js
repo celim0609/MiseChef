@@ -95,7 +95,7 @@ export const createExternalPosOrder = async ({ db, uid, input, deliveryProvider,
       if (existing.exists) return { orderId: readString(existing.data()?.orderId), duplicate: true };
     }
     const today = posStoreDate(checkout.store, now);
-    if (!historical && hasHistoricalPosDate(input, today)) {
+    if (!historical && !posFullAccess && hasHistoricalPosDate(input, today)) {
       throw externalError('Use Record Historical Order for past fulfilment dates.');
     }
     let posCheckout = posFullAccess ? { ...checkout, products: checkout.products.map(product => ({ ...product, available: true })) } : checkout;
@@ -116,7 +116,7 @@ export const createExternalPosOrder = async ({ db, uid, input, deliveryProvider,
     } catch (error) {
       throw externalError(error.message || 'Check the items and fulfilment dates.');
     }
-    if (!historical && built.fulfilments?.some(day => day.date < today)) throw externalError('Use Record Historical Order for past fulfilment dates.');
+    if (!historical && !posFullAccess && built.fulfilments?.some(day => day.date < today)) throw externalError('Use Record Historical Order for past fulfilment dates.');
     const {items} = built;
     const merchandiseSubtotal = money(items.reduce((sum, item) => sum + item.lineTotal, 0));
     if (historical && input.manualDiscount) throw externalError('Manual discounts apply only to new orders before payment.');

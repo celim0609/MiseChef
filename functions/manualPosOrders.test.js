@@ -632,8 +632,8 @@ test('Owner Add Order prices elapsed rotation meals, exchanges and ordinary prod
   }
   const request = { ...input(), posAddOrder: true, lines: [rotationDayLine('2026-11-16', '2026-11-21')] };
   assert.throws(() => buildManualOrder({ ...request, source: 'customer' }, catalog, at, { owner: true }), /manual order source/);
-  assert.throws(() => buildManualOrder({ ...request, lines: [rotationDayLine('2026-11-16', '2026-11-18')] }, catalog, at, { owner: true }), /Record Historical Order/);
-  assert.throws(() => buildManualOrder({ ...request, lines: [rotationDayLine('2026-11-16', '2026-02-30')] }, catalog, at, { owner: true }), /Record Historical Order/);
+  assert.equal(buildManualOrder({ ...request, lines: [rotationDayLine('2026-11-16', '2026-11-18')] }, catalog, at, { owner: true }).fulfilments[0].date, '2026-11-18');
+  assert.throws(() => buildManualOrder({ ...request, lines: [rotationDayLine('2026-11-16', '2026-02-30')] }, catalog, at, { owner: true }), /valid fulfilment date/);
   assert.throws(() => buildManualOrder({ ...request, posAddOrder: false, weeklyDayPos: true }, catalog, at, { owner: true }), /historical menu/);
   const missing = rotationAddOrderCatalog(); delete missing.products.at(-1).rotationWeeks.week3.meals.mon;
   assert.throws(() => buildManualOrder(request, missing, at, { owner: true }), /No configured meal/);
@@ -690,10 +690,10 @@ test('Add Order mixes expired menu snapshots and ordinary products on independen
   assert.deepEqual(result.fulfilments.map(day => day.date), ['2026-10-24', '2026-10-25']);
   assert.equal(catalog.products.at(-1).available, false);
   assert.throws(() => buildManualOrder(request, catalog, now), /Only Owner or Manager/);
-  for (const date of ['2026-02-30', '2026-10-17', ''])
+  for (const date of ['2026-02-30', ''])
     assert.throws(() => buildManualOrder({ ...request, lines: [archivedLine(date)] }, catalog, now, { owner: true }));
   const missing = addOrderCatalog(); missing.products.at(-1).weeklyWeeks = {};
-  assert.throws(() => buildManualOrder(request, missing, now, { owner: true }), /historical menu/);
+  assert.throws(() => buildManualOrder(request, missing, now, { owner: true }), /No configured meal/);
 });
 
 test('ordinary Add Order stays pending, is duplicate-safe, and confirms only once with Owner/Manager receipt verification', async () => {
@@ -723,7 +723,7 @@ test('ordinary Add Order stays pending, is duplicate-safe, and confirms only onc
   order.weeklyPosLink = { attemptId: 'unresolved' };
   await assert.rejects(confirmManualPosPayment({ db, uid: 'owner', input: confirm, now }));
   delete order.weeklyPosLink;
-  await assert.rejects(confirmManualPosPayment({ db, uid: 'owner', input: confirm, now: new Date('2026-10-19T04:00:00Z') }), /historical audit/);
+  await confirmManualPosPayment({ db, uid: 'owner', input: confirm, now: new Date('2026-10-19T04:00:00Z') });
   await confirmManualPosPayment({ db, uid: 'manager', input: confirm, now });
   const count = writes.length;
   assert.equal((await confirmManualPosPayment({ db, uid: 'owner', input: confirm, now })).duplicate, true);
@@ -877,4 +877,13 @@ test('missing delivery address is a callable validation error; legacy destinatio
  const {deliveryAddress,...legacy}=delivery;legacy.destination={formattedAddress:'Synthetic legacy unit 4',placeId:'qa-only',latitude:'4.6',longitude:'101.1'};
  const built=buildManualOrder({...input(),lines:[legacy]},checkout,now,{owner:true});assert.equal(built.fulfilments[0].destination.formattedAddress,'Synthetic legacy unit 4');
  assert.throws(()=>buildManualOrder({...input(),lines:[{...legacy,deliveryAddress:''}]},checkout,now,{owner:true}),/delivery address/);
+});
+
+test('late Manual Order keeps mixed past, today and future meals at normal prices',()=>{
+ const catalog=addOrderCatalog();
+ const request={...input(),posAddOrder:true,weeklyDayPos:true,lines:[archivedLine('2026-10-17'),line('burrito','2026-10-18'),line('burrito','2026-10-19')]};
+ const built=buildManualOrder(request,catalog,now,{owner:true});
+ assert.deepEqual(built.fulfilments.map(day=>day.date),['2026-10-17','2026-10-18','2026-10-19']);
+ assert.equal(built.total,64.2);
+ assert.throws(()=>buildManualOrder(request,catalog,now),/Only Owner or Manager/);
 });

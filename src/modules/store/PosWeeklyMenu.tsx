@@ -49,7 +49,7 @@ export default function PosWeeklyMenu({product,products,store,onAdd,disabled=fal
     {customDate && <label className="block text-sm font-bold">Menu meal date
       <input type="date" value={selectedMenuDate} onChange={event=>setMenuDate(event.target.value)} className="ml-2 rounded border p-2" />
     </label>}
-    {customDate && product.weeklyMenuVersion === 3 && <p className="text-sm">Meal and price use the retained menu configuration. Menu meal date selects the dish; Service date sets fulfilment. Past fulfilment requires a dated historical menu.</p>}
+    {customDate && product.weeklyMenuVersion === 3 && <p className="text-sm">Meal and price use the retained menu configuration. Menu meal date selects the dish; Service date sets fulfilment. Past, current and future service dates use the selected menu price.</p>}
     <label className="block text-sm font-bold">Service date<input type="date" value={selectedDay} onChange={event=>setServiceDate(event.target.value)} className="ml-2 rounded border p-2" /></label>
     {selectedMeal?.monday && <p className="text-sm">{customDate ? 'Menu week starting' : 'Week starting'} {selectedMeal.monday}</p>}
     {selectedMeal?.error && <p role="status" className="text-sm">{selectedMeal.error}</p>}

@@ -5,7 +5,7 @@ import { preserveCurlecLinkFailures, recoverCurlecLinkCreation } from './curlecL
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { assertOperator } from './externalPosOrders.js';
-import { posScheduleTime } from './posWeeklyDay.js';
+import { posScheduleTime, posStoreDate } from './posWeeklyDay.js';
 import { assertSellingWorkspace, reconcileStorePayment, validateStoreCheckoutReturnUrl } from './storePayments.js';
 import { PAYMENT_STATUS, readString } from './storePaymentsCore.js';
 
@@ -100,7 +100,8 @@ export async function manageWeeklyPosPaymentLink({
     const returnUrl = validateStoreCheckoutReturnUrl(input.returnUrl);
     if (new URL(returnUrl).pathname !== `/store/${encodeURIComponent(readString(store.slug))}`)
       fail('Choose the saved order’s Store checkout URL.');
-    const earliest = Math.min(...order.fulfilments.map(day => posScheduleTime(store, day.date, day.time)));
+    const today = posStoreDate(store, now);
+    const earliest = Math.min(...order.fulfilments.filter(day => day.date >= today).map(day => posScheduleTime(store, day.date, day.time)));
     const expiresAt = Math.floor(Math.min(earliest, now.getTime() + 2 * 3600000) / 1000);
     const minimumMinutes = provider === 'curlec' ? 16 : 31;
     if (!Number.isFinite(expiresAt) || expiresAt * 1000 - now.getTime() < minimumMinutes * 60000)

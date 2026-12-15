@@ -549,3 +549,10 @@ test('POS Live History opens the existing unified browser while operational peri
   assert.equal(historyOpened, 1);
   assert.deepEqual(selected, ['Today', 'Tomorrow', 'Upcoming']);
 });
+
+test('Manual Order stays operational for past dates until Historical Audit is explicitly selected',()=>{
+ assert.match(pageSource,/const \[historicalCart, setHistoricalCart\] = useState\(false\)/);
+ assert.doesNotMatch(pageSource,/const historicalCart = hasHistoricalPosDate/);
+ assert.match(pageSource,/checked=\{historicalCart\} onChange=\{event => setHistoricalCart\(event.target.checked\)\}/);
+ assert.match(pageSource,/setHistoricalReceipt\(''\);\s+setHistoricalCart\(false\)/);
+});

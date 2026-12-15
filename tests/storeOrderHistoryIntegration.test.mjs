@@ -786,7 +786,7 @@ test('historical Weekly Order by Day is an authorized audit record with dated pr
     const save = (uid, input) => createExternalPosOrder({ db, uid, input, now });
     const past = makeInput('2026-11-10');
     const historical = { ...past, historicalReason: 'Transcribed from original order slip', expectedSubtotalMinor: 3600 };
-    await assert.rejects(save(owner, { ...past, paymentLabel: 'other_paid' }), /Record Historical Order/);
+    await assert.rejects(save(chef, { ...past, paymentLabel: 'other_paid' }), /Record Historical Order/);
     await assert.rejects(save(customer, historical), /role cannot/);
     await assert.rejects(save(chef, historical), /Only Owner or Manager/);
     await assert.rejects(save(manager, { ...historical, paymentLabel: 'other_paid' }), /without a payment label/);
@@ -904,7 +904,7 @@ test('Weekly POS custom fulfilment and Stripe lifecycle retain one immutable pen
       lines: [{ selection, quantity: 2, date: serviceDate, time: '12:30', method: 'pickup' }] };
     const save = (uid, order = input) => saveManualPosOrder({ db, uid, input: order, now });
     await assert.rejects(save(chef), /Only Owner or Manager/);
-    await assert.rejects(save(owner, { ...input, lines: [{ ...input.lines[0], date: '2026-11-14' }] }), /Historical Order/);
+    await assert.rejects(save(owner, { ...input, lines: [{ ...input.lines[0], date: '2026-02-30' }] }), /valid fulfilment date/);
     await assert.rejects(save(owner, { ...input, weeklyDayPos: false }), /valid Healthy Lunch date/);
     const { orderId } = await save(owner);
     assert.equal((await save(owner)).orderId, orderId);
@@ -976,6 +976,13 @@ test('Weekly POS custom fulfilment and Stripe lifecycle retain one immutable pen
     const manualOrder = (await db.collection('storeOrders').doc(pendingManual.orderId).get()).data();
     assert.equal(manualOrder.payment.status, 'paid');
     assert.equal(manualOrder.fulfilments[0].date, '2026-11-22');
+    const lateInput = {...input,posAddOrder:true,requestId:'weekly-late-payment-link-123',lines:[{...input.lines[0],date:'2026-11-18'}]};
+    const latePending = await save(manager,lateInput);
+    const lateLink = await manageWeeklyPosPaymentLink({db,uid:manager,adapter,sellingWorkspaceId:workspaceId,now,
+      input:{orderId:latePending.orderId,action:'generate',provider:'stripe',expectedRevision:1,returnUrl:`https://misechef.ai/store/${workspaceId}`}});
+    assert.equal(lateLink.status,'active');
+    assert.equal((await db.collection('storeOrders').doc(latePending.orderId).get()).data().fulfilments[0].date,'2026-11-18');
+
   } finally {
     await deleteApp(app);
   }
@@ -1288,7 +1295,7 @@ test('Add Order ordinary and mixed carts preserve snapshots with historical isol
     const weekly = { productId: planId, healthyLunchPlanId: planId, healthyLunchDate: '2026-11-10', quantity: 2, selectedOptions: [] };
     const burger = { productId: burgerId, quantity: 2, selectedOptions: [] };
     const past = { ...base, requestId: 'ordinary-past-request-1234', selections: [burger], fulfilmentDate: '2026-11-18', fulfilmentTime: '12:00' };
-    await assert.rejects(createExternalPosOrder({ db, uid: owner, input: { ...past, paymentLabel: 'other_paid' }, now }), /Record Historical Order/);
+    await assert.rejects(createExternalPosOrder({ db, uid: staff, input: { ...past, paymentLabel: 'other_paid' }, now }), /Record Historical Order/);
     const archive = { ...base, requestId: 'mixed-archive-request-1234', historicalReason: 'Recorded customer order',
       selections: [weekly, burger], lineSchedules: [{ date: '2026-11-14', time: '12:00' }, { date: '2026-11-18', time: '13:00' }], expectedSubtotalMinor: 6180 };
     await assert.rejects(createExternalPosOrder({ db, uid: staff, input: archive, now }), /Only Owner or Manager/);
@@ -1305,8 +1312,12 @@ test('Add Order ordinary and mixed carts preserve snapshots with historical isol
       input: { ...past, historicalReason: 'Ordinary historical product', expectedSubtotalMinor: 3600 } });
     assert.equal(ordinaryArchive.historical, true);
     assert.equal((await db.collection('storeProducts').doc(planId).get()).data().available, false);
+    const late = await createExternalPosOrder({db,uid:owner,input:{...past,requestId:'ordinary-late-paid-request-1234',paymentLabel:'other_paid'},now});
+    const lateOrder=(await db.collection('storeOrders').doc(late.orderId).get()).data();
+    assert.equal(lateOrder.payment.status,'paid'); assert.equal(lateOrder.total,36);
+    assert.equal(lateOrder.fulfilments[0].date,'2026-11-18');
     const pending = { ...base, posAddOrder: true, requestId: 'ordinary-pending-request-1234', expectedSubtotalMinor: 3600,
-      lines: [{ selection: burger, quantity: 2, date: '2026-11-21', time: '12:00', method: 'pickup', notes: '' }] };
+      lines: [{ selection: burger, quantity: 2, date: '2026-11-18', time: '12:00', method: 'pickup', notes: '' }] };
     await assert.rejects(saveManualPosOrder({ db, uid: staff, input: pending, now }), /Only Owner or Manager/);
     const results = await Promise.all([1, 2].map(() => saveManualPosOrder({ db, uid: manager, input: pending, now })));
     assert.equal(results[0].orderId, results[1].orderId);

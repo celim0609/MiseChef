@@ -5,7 +5,7 @@ import ManualDiscountControl, {previewPosDiscount, type ManualDiscount} from './
 import UpcomingDateSelector from './UpcomingDateSelector';
 import {searchPosHistory, type HistorySearchPage} from './services/posHistorySearchService';
 import { selectedBrowserRange, browserRows, moveBrowserDate, type BrowserMode, type BrowserPeriod } from './orderBrowserModel';
-import { hasHistoricalPosDate, posStoreDate, resolvePosAddOrderMeal } from '../../../functions/posWeeklyDay.js';
+import { posStoreDate, resolvePosAddOrderMeal } from '../../../functions/posWeeklyDay.js';
 import OrderManagementActions, {DeletedOrders} from './OrderManagementActions';
 import PasteOrderButton, {type PasteDraft} from './PasteOrderButton';
 import PosAddressPicker from './PosAddressPicker';
@@ -330,7 +330,7 @@ export default function StorePosPage({ storeId, workspaceId, workspaceName, onBa
     lineSchedules:externalCart.map(item=>({date:item.date || '',time:item.time || ''})),
   };
   const storeToday = externalStore ? posStoreDate(externalStore, now) : '';
-  const historicalCart = hasHistoricalPosDate(externalOrderInput, storeToday);
+  const [historicalCart, setHistoricalCart] = useState(false);
   useEffect(()=>{if(historicalCart)setExternalDiscount(undefined);setExternalCode('');},[historicalCart]);
   const weeklyCart = externalCart.some(item => item.weeklyDayPos);
   const fullWeekCart = externalCart.some(item => isFullWeekSelection(item.selection, externalProducts));
@@ -577,6 +577,7 @@ export default function StorePosPage({ storeId, workspaceId, workspaceName, onBa
     setOrdinaryPending(false);
     setWeeklyLinkProviders([]);
     setHistoricalReceipt('');
+    setHistoricalCart(false);
     setSavedWeeklyOrder(undefined);
     setExternalOpen(true);
     window.scrollTo({ top: 0 });
@@ -1029,6 +1030,7 @@ export default function StorePosPage({ storeId, workspaceId, workspaceName, onBa
             {externalPosFullAccess && <div key={`${workspaceId}:${historicalReceipt}`}><HistoricalWeeklyOrderLookup reference={historicalReceipt} /></div>}
             <fieldset disabled={creatingExternal} className="grid shrink-0 grid-cols-2 gap-3 border-b px-4 py-3 disabled:opacity-60">
               <legend className="px-1 text-base font-black">Customer &amp; Fulfilment</legend>
+              {externalPosFullAccess && <label className="col-span-2 text-xs font-bold"><input type="checkbox" checked={historicalCart} onChange={event => setHistoricalCart(event.target.checked)} /> Historical Audit</label>}
                 <label className="text-xs font-bold text-slate-600">Customer name (optional)
                   <input value={externalName} onChange={event => setExternalName(event.target.value)} placeholder="Customer name (optional)" className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950" />
                 </label>
