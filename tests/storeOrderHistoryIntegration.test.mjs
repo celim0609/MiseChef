@@ -472,7 +472,10 @@ test('legacy delivery compatibility preserves a DV47-shaped paid order through R
  const {previewMerchantDelivery,confirmMerchantDelivery}=await import('../functions/storeManualDelivery.js');
  const app=initializeApp({projectId:'demo-misechef-store-payment-rules'},`delivery-compat-${process.pid}`),db=getFirestore(app);
  const workspaceId=`delivery-compat-${process.pid}`,ownerId=`${workspaceId}-owner`,orderId=`${workspaceId}-order`;
- const order={...deliveryOrderCase(),id:orderId,workspaceId,storeId:workspaceId};
+ // A successful booking fixture must have a future slot; elapsed slots are covered by rejection tests.
+ const futureDate=new Date(Date.now()+2*86400000).toISOString().slice(0,10);
+ const futureCase=JSON.parse(JSON.stringify(deliveryOrderCase()).replaceAll('2026-10-22',futureDate));
+ const order={...futureCase,id:orderId,workspaceId,storeId:workspaceId};
  try {
   await db.collection('workspaces').doc(workspaceId).set({ownerId,subscriptionPlan:'professional',subscriptionStatus:'active'});
   const ref=db.collection('storeOrders').doc(orderId);await ref.set(order);
