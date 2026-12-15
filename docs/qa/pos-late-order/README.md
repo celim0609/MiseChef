@@ -4,7 +4,7 @@ Base: verified live Beta `c99ef8ca60c468d7c5a1447cfa16d3b81cd379a4`. This supers
 
 ## Final workflow
 
-Add Order and the Manual Order editor use normal operational entry for every date. Remove the Historical Audit selector, receipt, historical fee/reason/checkout messaging, submission branch, and the complete historical lookup section. No replacement mode, page or confirmation is added. Preserve Paste Order, customer information, per-line dates and addresses, Weekly Menu/5-Day Plan pricing, add-ons, promotions, discounts, payment and sales paths.
+Add Order and the Manual Order editor use normal operational entry for every date. Remove the Historical Audit selector, receipt, historical fee/reason/checkout messaging, submission branch, and the complete historical lookup section. No replacement mode, page or confirmation is added. Payment-link deadlines ignore elapsed service instants while preserving minimum provider windows for future meals. Preserve Paste Order, customer information, per-line dates and addresses, Weekly Menu/5-Day Plan pricing, add-ons, promotions, discounts, payment and sales paths.
 
 Owner/Manager may enter a manual delivery fee without a reason. Existing saved reasons and operator/time attribution remain in server snapshots. Optional supplied reasons remain validated. Explicit legacy historical audit requests retain their server-side reason, role, dated-price and audit-only safeguards. Historical collections, logs, readers and Firestore Rules are not removed or migrated.
 

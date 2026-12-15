@@ -985,6 +985,12 @@ test('Weekly POS custom fulfilment and Stripe lifecycle retain one immutable pen
       input:{orderId:latePending.orderId,action:'generate',provider:'stripe',expectedRevision:1,returnUrl:`https://misechef.ai/store/${workspaceId}`}});
     assert.equal(lateLink.status,'active');
     assert.equal((await db.collection('storeOrders').doc(latePending.orderId).get()).data().fulfilments[0].date,'2026-11-18');
+    const elapsedInput={...lateInput,requestId:'weekly-elapsed-payment-link-123',lines:[{...input.lines[0],date:'2026-11-19',time:'11:00'}]};
+    const elapsedPending=await save(manager,elapsedInput);
+    const elapsedLink=await manageWeeklyPosPaymentLink({db,uid:manager,adapter,sellingWorkspaceId:workspaceId,now,
+      input:{orderId:elapsedPending.orderId,action:'generate',provider:'stripe',expectedRevision:1,returnUrl:`https://misechef.ai/store/${workspaceId}`}});
+    assert.equal(elapsedLink.status,'active');assert.equal(elapsedLink.expiresAt,Math.floor((now.getTime()+2*3600000)/1000));
+
 
   } finally {
     await deleteApp(app);
