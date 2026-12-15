@@ -41,7 +41,7 @@ type Draft = {
   lines: Line[];
   promotionCode?: string;
   manualDiscount?: ManualDiscount;
-  deliveryFeeOverride?: { amount: number; reason: string };
+  deliveryFeeOverride?: { amount: number; reason?: string };
 };
 const empty = (): Draft => ({
   source: "whatsapp",
@@ -547,7 +547,7 @@ export default function ManualPosOrders({
             <PasteOrderButton workspaceId={workspaceId} storeId={storeId} slug={slug} products={posProducts} sets={sets} disabled={busy} onApply={pasted=>{setDraft(pasted);setFeeMode(pasted.deliveryFeeOverride?'manual':'estimate');setDeliveryQuote(null);}} />
             </div><details className="manual-order-guidance"><summary>Order guidance</summary><p className="manual-muted">
               Save as Pending Payment. Confirm only after payment is actually
-              received. {posFullAccess ? "Owner and Manager can record any fulfilment date and time, including special school deliveries outside Delivery Hours and historical orders. Record the agreed arrangement in remarks." : "Preorders start tomorrow; immediate Walk-in stays available under Add Order."} Choose store delivery for a quote or use customer-arranged delivery.
+              received. {posFullAccess ? "Owner and Manager can record any fulfilment date and time, including special school deliveries outside Delivery Hours and past orders. Record the agreed arrangement in remarks." : "Preorders start tomorrow; immediate Walk-in stays available under Add Order."} Choose store delivery for a quote or use customer-arranged delivery.
             </p></details>
             <div className="manual-workspace-grid"><div className="manual-workspace-left">
             <fieldset disabled={busy} className="manual-section manual-grid manual-customer-fields">
@@ -1171,7 +1171,6 @@ export default function ManualPosOrders({
                   {usableQuote ? <p role="status">Customer charge {displayMoney(Math.round(usableQuote.customerDeliveryFee * 100))} · provider cost {displayMoney(Math.round(usableQuote.providerDeliveryFee * 100))}. Expires {new Date(usableQuote.expiresAt).toLocaleTimeString('en-MY', { timeZone: 'Asia/Kuala_Lumpur' })} MYT.</p> : <p>Refresh after changing items, addresses or schedules.</p>}
                 </> : <>
                   <label>Customer delivery charge<input disabled={busy} type="number" min="0" max="100000" step="0.01" value={draft.deliveryFeeOverride?.amount ?? ''} onChange={e => setDraft({ ...draft, deliveryFeeOverride: { amount: e.target.value === '' ? NaN : Number(e.target.value), reason: draft.deliveryFeeOverride?.reason || '' } })} /></label>
-                  <label>Audit reason / agreed fee reference<input disabled={busy} maxLength={240} value={draft.deliveryFeeOverride?.reason || ''} onChange={e => setDraft({ ...draft, deliveryFeeOverride: { amount: draft.deliveryFeeOverride?.amount ?? NaN, reason: e.target.value } })} /></label>
                 </>}
               </fieldset>}
               {posFullAccess && <PosPromotionCodeControl code={draft.promotionCode || ''} onChange={promotionCode=>setDraft({...draft,promotionCode})} state={codeState} snapshot={appliedCode} disabled={busy || !!editing?.promotionCodeSnapshot}/>}
@@ -1212,7 +1211,7 @@ export default function ManualPosOrders({
                   !draft.lines.length ||
                   !draft.customerName.trim() ||
                   (!retainSavedPricing && (preview.totalMinor === null || preview.totalMinor <= 0)) ||
-                  (hasStoreDelivery && (deliveryFee === undefined || !Number.isFinite(deliveryFee) || (feeMode === "manual" && !draft.deliveryFeeOverride?.reason.trim())))
+                  (hasStoreDelivery && (deliveryFee === undefined || !Number.isFinite(deliveryFee)))
                 }
                 onClick={() => void save()}
                 className="manual-primary"

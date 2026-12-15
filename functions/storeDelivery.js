@@ -327,6 +327,7 @@ export const dispatchStoreDelivery = async ({ db, provider, uid, orderId, fulfil
     if (TERMINAL_DELIVERY_STATES.has(readString(delivery.lifecycle?.state))) throw deliveryError('This delivery is terminal. Merchant review is required before requesting a replacement.');
     if (delivery.dispatch?.status === 'created') return { order, alreadyCreated: true };
     if (['creating', 'outcome_unknown', 'cancel_requested'].includes(delivery.dispatch?.status)) return { order, alreadyCreating: true, status: delivery.dispatch.status };
+    if (!instant) assertFutureLalamoveSchedule({ ...delivery.schedule, mode: 'preorder' });
     if (order.deliveryFeeReviewRequired) throw deliveryError('Delivery address changed. Review the saved delivery fee and coordinate the booking manually.');
     const resolved = resolveDeliveryDispatchData(order);
     if (resolved.issues.length) throw new HttpsError('failed-precondition', deliveryBlockedMessage(resolved.issues), { fields: resolved.issues.map(issue => issue.field) });
@@ -347,12 +348,12 @@ export const dispatchStoreDelivery = async ({ db, provider, uid, orderId, fulfil
   const delivery = result.order.delivery;
   assertDeliveryEnvironment({ delivery, provider });
   // Preserve future preorder slots when refreshing the operational quotation.
-  // An elapsed slot uses immediate dispatch, as in the daily fulfilment path.
+  // Scheduled slots must remain in the future; only explicit instant orders use instant dispatch.
   let submitted = false; let created;
   try {
   const schedule = delivery.schedule;
-  const scheduled = delivery.fulfilmentMode !== 'instant' && schedule?.date && schedule?.time
-    && Date.parse(malaysiaPreorderScheduleAt(schedule)) > Date.now();
+  const scheduled = delivery.fulfilmentMode !== 'instant';
+  if (scheduled) assertFutureLalamoveSchedule({ ...schedule, mode: 'preorder' });
   const fresh = await provider.createQuote(buildLalamoveQuoteRequest({ config: { serviceType: delivery.quote.serviceType }, pickup: delivery.pickup, destination: delivery.recipient, schedule: scheduled ? { ...schedule, mode: 'preorder' } : { mode: 'instant' } }));
   const freshQuote = quoteSnapshot(fresh); const difference = money(freshQuote.fee - Number(delivery.quote.fee));
   if (difference > 5) { await orderRef.update({ 'delivery.dispatch.status': 'dispatch_blocked_requote', 'delivery.dispatch.errorCode': 'requote_exceeds_absorption_limit', 'delivery.dispatch.requoteFee': freshQuote.fee }); return { status: 'dispatch_blocked_requote', difference }; }
@@ -360,6 +361,7 @@ export const dispatchStoreDelivery = async ({ db, provider, uid, orderId, fulfil
   if (!freshQuote.quotationId || freshQuote.currency !== 'MYR' || !Number.isFinite(freshQuote.fee) || freshQuote.fee < 0 || freshQuote.stops.length !== 2 || freshQuote.stops.some(stop => !readString(stop.stopId))) throw deliveryError('Invalid dispatch quotation.');
   const [senderStop, recipientStop] = freshQuote.stops;
   await orderRef.update({ 'delivery.dispatch.submissionStartedAt': new Date().toISOString(), 'delivery.dispatch.operationalQuote': freshQuote });
+  if (scheduled) assertFutureLalamoveSchedule({ ...schedule, mode: 'preorder' });
   submitted = true;
   created = await provider.createOrder({ market: 'MY', data: { quotationId: freshQuote.quotationId, sender: { stopId: senderStop.stopId, name: delivery.pickup.contactName, phone: delivery.pickup.contactPhoneE164 }, recipients: [{ stopId: recipientStop.stopId, name: delivery.recipient.name, phone: delivery.recipient.phoneE164, remarks: delivery.recipient.instructions }], isPODEnabled: true, metadata: { misechefOrderId: result.order.id, misechefOrderNumber: result.order.orderNumber } } });
   if (!readString(created.orderId)) throw new Error('Provider did not return an order ID.');
@@ -521,6 +523,8 @@ export const dispatchFulfilmentDelivery = async args => {
     const currentEntry = order.fulfilments.find(day => day.id === entry.id);
     if (!currentEntry || canonicalFulfilmentMethod(order, currentEntry) !== 'delivery') throw deliveryError('Choose a delivery fulfilment.');
     if (order.deliveryFeeReviewRequired) throw deliveryError('Delivery address changed. Review the saved delivery fee and coordinate the booking manually.');
+    const currentView = canonicalFulfilmentView(order, currentEntry);
+    assertFutureLalamoveSchedule({ mode: 'preorder', date: currentView.date, time: currentView.time });
     const resolved = resolveDeliveryDispatchData(order, currentEntry);
     if (args.validateConfirmation) args.validateConfirmation(order, currentEntry, resolved);
     if (resolved.issues.length) throw new HttpsError('failed-precondition', deliveryBlockedMessage(resolved.issues), { fields: resolved.issues.map(issue => issue.field) });
@@ -536,10 +540,9 @@ export const dispatchFulfilmentDelivery = async args => {
     const view = canonicalFulfilmentView(claim.order, claim.entry);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(view.date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(view.time)) throw deliveryError('Delivery booking blocked: verify the saved delivery date and time.');
     const schedule = { mode: 'preorder', date: view.date, time: view.time };
-    // At dispatch time expired scheduled slots are requested immediately. Future
-    // slots retain their date/time. This is operational pricing only.
+    assertFutureLalamoveSchedule(schedule);
     const request = buildLalamoveQuoteRequest({ config: { serviceType: claim.resolved.serviceType }, pickup, destination: target,
-      schedule: Date.parse(malaysiaPreorderScheduleAt(schedule)) > Date.now() ? schedule : { mode: 'instant' } });
+      schedule });
     const fresh = args.approvedQuote || quoteSnapshot(await provider.createQuote(request));
     assertDispatchQuote(fresh);
     if (!fresh.quotationId || !Number.isFinite(fresh.fee) || fresh.fee < 0 || fresh.currency !== 'MYR' || fresh.stops.length !== 2 || fresh.stops.some(stop => !readString(stop.stopId))) throw deliveryError('Invalid dispatch quotation.');
@@ -553,6 +556,7 @@ export const dispatchFulfilmentDelivery = async args => {
     // remains locked; reconciliation never automatically resubmits it.
     await ref.update({ [`${key}.dispatch.submissionStartedAt`]: new Date().toISOString(), [`${key}.dispatch.operationalQuote`]: fresh });
     if (args.approvedQuote && !(Date.parse(fresh.expiresAt) > Date.now())) throw deliveryError('Lalamove quotation expired. Request and review a new quotation.');
+    assertFutureLalamoveSchedule(schedule);
     submitted = true;
     created = await provider.createOrder({ market: 'MY', data: { quotationId: fresh.quotationId,
       sender: { stopId: sender.stopId, name: pickup.contactName, phone: pickup.contactPhoneE164 },

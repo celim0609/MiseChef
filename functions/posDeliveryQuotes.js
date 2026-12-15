@@ -1,4 +1,4 @@
-import { posStoreDate } from './posWeeklyDay.js';
+import { posStoreDate, posScheduleTime } from './posWeeklyDay.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { buildExternalOrderItems } from './externalPosOrderModel.js';
@@ -33,7 +33,7 @@ export async function createPosDeliveryQuote({ db, uid, input, provider, authori
   const built = buildItems(input, catalog, now, { owner: fullAccess });
   const today = posStoreDate(checkout.store, now);
   if (!fullAccess && built.fulfilments.some(day => day.date < today)) fail('Past delivery dates require Owner or Manager access.');
-  const deliveryDays = built.fulfilments.filter(day => day.method === 'delivery' && day.deliveryArrangement !== 'customer' && day.date >= today);
+  const deliveryDays = built.fulfilments.filter(day => day.method === 'delivery' && day.deliveryArrangement !== 'customer' && posScheduleTime(checkout.store, day.date, day.time) > now.getTime());
   const config = checkout.store.delivery;
   if (checkout.store.currency !== 'MYR' || !config?.enabled || config.provider !== 'lalamove' || config.market !== 'MY' || config.environment !== provider.environment || !config.serviceType) fail('Lalamove quotation is unavailable for this Store.');
   const pickup = config.pickup;
@@ -88,8 +88,9 @@ export async function resolvePosDeliveryCharge({ db, transaction, input, checkou
       if (typeof address !== 'string' || !address.trim() || address.length > 1000) fail('Enter a delivery address for every delivery date.');
     }
     const { amount, reason } = input.deliveryFeeOverride || {};
-    if (!validMoney(amount) || typeof reason !== 'string' || !reason.trim() || reason.trim().length > 240) fail('Enter a valid manual delivery fee and reason.');
-    return { fee: amount, snapshot: { mode: 'manual_override', customerDeliveryFee: amount, providerDeliveryFee: null, currency: checkout.store.currency || 'MYR', reason: reason.trim(), authorizedBy: uid, createdAt: now.toISOString() } };
+    if (input.historicalReason !== undefined && (typeof reason !== 'string' || !reason.trim())) fail('Enter a valid historical delivery fee reason.');
+    if (!validMoney(amount) || (reason !== undefined && (typeof reason !== 'string' || reason.trim().length > 240))) fail('Enter a valid manual delivery fee.');
+    return { fee: amount, snapshot: { mode: 'manual_override', customerDeliveryFee: amount, providerDeliveryFee: null, currency: checkout.store.currency || 'MYR', ...(reason?.trim() ? { reason: reason.trim() } : {}), authorizedBy: uid, createdAt: now.toISOString() } };
   }
   if (typeof input.posDeliveryQuoteId !== 'string' || !/^[a-zA-Z0-9-]{16,100}$/.test(input.posDeliveryQuoteId)) fail('Refresh the delivery estimate or enter an authorized manual fee.');
   const saved = (await transaction.get(db.collection('storePosDeliveryQuotes').doc(input.posDeliveryQuoteId))).data();

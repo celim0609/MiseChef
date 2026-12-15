@@ -1,23 +1,17 @@
-# Manual Order late entry — 15 December 2026
+# Simple POS Manual Order — 15 December 2026
 
-Started from the live Beta source `503d1d0ffc54b1a8b2fdbf532c833d93e22a5e47`, confirmed against the hosted release manifest. This change is for Beta verification before Production.
+Base: verified live Beta `c99ef8ca60c468d7c5a1447cfa16d3b81cd379a4`. This supersedes the optional audit control introduced in that release. Production requires successful Beta interface verification and user approval.
 
-## Investigation and change
+## Final workflow
 
-`StorePosPage` classified the entire cart as historical whenever any fulfilment date was past. That disabled operational pricing, promotions, discounts and payment and routed the order into the audit collection. Both paid external checkout and pending Manual Order also rejected past dates server-side, and manual payment confirmation rejected orders whose meal date had elapsed. The Add Order menu resolver treated a past service date as a historical-price request. Payment link expiry was capped by the earliest fulfilment, including past dates.
+Add Order and the Manual Order editor use normal operational entry for every date. Remove the Historical Audit selector, receipt, historical fee/reason/checkout messaging, submission branch, and the complete historical lookup section. No replacement mode, page or confirmation is added. Preserve Paste Order, customer information, per-line dates and addresses, Weekly Menu/5-Day Plan pricing, add-ons, promotions, discounts, payment and sales paths.
 
-Normal Manual Order now defaults to operational entry for past, current and future dates. Owner/Manager can explicitly select Historical Audit in the existing form; opening a new order resets the selection. The existing audit reason, collection, dated-price checks and absence of financial side effects remain. Staff restrictions and Store ownership checks remain.
+Owner/Manager may enter a manual delivery fee without a reason. Existing saved reasons and operator/time attribution remain in server snapshots. Optional supplied reasons remain validated. Explicit legacy historical audit requests retain their server-side reason, role, dated-price and audit-only safeguards. Historical collections, logs, readers and Firestore Rules are not removed or migrated.
 
-Late operational entries use the same retained menu, canonical price, promotion, discount, payment, reservation and sales data paths as other orders. Payment links ignore past calendar dates when choosing their deadline, retaining current/future minimum payment windows and the two-hour maximum.
-
-Delivery quotation excludes past calendar dates and validates every remaining schedule before requesting a provider quote. A past-only cart receives a zero-provider-cost estimate without provider calls; an agreed customer fee can still use the existing authorized manual fee. Explicit audit requests cannot quote. This does not introduce any booking calls: Manual Orders and externally arranged deliveries retain the existing operational delivery workflow. No new order type, page, confirmation, schema migration, reporting calculation or Production resource is introduced.
+Delivery estimates include only future instants. Past dates and elapsed same-day times remain ordinary order data and do not call Lalamove. Scheduled booking preview and both legacy/daily dispatch paths reject elapsed slots rather than converting them to instant pickup, including a final check before submission. Explicit instant delivery continues through its existing path. Existing booking reconciliation/idempotency protections remain.
 
 ## Validation
 
-Regression coverage includes mixed past/today/future lines, retained weekly prices, late payment confirmation with duplicate protection, late payment links, explicit audit isolation, role restrictions, past-only zero-provider estimates, mixed-date quotes, and elapsed current delivery-time rejection before provider calls.
+Cover absence of all audit and lookup UI in both complete forms; normal late paid/pending payloads; reason-free fees, exact cents and role restrictions; retained weekly pricing/add-ons/promotions; past/elapsed quote exclusion; future booking success; no submission if a time elapses during requotation; unchanged historical records/audit safeguards.
 
-Local TypeScript and diff checks pass. Frontend/model and Functions suites pass. Firestore/Storage integration checks and protected Beta release verification must pass before this is considered deployed; local tests alone are not live Beta acceptance.
-
-## Beta acceptance
-
-Verify an Owner/Manager order containing past, current and future meal dates stays in normal payment mode, retains weekly pricing and eligible promotions/discounts, appears in normal sales after payment, and makes no past-date booking. Check current/future delivery schedules with valid and elapsed times. Separately select Historical Audit and verify that only that selection uses the audit-only path. Production promotion follows successful Beta verification.
+Run TypeScript, frontend/model, Functions and protected Firestore/Storage integration suites. Deploy the exact descendant candidate with the protected Beta Release workflow, verify the live manifest and asset hashes, and inspect the entire live Add Order form and Manual Order editor before requesting Production approval. Local test success alone is not live Beta acceptance.
