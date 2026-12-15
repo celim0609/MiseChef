@@ -227,7 +227,7 @@ const multiDb = documents => {
 const multiOrder = () => ({ id: 'multi', orderNumber: 'MC-MULTI', workspaceId: 's', storeId: 's', fulfilmentMethod: 'delivery', fulfilmentStatus: 'New',
   payment: { status: 'paid', amountMinor: 10000 }, total: 100, totals: { deliveryFee: 14, grandTotal: 100 },
   deliveryPricingSnapshot: { firstDayFee: 7, fulfilmentCount: 2, finalDeliveryTotal: 14 },
-  fulfilments: ['2026-10-12','2026-10-16'].map((date, index) => ({ id: `day_${index}`, method: 'delivery', date, time: '10:00', allocations: [{ itemIndex: index, quantity: 1 }] })),
+  fulfilments: [2,6].map(offset => new Date(Date.now()+offset*86400000).toISOString().slice(0,10)).map((date, index) => ({ id: `day_${index}`, method: 'delivery', date, time: '10:00', allocations: [{ itemIndex: index, quantity: 1 }] })),
   fulfilmentOperations: { day_0: { kitchenStatus: 'Ready' }, day_1: { kitchenStatus: 'Ready' } }, fulfilmentCompletion: {},
   delivery: { environment: 'sandbox', fulfilmentMethod: 'delivery', quote: { fee: 7, serviceType: 'MOTORCYCLE' },
     pickup: { address: 'Kitchen', latitude: '4.6', longitude: '101.1', contactName: 'Chef', contactPhoneE164: '+60123456789' },
@@ -878,4 +878,28 @@ test('versioned trips use their own accepted fee for same-day sessions and rejec
  order.deliveryPricingSnapshot={days:[{tripId:'trip-1',date:order.fulfilments[0].date,customerDeliveryFee:50,providerDeliveryFee:40},{tripId:'trip-0',date:order.fulfilments[0].date,customerDeliveryFee:41,providerDeliveryFee:40}]};
  const p=await previewMerchantDelivery(f.args);assert.equal(p.customerDeliveryFee,41);assert.equal(f.counts().creations,0);
  order.fulfilments[1].tripId='trip-0';await assert.rejects(previewMerchantDelivery(f.args),/trip identity/);assert.equal(f.counts().creations,0);
+});
+
+test('past and elapsed scheduled deliveries never quote or book, while records remain intact',async()=>{
+ const {previewMerchantDelivery}=await import('./storeManualDelivery.js');
+ for(const offset of [-86400000,-60000,0]){
+  const f=dispatchFixture();const order=f.db.documents['storeOrders/multi'];
+  const local=new Date(Date.now()+offset+28800000).toISOString();
+  order.fulfilments[0].date=local.slice(0,10);order.fulfilments[0].time=local.slice(11,16);
+  const before=structuredClone(order);
+  await assert.rejects(dispatchStoreDelivery(f.args),/future delivery time/);
+  await assert.rejects(previewMerchantDelivery(f.args),/future delivery time/);
+  assert.equal(f.counts().creations,0);assert.equal(f.counts().quotes,0);assert.deepEqual(order,before);
+ }
+ const f=legacyDispatchFixture();f.db.documents['storeOrders/multi'].delivery.schedule.date='2020-01-01';
+ await assert.rejects(dispatchStoreDelivery(f.args),/future delivery time/);assert.equal(f.counts().creations,0);
+});
+
+test('a schedule that elapses during requotation cannot submit a provider booking',async t=>{
+ t.mock.timers.enable({apis:['Date'],now:new Date('2026-12-15T04:00:00Z')});
+ const f=dispatchFixture();const quote=f.provider.createQuote;
+ f.provider.createQuote=async request=>{const value=await quote(request);t.mock.timers.tick(3*86400000);return value;};
+ await assert.rejects(dispatchStoreDelivery(f.args),/future delivery time/);
+ assert.equal(f.counts().creations,0);assert.equal(f.db.documents['storeOrders/multi'].fulfilmentOperations.day_0.dispatch.status,'failed');
+ assert.equal(f.db.documents['storeOrders/multi'].payment.amountMinor,10000);
 });

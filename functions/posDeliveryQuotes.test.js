@@ -24,7 +24,8 @@ test('authenticated quote-only POS resolves server pins, preserves corrected add
 });
 test('past schedules never block POS recording but cannot request a provider quotation',async()=>{
  const f=fixture();
- await assert.rejects(createPosDeliveryQuote({...f.args,input:{...input,fulfilmentDate:'2020-01-01'}}),/Historical orders cannot request a delivery estimate/);
+ const quote = await createPosDeliveryQuote({...f.args,input:{...input,fulfilmentDate:'2020-01-01'}});
+ assert.equal(quote.customerDeliveryFee,0); assert.deepEqual(quote.days,[]);
  assert.equal(f.requests.length,0);
  const charge=await resolvePosDeliveryCharge({db:f.args.db,transaction:f.transaction,input:{...input,deliveryFeeOverride:{amount:5,reason:'Historical delivery; quotation unavailable'}},checkout,uid:'manager',fullAccess:true,now});
  assert.equal(charge.fee,5);assert.equal(charge.snapshot.providerDeliveryFee,null);
@@ -34,7 +35,7 @@ test('manual fee is role-scoped, exact cents, bounded and audited',async()=>{
  const args={db:f.args.db,transaction:f.transaction,input:{...input,deliveryFeeOverride:{amount:5,reason:'Provider unavailable'}},checkout,uid:'chef',fullAccess:false,now};
  await assert.rejects(resolvePosDeliveryCharge(args),e=>e.code==='permission-denied');
  for(const amount of [-1,1.234,Infinity,'5',100001]) await assert.rejects(resolvePosDeliveryCharge({...args,fullAccess:true,input:{...args.input,deliveryFeeOverride:{amount,reason:'Unavailable'}}}));
- await assert.rejects(resolvePosDeliveryCharge({...args,fullAccess:true,input:{...args.input,deliveryFeeOverride:{amount:5,reason:''}}}));
+ for(const override of [{amount:5},{amount:5,reason:''}]) { const result=await resolvePosDeliveryCharge({...args,fullAccess:true,input:{...args.input,deliveryFeeOverride:override}});assert.equal(result.fee,5);assert.equal(result.snapshot.authorizedBy,'chef');assert.equal(result.snapshot.reason,undefined); }
 });
 test('quote access rejects unauthenticated, cross-workspace and revoked roles before any provider call',async()=>{
  for(const override of [{uid:''},{input:{...input,workspaceId:'other'}},{authorize:async()=>{throw new Error('role revoked');}}]){
@@ -187,3 +188,13 @@ test('missing quotation schedule/address return actionable validation before pro
   const f=fixture();await assert.rejects(createPosDeliveryQuote({...f.args,input:{...input,...changed}}),e=>e.code==='failed-precondition');assert.equal(f.requests.length,0);assert.equal(f.docs.size,0);
  }
 });
+
+ test('mixed late entry only quotes future times and skips past or elapsed deliveries',async()=>{
+ const f=fixture();
+ const mixed={...input,selections:[input.selections[0],input.selections[0],input.selections[0]],lineSchedules:[{date:'2026-11-03',time:'12:00'},{date:'2026-11-04',time:'13:00'},{date:'2026-11-05',time:'12:00'}]};
+ const q=await createPosDeliveryQuote({...f.args,input:mixed});
+ assert.deepEqual(q.days.map(day=>day.date),['2026-11-04','2026-11-05']); assert.equal(f.requests.length,2);
+ const invalid=fixture();
+ const elapsed=await createPosDeliveryQuote({...invalid.args,input:{...mixed,lineSchedules:mixed.lineSchedules.map((day,i)=>i===1?{...day,time:'11:00'}:day)}});
+ assert.deepEqual(elapsed.days.map(day=>day.date),['2026-11-05']);assert.equal(invalid.requests.length,1);
+ });

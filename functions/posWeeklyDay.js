@@ -53,10 +53,10 @@ export function resolvePosWeeklyDay(plan, products, date, today, { historical = 
 
 // Add Order selects from retained configuration; the source date is not service history.
 // Callers must authenticate Owner/Manager and validate the POS Add Order source first.
-// Actual past fulfilment still requires a dated historical price, never a mutable rotation.
+// Late entry uses the retained menu pricing just like current and future entry.
 export function resolvePosAddOrderMeal(plan, products, sourceDate, fulfilmentDate, today) {
   return resolvePosWeeklyDay(plan, products, sourceDate, today, {
-    historical: fulfilmentDate < today || (sourceDate < today && !hasRotationMenu(plan)),
+    historical: false,
   });
 }
 

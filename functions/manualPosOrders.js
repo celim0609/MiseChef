@@ -136,7 +136,7 @@ export function buildManualOrder(input, checkout, now = new Date(), { owner = fa
       line.quantity > (owner ? 10000 : 20)
     )
       fail(owner ? "Quantity must be 1–10,000." : "Quantity must be 1–20.");
-    if ((weeklyDayPos || posAddOrder) && (!validCalendarDate(line.date) || line.date < today)) fail('Use Record Historical Order for past fulfilment.');
+    if ((weeklyDayPos || posAddOrder) && !validCalendarDate(line.date)) fail('Choose a valid fulfilment date.');
     if (daySelection) {
       const selection = line.selection;
       const plan = checkout.products.find(product => product.id === selection?.healthyLunchPlanId);
@@ -627,8 +627,7 @@ export async function confirmManualPosPayment({
       fail("Verify the received payment, exact amount and current revision.");
     if (order.weeklyDayPos || order.manualOrder.posAddOrder) {
       const store = (await tx.get(db.collection('stores').doc(order.storeId))).data();
-      if (!store || store.workspaceId !== workspaceId || order.fulfilments.some(day => day.date < posStoreDate(store, now)))
-        fail('Past fulfilments use the historical audit workflow.');
+      if (!store || store.workspaceId !== workspaceId) fail('Store ownership mismatch.');
     }
     const reference = text(input.reference, 120, true);
     const writeCode=await prepareCodeTransition({db,transaction:tx,order:{...order,id:ref.id},nextState:'committed',reason:'pos_manual_payment_received',now,paidAt:now.toISOString()});

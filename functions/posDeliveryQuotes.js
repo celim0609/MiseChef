@@ -1,4 +1,4 @@
-import { hasHistoricalPosDate, posStoreDate } from './posWeeklyDay.js';
+import { posStoreDate, posScheduleTime } from './posWeeklyDay.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { buildExternalOrderItems } from './externalPosOrderModel.js';
@@ -20,6 +20,7 @@ const validMoney = value => typeof value === 'number' && Number.isFinite(value) 
 // use public advance-order validation and never invokes a booking operation.
 export async function createPosDeliveryQuote({ db, uid, input, provider, authorize, loadCheckout, resolvePlace, buildItems = buildExternalOrderItems, normalizeInput = value => value, now = new Date() }) {
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in to estimate delivery.');
+  if (input?.historicalReason !== undefined) fail('Historical audit orders cannot request a delivery estimate.');
   const base = await loadCheckout(db, input?.slug);
   if (input.workspaceId !== base.store.workspaceId || input.storeId !== base.store.id) throw new HttpsError('permission-denied', 'Store ownership mismatch.');
   const fullAccess = await authorize({ db, uid, workspaceId: input.workspaceId, posFullAccess: true });
@@ -29,17 +30,15 @@ export async function createPosDeliveryQuote({ db, uid, input, provider, authori
   input = normalizeInput(input, catalog.products);
   if (input.fulfilmentMethod !== 'delivery') fail('Choose Delivery to estimate a fee.');
   if (buildItems === buildExternalOrderItems && (!Array.isArray(input.selections) || !input.selections.length || input.selections.length > 50)) fail('Choose 1–50 cart lines.');
-  if (buildItems === buildExternalOrderItems && hasHistoricalPosDate(input, posStoreDate(checkout.store, now))) {
-    fail('Historical orders cannot request a delivery estimate.');
-  }
   const built = buildItems(input, catalog, now, { owner: fullAccess });
-  if (built.fulfilments.some(day => day.date < posStoreDate(checkout.store, now))) fail('Historical orders cannot request a delivery estimate.');
-  const deliveryDays = built.fulfilments.filter(day => day.method === 'delivery' && day.deliveryArrangement !== 'customer');
+  const today = posStoreDate(checkout.store, now);
+  if (!fullAccess && built.fulfilments.some(day => day.date < today)) fail('Past delivery dates require Owner or Manager access.');
+  const deliveryDays = built.fulfilments.filter(day => day.method === 'delivery' && day.deliveryArrangement !== 'customer' && posScheduleTime(checkout.store, day.date, day.time) > now.getTime());
   const config = checkout.store.delivery;
   if (checkout.store.currency !== 'MYR' || !config?.enabled || config.provider !== 'lalamove' || config.market !== 'MY' || config.environment !== provider.environment || !config.serviceType) fail('Lalamove quotation is unavailable for this Store.');
   const pickup = config.pickup;
   validateDestination({ formattedAddress: pickup?.address, latitude: pickup?.latitude, longitude: pickup?.longitude });
-  if (!deliveryDays.length || deliveryDays.length > 20) fail('Use a manual delivery fee for more than 20 delivery schedules.');
+  if (deliveryDays.length > 20) fail('Use a manual delivery fee for more than 20 delivery schedules.');
   // Validate all schedules before requesting any provider quote (including mixed historical weeks).
   for (const day of deliveryDays) assertFutureLalamoveSchedule({ mode: 'preorder', date: day.date, time: day.time }, now.getTime());
   const resolved = new Map();
@@ -59,16 +58,16 @@ export async function createPosDeliveryQuote({ db, uid, input, provider, authori
   // distinguish destinations and explicitly requested sessions.
   const deliveryItemIndexes = [...new Set(deliveryDays.flatMap(day => day.allocations.map(allocation => allocation.itemIndex)))].sort((a,b) => a-b);
   const deliveryItems = deliveryItemIndexes.map(index => built.items[index]);
-  const pricing = calculateDeliveryDayPricing({ config, pickup, destination: dayQuotes[0].destination, providerFee: dayQuotes[0].quote.fee,
+  const pricing = deliveryDays.length ? calculateDeliveryDayPricing({ config, pickup, destination: dayQuotes[0].destination, providerFee: dayQuotes[0].quote.fee,
     items: deliveryItems.map(item => ({ ...item, ...(item.mealOptionDays ? { mealOptionDays: built.fulfilments.flatMap(day => item.mealOptionDays.filter(option => option.serviceDate === day.date).map(option => ({ ...option, serviceDate: posSlotKey(day) }))) } : {}) })),
     fulfilments: deliveryDays.map(day => ({ ...day, date: posSlotKey(day), allocations: day.allocations.map(allocation => ({ ...allocation, itemIndex: deliveryItemIndexes.indexOf(allocation.itemIndex) })) })),
     dayQuotes: dayQuotes.map(day => ({ ...day, date: day.key })),
     promotionPricing: { discountedMerchandiseTotal: money(deliveryItems.reduce((sum, item) => sum + item.lineTotal, 0)), promotionSnapshot: { lineAdjustments: deliveryItems.map(item => ({ finalLineTotal: item.lineTotal })) } },
-  });
+  }) : { customerDeliveryFee: 0, days: [] };
   const days = dayQuotes.map(day => ({ ...day, ...pricing.days.find(price => price.date === day.key), date: day.date }));
   const id = randomUUID();
   const snapshot = { tripIdentityVersion: 1, uid, workspaceId: input.workspaceId, storeId: input.storeId, binding: posDeliveryBinding(input, checkout, built),
-    expiresAt: new Date(Math.min(...dayQuotes.map(day => Date.parse(day.quote.expiresAt)))).toISOString(),
+    expiresAt: new Date((dayQuotes.length ? Math.min(...dayQuotes.map(day => Date.parse(day.quote.expiresAt))) : now.getTime() + 300000)).toISOString(),
     customerDeliveryFee: pricing.customerDeliveryFee, providerDeliveryFee: money(days.reduce((sum, day) => sum + day.providerDeliveryFee, 0)),
     days, currency: 'MYR', createdAt: now.toISOString(), purpose: 'pos_estimate_only', environment: provider.environment };
   await db.collection('storePosDeliveryQuotes').doc(id).create(snapshot);
@@ -89,8 +88,9 @@ export async function resolvePosDeliveryCharge({ db, transaction, input, checkou
       if (typeof address !== 'string' || !address.trim() || address.length > 1000) fail('Enter a delivery address for every delivery date.');
     }
     const { amount, reason } = input.deliveryFeeOverride || {};
-    if (!validMoney(amount) || typeof reason !== 'string' || !reason.trim() || reason.trim().length > 240) fail('Enter a valid manual delivery fee and reason.');
-    return { fee: amount, snapshot: { mode: 'manual_override', customerDeliveryFee: amount, providerDeliveryFee: null, currency: checkout.store.currency || 'MYR', reason: reason.trim(), authorizedBy: uid, createdAt: now.toISOString() } };
+    if (input.historicalReason !== undefined && (typeof reason !== 'string' || !reason.trim())) fail('Enter a valid historical delivery fee reason.');
+    if (!validMoney(amount) || (reason !== undefined && (typeof reason !== 'string' || reason.trim().length > 240))) fail('Enter a valid manual delivery fee.');
+    return { fee: amount, snapshot: { mode: 'manual_override', customerDeliveryFee: amount, providerDeliveryFee: null, currency: checkout.store.currency || 'MYR', ...(reason?.trim() ? { reason: reason.trim() } : {}), authorizedBy: uid, createdAt: now.toISOString() } };
   }
   if (typeof input.posDeliveryQuoteId !== 'string' || !/^[a-zA-Z0-9-]{16,100}$/.test(input.posDeliveryQuoteId)) fail('Refresh the delivery estimate or enter an authorized manual fee.');
   const saved = (await transaction.get(db.collection('storePosDeliveryQuotes').doc(input.posDeliveryQuoteId))).data();

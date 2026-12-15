@@ -5,7 +5,7 @@ import {getWeeklyDates} from '../../../functions/storeWeeklyMealPlan.js';
 import {getDefaultStoreSetSelections} from './storeSetModel';
 import type {ManualLine} from './manualPosPreview';
 import type {StoreProduct,StoreSet} from './types';
-export type PasteDraft={source:string;customerName:string;phone:string;notes:string;lines:ManualLine[];deliveryFeeOverride?:{amount:number;reason:string}};
+export type PasteDraft={source:string;customerName:string;phone:string;notes:string;lines:ManualLine[];deliveryFeeOverride?:{amount:number;reason?:string}};
 type Line={key:string;name:string;quantity:number;date:string;time:string;method:string;address:string;notes:string;unitPrice:number|null;lineTotal:number|null;match:{id:string;kind:string}|null;issues:string[];choice?:string};
 type Preview={customerName:string;phone:string;notes:string;paymentStatement:string;deliveryFee:number|null;warnings:string[];lines:Line[]};
 export default function PasteOrderButton({workspaceId,storeId,slug,products,sets,onApply,disabled=false}:{workspaceId:string;storeId:string;slug:string;products:StoreProduct[];sets:StoreSet[];onApply:(draft:PasteDraft)=>void;disabled?:boolean}) {

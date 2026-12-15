@@ -1,7 +1,7 @@
 import { randomUUID, createHash } from 'node:crypto';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
-import { fulfilmentContext, quoteSnapshot, buildLalamoveQuoteRequest, malaysiaPreorderScheduleAt, dispatchFulfilmentDelivery, refreshFulfilmentDelivery } from './storeDelivery.js';
+import { fulfilmentContext, quoteSnapshot, buildLalamoveQuoteRequest, malaysiaPreorderScheduleAt, assertFutureLalamoveSchedule, dispatchFulfilmentDelivery, refreshFulfilmentDelivery } from './storeDelivery.js';
 import { canonicalFulfilmentView, resolveDeliveryDispatchData, deliveryBlockedMessage } from './storeFulfilmentCanonical.js';
 
 const blocked = message => new HttpsError('failed-precondition', message);
@@ -50,11 +50,11 @@ export const previewMerchantDelivery = async args => {
   const view = canonicalFulfilmentView(order, entry);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(view.date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(view.time)) throw blocked('Verify the saved delivery date and time before requesting a quotation.');
   const schedule = { mode: 'preorder', date: view.date, time: view.time };
-  const future = Date.parse(malaysiaPreorderScheduleAt(schedule)) > Date.now();
-  const quote = quoteSnapshot(await args.provider.createQuote(buildLalamoveQuoteRequest({ config: { serviceType: resolved.serviceType }, pickup: resolved.pickup, destination: resolved.recipient, schedule: future ? schedule : { mode: 'instant' } })));
+  assertFutureLalamoveSchedule(schedule);
+  const quote = quoteSnapshot(await args.provider.createQuote(buildLalamoveQuoteRequest({ config: { serviceType: resolved.serviceType }, pickup: resolved.pickup, destination: resolved.recipient, schedule })));
   if (!quote.quotationId || quote.serviceType !== resolved.serviceType || quote.currency !== 'MYR' || !Number.isFinite(quote.fee) || quote.fee < 0 || quote.stops.length !== 2 || quote.stops.some(stop => !stop.stopId) || !(Date.parse(quote.expiresAt) > Date.now() + 5000)) throw blocked('The provider returned an incomplete or expired quotation. Request a new quotation.');
   const pricing = bookingPricing(order, entry, quote.fee);
-  const preview = { ...pricing, id: randomUUID(), requestedBy: args.uid, fingerprint: fingerprint(order, entry, resolved, quote.fee), quote, expiresAt: quote.expiresAt, serviceType: resolved.serviceType, pickupAddress: resolved.pickup.address, dropoffAddress: resolved.recipient.address, date: view.date, time: view.time, scheduledPickupAt: future ? malaysiaPreorderScheduleAt(schedule) : null, bookingTime: future ? `${view.date} ${view.time} MYT` : 'Immediate pickup (saved delivery slot has elapsed)', estimatedCost: quote.fee, currency: quote.currency };
+  const preview = { ...pricing, id: randomUUID(), requestedBy: args.uid, fingerprint: fingerprint(order, entry, resolved, quote.fee), quote, expiresAt: quote.expiresAt, serviceType: resolved.serviceType, pickupAddress: resolved.pickup.address, dropoffAddress: resolved.recipient.address, date: view.date, time: view.time, scheduledPickupAt: malaysiaPreorderScheduleAt(schedule), bookingTime: `${view.date} ${view.time} MYT`, estimatedCost: quote.fee, currency: quote.currency };
   await args.db.runTransaction(async transaction => {
     const latest = (await transaction.get(ref)).data();
     const day = latest.fulfilments?.find(day => day.id === entry.id);

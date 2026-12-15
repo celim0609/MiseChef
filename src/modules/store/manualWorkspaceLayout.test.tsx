@@ -18,7 +18,7 @@ function handlers(text:string){
  function visit(node:ts.Node){if(ts.isJsxAttribute(node)&&['onChange','onClick','disabled','min','max','step','maxLength','multiple'].includes(node.name.getText(file))){const value=printer.printNode(ts.EmitHint.Unspecified,node,file);if(!/setProductSearch|setProductCategory/.test(value))values.push(value);}ts.forEachChild(node,visit);}visit(file);return values.sort().join('\n');
 }
 // Promotion V2 reviewed handler/state fingerprint; all payment and role checks remain enforced.
-test('Manual workspace preserves every existing input, payment, fulfilment and submission handler',()=>assert.equal(hash(handlers(source)),'9a3c4d5e928464005d147c500afcd076c65be82b898f6f645b0576c2b0939813'));
+test('Manual workspace preserves payment and fulfilment handlers with the reason-free manual fee',()=>assert.equal(hash(handlers(source)),'ac397dd8449c9901dee3d78fd65a519a46ffe855a01499e95e5c3c5e0c0c5887'));
 test('Pending Payments includes existing management actions and preserves completed layout',()=>{
  assert.equal(hash(source.slice(source.indexOf('      {(!refined || (showPending'),source.indexOf('      {saved && ('))),'7d4b73fc89969af391296d4a363ccc81e85f4c9418c1f470acb5131ac85f770b');
  const css=readFileSync(new URL('./posRefinement.css',import.meta.url),'utf8');assert.equal(hash(css.slice(0,css.indexOf('\n/* Manual Order workspace only.'))),'23ebc2cc5befed589122c45d203a04e025446a0285d097e1402284cac94bd9ce');
