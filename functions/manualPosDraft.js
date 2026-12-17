@@ -13,7 +13,7 @@ export const manualOrderPricingKey = draft => JSON.stringify(ordered({ lines: dr
   promotionCode: draft.promotionCode || null, manualDiscount: draft.manualDiscount ?? null, deliveryFeeOverride: draft.deliveryFeeOverride ?? null }));
 export const savedManualDeliveryFee = order => {
   const snapshot = order.deliveryPricingSnapshot || order.posDeliveryPricing;
-  const fee = order.totals?.deliveryFee ?? (snapshot?.version === 2 && Number.isSafeInteger(snapshot.totalMinor) && snapshot.totalMinor >= 0 ? snapshot.totalMinor / 100 : snapshot?.customerDeliveryFee);
+  const fee = order.totals?.deliveryFee ?? (snapshot?.version === 2 && Number.isSafeInteger(snapshot.totalMinor) && snapshot.totalMinor >= 0 ? snapshot.totalMinor / 100 : snapshot?.customerDeliveryFee) ?? order.posDeliveryPricing?.customerDeliveryFee;
   return typeof fee === 'number' && Number.isFinite(fee) && fee >= 0 ? fee : undefined;
 };
 
