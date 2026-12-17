@@ -313,7 +313,7 @@ export async function saveManualPosOrder({
       "unauthenticated",
       "Sign in to create a manual order.",
     );
-  if (input?.tripCharges !== undefined && !(isolatedTripCharges && process.env.FIRESTORE_EMULATOR_HOST && String(db.projectId || '').startsWith('demo-')))
+  if (input?.tripCharges !== undefined)
     fail('Trip pricing persistence is restricted to isolated synthetic development.');
   input = { ...input, source: normalizeManualOrderSource(input?.source) };
   const checkoutStore = await loadCheckout(db, input?.slug);
