@@ -25,3 +25,7 @@ Expected affected implementation files:
 Focused synthetic unit/emulator and UI-render tests plus affected application preservation pins;
 Phase 1C QA documentation. No CSS/layout redesign, Rules, release workflows, Invoice V4 code,
 Production History or deployed persistence configuration changes.
+
+Follow-up source inspection identified an additional enclosing Manual Order guard in
+StoreOrdersPanel.tsx. Remove that guard so the existing per-trip review component is actually
+reachable in Order details as well as POS; no layout, actions or pricing controls are added.
