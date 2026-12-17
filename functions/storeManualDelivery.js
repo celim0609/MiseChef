@@ -58,6 +58,7 @@ export const previewMerchantDelivery = async args => {
     const {order:latest,entry:day}=await fulfilmentContext({...args,internal:false,ownerManagerOnly:true,booking:true,transaction});
     if (!day || fingerprint(latest, day, resolveDeliveryDispatchData(latest, day), quote.fee) !== preview.fingerprint) throw blocked('Delivery details changed. Request a new quotation.');
     assertProviderTripEligibility(latest,day,args.provider); assertUnbooked(latest.fulfilmentOperations?.[entry.id]);
+    if(!(Date.parse(quote.expiresAt)>Date.now()+5000))throw blocked('The provider quotation expired. Request a new quotation.');
     transaction.update(ref, { [`${key}.bookingPreview`]: preview, [`${key}.bookingContext`]:savedTripBookingContext(latest) });
   });
   // This action only quotes; it never creates a provider order or alters charges.
