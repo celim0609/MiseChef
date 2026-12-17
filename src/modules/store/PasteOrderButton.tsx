@@ -1,4 +1,5 @@
 import {useRef,useState} from 'react';
+import {reviewPastedDeliveryLine,pastedDeliveryFees} from '../../../functions/posPasteDraft.js';
 import {httpsCallable} from 'firebase/functions';
 import {functions} from '../../firebase';
 import {getWeeklyDates} from '../../../functions/storeWeeklyMealPlan.js';
@@ -15,7 +16,7 @@ export default function PasteOrderButton({workspaceId,storeId,slug,products,sets
  const update=(i:number,patch:Partial<Line>)=>change({lines:preview!.lines.map((line,index)=>index===i?{...line,...patch}:line)});
  const extract=async()=>{
   if(inFlight.current)return;inFlight.current=true;setBusy(true);setError('');setReviewed(false);
-  try{if(!functions)throw Error('Order extraction is unavailable.');const result=await httpsCallable<Record<string,string>,Preview>(functions,'extractStorePosPasteOrder',{timeout:60000})({workspaceId,storeId,slug,text});setPreview({...result.data,lines:result.data.lines.map(line=>({...line,...(tripPricing?{extractedMethod:line.method,method:line.method==='delivery'?'':line.method==='customer_delivery'?'delivery':line.method}:{}),choice:line.match?`${line.match.kind}:${line.match.id}`:''}))});}
+  try{if(!functions)throw Error('Order extraction is unavailable.');const result=await httpsCallable<Record<string,string>,Preview>(functions,'extractStorePosPasteOrder',{timeout:60000})({workspaceId,storeId,slug,text});setPreview({...result.data,lines:result.data.lines.map(line=>({...line,...(tripPricing?reviewPastedDeliveryLine(line):{}),choice:line.match?`${line.match.kind}:${line.match.id}`:''}))});}
   catch(e){setError(e instanceof Error?e.message:'Unable to extract. Enter the order manually.');}finally{inFlight.current=false;setBusy(false);}
  };
  const invalid=preview?.lines.some(line=>{
@@ -32,7 +33,7 @@ export default function PasteOrderButton({workspaceId,storeId,slug,products,sets
    return {quantity:line.quantity,date:line.date,time:line.time,method:line.method==='pickup'?'pickup':'delivery',deliveryArrangement:line.method==='store_delivery'?'store':'customer',deliveryAddress:line.address,notes:line.notes,
     ...(line.choice==='custom'?{custom:{name:line.name,unitPrice:line.unitPrice!}}:{selection:product?{productId:product.id,selectedOptions:[]}:{setId:set!.id,selectedOptions:[],selectedSetItems:getDefaultStoreSetSelections(set!,products)}})};
   });
-  onApply({source:'whatsapp',customerName:preview.customerName,phone:preview.phone,notes:preview.notes,lines,...(tripPricing?{importedDeliveryFees:[...(preview.deliveryFee===null?[]:[{amount:preview.deliveryFee,scope:'order'}]),...preview.lines.flatMap(line=>line.deliveryFee==null?[]:[{amount:line.deliveryFee,date:line.date,time:line.time,address:line.address,scope:'trip'}])]}:{}),...(!tripPricing&&useFee&&preview.deliveryFee!==null&&lines.some(line=>line.deliveryArrangement==='store')?{deliveryFeeOverride:{amount:preview.deliveryFee,reason:'Customer-agreed pasted delivery fee reviewed by staff'}}:{})});
+  onApply({source:'whatsapp',customerName:preview.customerName,phone:preview.phone,notes:preview.notes,lines,...(tripPricing?{importedDeliveryFees:pastedDeliveryFees(preview)}:{}),...(!tripPricing&&useFee&&preview.deliveryFee!==null&&lines.some(line=>line.deliveryArrangement==='store')?{deliveryFeeOverride:{amount:preview.deliveryFee,reason:'Customer-agreed pasted delivery fee reviewed by staff'}}:{})});
   setOpen(false);setPreview(null);setText('');setReviewed(false);setUseFee(false);
  };
  const field='block w-full rounded border border-slate-300 bg-white p-2 text-sm text-slate-950';

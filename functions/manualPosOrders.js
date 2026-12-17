@@ -1,4 +1,4 @@
-import {resolveTripCharges,assertAcceptedTripPricing,tripChargeBinding} from './posTripCharges.js';
+import {resolveTripCharges,assertAcceptedTripPricing,tripChargeBinding,isolatedTripChargeDevelopment} from './posTripCharges.js';
 import { normalizePromotionCode } from './promotionCodePricing.js';
 import { pricePromotionCodeForCallable as pricePromotionCode } from './storePromotionCodes.js';
 import {readCheckoutCode,writeCodeReservation,prepareCodeTransition,assertPromotionCodeExpected} from './storePromotionCodes.js';
@@ -306,7 +306,7 @@ export async function saveManualPosOrder({
   input,
   now = new Date(),
   loadCheckout = loadStoreCheckoutData,
-  isolatedTripCharges = false,
+  isolatedTripCharges = isolatedTripChargeDevelopment(db),
 }) {
   if (!uid)
     throw new HttpsError(

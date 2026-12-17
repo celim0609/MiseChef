@@ -20,7 +20,7 @@ test('actual rollback build reads saved V2 documents, rejects new-format writes 
  const {projectOrderSalesRecords}=await rollback('src/modules/business/dailySalesProjection.ts');
  const {customerActionMessage}=await rollback('src/modules/store/customerCommunicationModel.ts');
  const {printCustomerReceipt,printCustomerInvoice}=await rollback('src/modules/store/posWalkIn.ts');
- const app=initializeApp({projectId:'demo-misechef-store-payment-rules'},'trip-rollback-'+process.pid),db=getFirestore(app),w='trip-rollback-'+process.pid,uid=w+'-owner';let creates=0;
+ const app=initializeApp({projectId:'demo-misechef-store-payment-rules'},'trip-rollback-'+process.pid),db=getFirestore(app),w='trip-rollback-'+process.pid,uid=w+'-owner';let creates=0,fakeSession;
  try{
   await db.doc('workspaces/'+w).set({ownerId:uid,subscriptionPlan:'professional',subscriptionStatus:'active'});
   await db.doc('stores/'+w).set({workspaceId:w,slug:w,name:'Synthetic rollback',currency:'MYR',country:'MY',paymentMethods:[{id:'stripe',enabled:true}]});
@@ -32,11 +32,12 @@ test('actual rollback build reads saved V2 documents, rejects new-format writes 
   await assert.rejects(rollbackSave({db,uid,isolatedTripCharges:true,input:{...base,orderId:ref.id,expectedRevision:1,requestId:'rollback-edit-denied-123'}}),/restricted/);
   assert.deepEqual((await ref.get()).data(),before);
   await ref.update({weeklyDayPos:true}); // Exercise the existing Weekly POS payment-link interface.
-  const adapter={provider:'stripe',mode:'single_merchant',async createPayment({order,checkoutAccessToken}){creates++;return {orderId:order.id,providerPaymentId:'cs_test_rollback',status:'pending',amountMinor:2500,currency:'MYR',checkoutAccessToken,checkout:{type:'provider_redirect',redirectUrl:'https://checkout.stripe.com/synthetic'}};}};
+  const adapter={provider:'stripe',mode:'single_merchant',async createPayment({order,checkoutAccessToken}){creates++;return fakeSession={orderId:order.id,providerPaymentId:'cs_test_rollback',status:'pending',amountMinor:2500,currency:'MYR',checkoutAccessToken,checkout:{type:'provider_redirect',redirectUrl:'https://checkout.stripe.com/synthetic'}};},async retrievePayment(){return fakeSession;}};
   const manage=expectedRevision=>manageWeeklyPosPaymentLink({db,uid,input:{action:'generate',orderId:ref.id,expectedRevision,provider:'stripe',returnUrl:`https://misechef.ai/store/${w}`},adapter,sellingWorkspaceId:w});
   await assert.rejects(manage(0),/revision/);assert.equal(creates,0);await manage(1);assert.equal(creates,1);
   const payment={orderId:ref.id,providerPaymentId:'cs_test_rollback',status:'paid',amountMinor:2500,currency:'MYR',providerTransactionId:'pi_synthetic_rollback'};
   await assert.rejects(reconcileStorePayment({db,payment:{...payment,amountMinor:2400}}),/amount/);
+  const linked=(await ref.get()).data(),attemptRef=db.doc('storeCheckoutAttempts/'+linked.weeklyPosLink.attemptId);await attemptRef.update({revision:0});await assert.rejects(reconcileStorePayment({db,payment}),/revision/);assert.equal((await ref.get()).data().payment.status,'pending');await attemptRef.update({revision:1});
   await Promise.all([reconcileStorePayment({db,payment}),reconcileStorePayment({db,payment})]);
   const order={...(await ref.get()).data(),id:ref.id};assert.equal(order.payment.status,'paid');assert.deepEqual(order.deliveryPricingSnapshot,before.deliveryPricingSnapshot);
   assert.equal((await db.collection('storeOrderTimeline').where('orderId','==',ref.id).where('type','==','payment_received').get()).size,1);
