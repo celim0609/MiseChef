@@ -531,6 +531,7 @@ export const dispatchFulfilmentDelivery = async args => {
     if (order.fulfilmentStatus === 'Completed' || order.fulfilmentCompletion?.[entry.id]) throw deliveryError('This fulfilment is already completed.');
     if (!currentEntry || canonicalFulfilmentMethod(order, currentEntry) !== 'delivery') throw deliveryError('Choose a delivery fulfilment.');
     if (order.deliveryFeeReviewRequired) throw deliveryError('Delivery address changed. Review the saved delivery fee and coordinate the booking manually.');
+    if(order.deliveryPricingSnapshot?.version===2)throw deliveryError('New trip bookings are disabled in the compatibility rollback.');
     assertProviderTripEligibility(order,currentEntry,provider);
     if(order.deliveryPricingSnapshot?.version===2&&!args.validateConfirmation)throw deliveryError('Review and explicitly confirm the trip quotation before booking.');
     const resolved = resolveDeliveryDispatchData(order, currentEntry);

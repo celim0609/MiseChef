@@ -42,6 +42,7 @@ const context = (args, ownerManagerOnly = false, booking = false) => {
 
 export const previewMerchantDelivery = async args => {
   const { ref, order, entry, key } = await context(args, true, true);
+  if(order.deliveryPricingSnapshot?.version===2)throw blocked('New trip bookings are disabled in the compatibility rollback.');
   assertProviderTripEligibility(order,entry,args.provider); assertUnbooked(order.fulfilmentOperations?.[entry.id]);
   const resolved = resolveDeliveryDispatchData(order, entry);
   if (resolved.issues.length) throw blocked(deliveryBlockedMessage(resolved.issues));
@@ -70,6 +71,7 @@ export const confirmMerchantDelivery = async args => {
   const operation = initial.order.fulfilmentOperations?.[initial.entry.id];
   // A repeated confirmation can only return the existing result, never resubmit.
   if (operation?.dispatch?.previewId === args.previewId && ['creating', 'created', 'outcome_unknown', 'completed', 'cancel_requested', 'cancelled', 'provider_terminal'].includes(operation.dispatch.status)) return { status: operation.dispatch.status, ...(operation.providerOrder?.orderId ? { orderId: operation.providerOrder.orderId } : {}) };
+  if(initial.order.deliveryPricingSnapshot?.version===2)throw blocked('New trip bookings are disabled in the compatibility rollback.');
   const {order,entry}=await context(args,true,true);
   const preview = operation?.bookingPreview;
   const validate = (latest, day, resolved, {claimed=false}={}) => {
