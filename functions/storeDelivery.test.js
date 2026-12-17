@@ -903,3 +903,12 @@ test('a schedule that elapses during requotation cannot submit a provider bookin
  assert.equal(f.counts().creations,0);assert.equal(f.db.documents['storeOrders/multi'].fulfilmentOperations.day_0.dispatch.status,'failed');
  assert.equal(f.db.documents['storeOrders/multi'].payment.amountMinor,10000);
 });
+
+
+test('quotation expiring while preview persistence waits is rejected without booking or a usable preview',async t=>{
+ t.mock.timers.enable({apis:['Date'],now:new Date('2026-12-17T04:00:00Z')});
+ const f=manualFixture(),run=f.db.runTransaction;
+ f.db.runTransaction=handler=>{t.mock.timers.tick(300000);return run(handler);};
+ await assert.rejects(previewMerchantDelivery(f.args),/quotation expired/);
+ assert.equal(f.counts().creations,0);assert.equal(f.db.documents['storeOrders/multi'].fulfilmentOperations.day_0.bookingPreview,undefined);
+});
