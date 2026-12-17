@@ -1,3 +1,5 @@
+import {tripOperationalOrder,assertProviderTripEligibility,savedTripBookingContext} from './providerTripEligibility.js';
+import {posScheduleTime} from './posWeeklyDay.js';
 import { isDeliveryTimeWithinHours } from './deliveryTimePolicy.js';
 import { readCheckoutCode } from './storePromotionCodes.js';
 import { pricePromotionCodeForCallable as pricePromotionCode } from './storePromotionCodes.js';
@@ -88,7 +90,9 @@ export const malaysiaPreorderScheduleAt = schedule => {
     || !Number.isFinite(Date.parse(`${date}T00:00:00Z`))
     || new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date)
     throw deliveryError('Choose a valid delivery date and exact time.');
-  return new Date(`${date}T${time}:00+08:00`).toISOString();
+  const at=posScheduleTime({timeZone:schedule.timeZone||'Asia/Kuala_Lumpur'},date,time);
+  if(!Number.isFinite(at))throw deliveryError('Choose a valid delivery date and exact time.');
+  return new Date(at).toISOString();
 };
 export const assertFutureLalamoveSchedule = (schedule, now = Date.now()) => {
   if (schedule.mode !== 'preorder') return schedule;
@@ -147,11 +151,12 @@ export const quoteMatchesDestination = ({ quote, destination }) => {
 };
 const sameQuoteRoute = (left, right) => left.stops.length === 2 && right.stops.length === 2 && left.stops.every((stop, index) => sameDeliveryCoordinates(stop.coordinates?.lat, right.stops[index].coordinates?.lat) && sameDeliveryCoordinates(stop.coordinates?.lng, right.stops[index].coordinates?.lng));
 const ACTIVE_OPERATOR_ROLES = new Set(['Owner', 'Manager', 'Head Chef', 'Sous Chef', 'Chef']);
-const assertWorkspaceOperator = async ({ db, uid, order, ownerManagerOnly = false }) => {
+const assertWorkspaceOperator = async ({ db, uid, order, ownerManagerOnly = false, transaction }) => {
+  const read=ref=>transaction?transaction.get(ref):ref.get();
   const workspaceId = readString(order.workspaceId);
   const [workspaceSnapshot, membershipSnapshot] = await Promise.all([
-    db.collection('workspaces').doc(workspaceId).get(),
-    db.collection('workspaceMembers').doc(`${workspaceId}_${uid}`).get()
+    read(db.collection('workspaces').doc(workspaceId)),
+    read(db.collection('workspaceMembers').doc(`${workspaceId}_${uid}`))
   ]);
   const workspace = workspaceSnapshot.data() || {}; const membership = membershipSnapshot.data() || {};
   if (readString(workspace.ownerId) !== uid && !(membership.userId === uid && membership.workspaceId === workspaceId && membership.status === 'Active' && (ownerManagerOnly ? ['Owner', 'Manager'].includes(membership.role) : ACTIVE_OPERATOR_ROLES.has(readString(membership.role))))) throw new HttpsError('permission-denied', 'Your Workspace role cannot manage this delivery.');
@@ -487,13 +492,16 @@ export const reconcileActiveDeliveries = async ({ db, provider, limit = 50 }) =>
 
 // Multi-day operations never write order.total, totals, deliveryPricingSnapshot,
 // payment or the immutable fulfilments array.
-export const fulfilmentContext = async ({ db, provider, uid, orderId, fulfilmentId, internal = false, ownerManagerOnly = false }) => {
+export const fulfilmentContext = async ({ db, provider, uid, orderId, fulfilmentId, internal = false, ownerManagerOnly = false, booking = false, transaction }) => {
   if (!internal && !uid) throw new HttpsError('unauthenticated', 'Sign in to manage this delivery.');
   const ref = db.collection('storeOrders').doc(readString(orderId));
-  const snapshot = await ref.get();
+  const snapshot = await (transaction?transaction.get(ref):ref.get());
   if (!snapshot.exists) throw new HttpsError('not-found', 'This order could not be found.');
-  const order = snapshot.data();
-  if (!internal) await assertWorkspaceOperator({ db, uid, order, ownerManagerOnly });
+  const original = snapshot.data();
+  const storeRef=db.collection('stores').doc(readString(original.storeId||original.workspaceId));
+  const store=(await (transaction?transaction.get(storeRef):storeRef.get())).data()||{};
+  let order=original;
+  if (!internal) await assertWorkspaceOperator({ db, uid, order, ownerManagerOnly, transaction });
   const entry = order.fulfilments?.find(entry => entry.id === fulfilmentId && canonicalFulfilmentMethod(order, entry) === 'delivery');
   if (order.payment?.curlecEnvironment === 'test') throw deliveryError('Test payments cannot book a delivery.');
   if (order.groupDelivery || order.delivery?.arrangedExternally === true) throw deliveryError('This delivery is arranged externally. No Lalamove booking is needed.');
@@ -503,6 +511,7 @@ export const fulfilmentContext = async ({ db, provider, uid, orderId, fulfilment
     const prices = order.deliveryPricingSnapshot?.days || order.posDeliveryPricing?.days || order.delivery?.pricing?.days;
     if (prices?.length && prices.filter(day=>day.tripId===entry.tripId).length !== 1) throw deliveryError('Delivery pricing does not match this trip. Review this order before dispatch.');
   }
+  order=tripOperationalOrder(order,entry,store,!booking);
   assertDeliveryEnvironment({ delivery: order.delivery, provider });
   return { ref, order, entry, key: `fulfilmentOperations.${entry.id}` };
 };
@@ -512,24 +521,23 @@ export const automaticDispatchDays = () => [];
 
 export const dispatchFulfilmentDelivery = async args => {
   const { db, provider, uid, orderId, fulfilmentId } = args;
-  const { ref, entry, key } = await fulfilmentContext(args);
+  const { ref, entry, key } = await fulfilmentContext({...args,booking:true});
   const claim = await db.runTransaction(async transaction => {
-    const snapshot = await transaction.get(ref); const order = snapshot.data();
+    const {order,entry:currentEntry}=await fulfilmentContext({...args,booking:true,transaction});
     const operation = order.fulfilmentOperations?.[entry.id] || {};
     if (order.deletedAt || order.payment?.status !== 'paid' || order.fulfilmentStatus === 'Cancelled' || operation.kitchenStatus !== 'Ready') throw deliveryError('Only ready, paid delivery fulfilments can be dispatched. Mark this delivery day Ready in Orders or POS before requesting Lalamove.');
     if ((args.internal && operation.dispatch?.status) || ['creating', 'created', 'outcome_unknown', 'completed', 'cancel_requested', 'cancelled', 'provider_terminal'].includes(operation.dispatch?.status)) return { reused: operation.dispatch.status };
     if (operation.providerOrder?.orderId) throw deliveryError('This delivery already has a provider booking. Reconcile it before retrying.');
     if (order.fulfilmentStatus === 'Completed' || order.fulfilmentCompletion?.[entry.id]) throw deliveryError('This fulfilment is already completed.');
-    const currentEntry = order.fulfilments.find(day => day.id === entry.id);
     if (!currentEntry || canonicalFulfilmentMethod(order, currentEntry) !== 'delivery') throw deliveryError('Choose a delivery fulfilment.');
     if (order.deliveryFeeReviewRequired) throw deliveryError('Delivery address changed. Review the saved delivery fee and coordinate the booking manually.');
-    const currentView = canonicalFulfilmentView(order, currentEntry);
-    assertFutureLalamoveSchedule({ mode: 'preorder', date: currentView.date, time: currentView.time });
+    assertProviderTripEligibility(order,currentEntry,provider);
+    if(order.deliveryPricingSnapshot?.version===2&&!args.validateConfirmation)throw deliveryError('Review and explicitly confirm the trip quotation before booking.');
     const resolved = resolveDeliveryDispatchData(order, currentEntry);
     if (args.validateConfirmation) args.validateConfirmation(order, currentEntry, resolved);
     if (resolved.issues.length) throw new HttpsError('failed-precondition', deliveryBlockedMessage(resolved.issues), { fields: resolved.issues.map(issue => issue.field) });
     transaction.update(ref, { ...(args.confirmationPreviewId ? { [`${key}.bookingPreview.used`]: true } : {}), [`${key}.dispatch`]: { status: 'creating', identity: `${ref.id}:${entry.id}`, requestedBy: uid || 'automatic', ...(args.confirmationPreviewId ? { previewId: args.confirmationPreviewId } : {}), requestedAt: new Date().toISOString(), attempt: Number(operation.dispatch?.attempt || 0) + 1 }, activeFulfilmentDeliveries: true, updatedAt: FieldValue.serverTimestamp() });
-    return { order, resolved, entry: currentEntry };
+    return { order, resolved, entry: currentEntry, attempt:Number(operation.dispatch?.attempt||0)+1 };
   });
   if (claim.reused) return { status: claim.reused };
   let submitted = false; let created;
@@ -539,7 +547,7 @@ export const dispatchFulfilmentDelivery = async args => {
     const pickup = claim.resolved.pickup;
     const view = canonicalFulfilmentView(claim.order, claim.entry);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(view.date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(view.time)) throw deliveryError('Delivery booking blocked: verify the saved delivery date and time.');
-    const schedule = { mode: 'preorder', date: view.date, time: view.time };
+    const schedule = { mode: 'preorder', date: view.date, time: view.time, timeZone:claim.order.bookingTimeZone };
     assertFutureLalamoveSchedule(schedule);
     const request = buildLalamoveQuoteRequest({ config: { serviceType: claim.resolved.serviceType }, pickup, destination: target,
       schedule });
@@ -554,7 +562,17 @@ export const dispatchFulfilmentDelivery = async args => {
     const [sender, recipient] = fresh.stops;
     // Persist submission intent before the external side effect. A crash here
     // remains locked; reconciliation never automatically resubmits it.
-    await ref.update({ [`${key}.dispatch.submissionStartedAt`]: new Date().toISOString(), [`${key}.dispatch.operationalQuote`]: fresh });
+    await db.runTransaction(async transaction=>{
+      const latest=await fulfilmentContext({...args,booking:true,transaction});
+      const operation=latest.order.fulfilmentOperations?.[entry.id];
+      if(operation?.dispatch?.status!=='creating'||operation.dispatch.attempt!==claim.attempt)throw deliveryError('Booking claim changed. Reconcile before retrying.');
+      assertProviderTripEligibility(latest.order,latest.entry,provider);
+      const latestResolved=resolveDeliveryDispatchData(latest.order,latest.entry);
+      if(JSON.stringify(latestResolved)!==JSON.stringify(claim.resolved))throw deliveryError('Delivery details changed. Request a new quotation.');
+      if(args.validateConfirmation)args.validateConfirmation(latest.order,latest.entry,latestResolved,{claimed:true});
+      if(args.approvedQuote&&!(Date.parse(fresh.expiresAt)>Date.now()+5000))throw deliveryError('Lalamove quotation expired. Request and review a new quotation.');
+      transaction.update(ref,{[`${key}.bookingContext`]:savedTripBookingContext(latest.order),[`${key}.dispatch.submissionStartedAt`]:new Date().toISOString(),[`${key}.dispatch.operationalQuote`]:fresh});
+    });
     if (args.approvedQuote && !(Date.parse(fresh.expiresAt) > Date.now())) throw deliveryError('Lalamove quotation expired. Request and review a new quotation.');
     assertFutureLalamoveSchedule(schedule);
     submitted = true;

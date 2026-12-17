@@ -34,13 +34,14 @@ export async function createPosDeliveryQuote({ db, uid, input, provider, authori
   const today = posStoreDate(checkout.store, now);
   if (!fullAccess && built.fulfilments.some(day => day.date < today)) fail('Past delivery dates require Owner or Manager access.');
   const deliveryDays = built.fulfilments.filter(day => day.method === 'delivery' && day.deliveryArrangement !== 'customer' && posScheduleTime(checkout.store, day.date, day.time) > now.getTime());
+  if(!deliveryDays.length)fail('Choose an eligible future Store delivery trip to estimate.');
   const config = checkout.store.delivery;
   if (checkout.store.currency !== 'MYR' || !config?.enabled || config.provider !== 'lalamove' || config.market !== 'MY' || config.environment !== provider.environment || !config.serviceType) fail('Lalamove quotation is unavailable for this Store.');
   const pickup = config.pickup;
   validateDestination({ formattedAddress: pickup?.address, latitude: pickup?.latitude, longitude: pickup?.longitude });
   if (deliveryDays.length > 20) fail('Use a manual delivery fee for more than 20 delivery schedules.');
   // Validate all schedules before requesting any provider quote (including mixed historical weeks).
-  for (const day of deliveryDays) assertFutureLalamoveSchedule({ mode: 'preorder', date: day.date, time: day.time }, now.getTime());
+  for (const day of deliveryDays) assertFutureLalamoveSchedule({ mode: 'preorder', date: day.date, time: day.time,timeZone:checkout.store.timeZone||'Asia/Kuala_Lumpur' }, now.getTime());
   const resolved = new Map();
   const dayQuotes = [];
   for (const day of deliveryDays) {
@@ -50,7 +51,7 @@ export async function createPosDeliveryQuote({ db, uid, input, provider, authori
     const pin = resolved.get(choice.placeId);
     // Address corrections never change the server-resolved Places pin.
     const destination = validateDestination({ ...choice, latitude: pin.latitude, longitude: pin.longitude });
-    const quote = quoteSnapshot(await provider.createQuote(buildLalamoveQuoteRequest({ config, pickup, destination, schedule: { mode: 'preorder', date: day.date, time: day.time } })));
+    const quote = quoteSnapshot(await provider.createQuote(buildLalamoveQuoteRequest({ config, pickup, destination, schedule: { mode: 'preorder', date: day.date, time: day.time,timeZone:checkout.store.timeZone||'Asia/Kuala_Lumpur' } })));
     if (!quote.quotationId || quote.serviceType !== config.serviceType || quote.currency !== 'MYR' || !validMoney(quote.fee) || !Number.isFinite(Date.parse(quote.expiresAt)) || Date.parse(quote.expiresAt) <= now.getTime() + 5000) fail('Lalamove returned an invalid or expired quotation.');
     dayQuotes.push({ key: posSlotKey(day), ...(day.tripId ? {tripId:day.tripId,tripIdentityVersion:day.tripIdentityVersion} : {}), date: day.date, time: day.time, destination, quote });
   }
