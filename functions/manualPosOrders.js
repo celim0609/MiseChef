@@ -1,3 +1,4 @@
+import {resolveTripCharges,assertAcceptedTripPricing} from './posTripCharges.js';
 import { normalizePromotionCode } from './promotionCodePricing.js';
 import { pricePromotionCodeForCallable as pricePromotionCode } from './storePromotionCodes.js';
 import {readCheckoutCode,writeCodeReservation,prepareCodeTransition,assertPromotionCodeExpected} from './storePromotionCodes.js';
@@ -305,12 +306,15 @@ export async function saveManualPosOrder({
   input,
   now = new Date(),
   loadCheckout = loadStoreCheckoutData,
+  isolatedTripCharges = false,
 }) {
   if (!uid)
     throw new HttpsError(
       "unauthenticated",
       "Sign in to create a manual order.",
     );
+  if (input?.tripCharges !== undefined && !(isolatedTripCharges && process.env.FIRESTORE_EMULATOR_HOST && String(db.projectId || '').startsWith('demo-')))
+    fail('Trip pricing persistence is restricted to isolated synthetic development.');
   input = { ...input, source: normalizeManualOrderSource(input?.source) };
   const checkoutStore = await loadCheckout(db, input?.slug);
   const workspaceId = readString(checkoutStore.store.workspaceId);
@@ -384,6 +388,7 @@ export async function saveManualPosOrder({
       const customerName = text(input.customerName, 120, true), phone = text(input.phone, 40), notes = text(input.notes, 500);
       const revision = previous.manualOrder.revision + 1;
       tx.update(orderRef, { customerName, phone, notes, externalOrder: { ...previous.externalOrder, source: input.source },
+        ...(previous.deliveryPricingSnapshot?.version === 2 ? {deliveryPricingSnapshot:{...previous.deliveryPricingSnapshot,revision}} : {}),
         manualOrder: { ...previous.manualOrder, revision, draft: { ...previous.manualOrder.draft, source: input.source, customerName, phone, notes } },
         updatedAt: now.toISOString() });
       tx.create(requestRef, { orderId: orderRef.id, workspaceId, fingerprint, createdAt: now.toISOString() });
@@ -410,10 +415,20 @@ export async function saveManualPosOrder({
       assertPromotionCodeExpected(input.promotionCodeExpected,discountPricing.promotionCodeSnapshot);
     }
     const deliveryInput = manualDeliveryInput(input, checkout.products);
-    const delivery = await resolvePosDeliveryCharge({ db, transaction: tx, input: deliveryInput, checkout, built, uid, fullAccess: transactionPosFullAccess, now: new Date(Math.max(now.getTime(), Date.now())) });
+    let delivery;
+    if(input.tripCharges !== undefined){
+      if(input.deliveryFeeOverride || input.posDeliveryQuoteId)fail('Choose one delivery pricing format.');
+      if(previous && previous.deliveryPricingSnapshot?.version!==2)fail('Legacy delivery pricing cannot be silently converted.');
+      const snapshot=resolveTripCharges({store:checkout.store,fulfilments:built.fulfilments,charges:input.tripCharges,uid,fullAccess:transactionPosFullAccess,expectedRevision:input.expectedRevision ?? 0,currentRevision:previous?.manualOrder.revision || 0,now});
+      snapshot.revision=(previous?.manualOrder.revision || 0)+1;
+      delivery={fee:snapshot.totalMinor/100,snapshot};
+    }else{
+      if(previous?.deliveryPricingSnapshot?.version===2)fail('Retain the saved trip pricing format.');
+      delivery=await resolvePosDeliveryCharge({ db, transaction: tx, input: deliveryInput, checkout, built, uid, fullAccess: transactionPosFullAccess, now: new Date(Math.max(now.getTime(), Date.now())) });
+    }
     const grandTotal = money(discountPricing.discountedMerchandiseTotal + delivery.fee);
     if (!Number.isSafeInteger(Math.round(grandTotal * 100)) || grandTotal > 1000000) fail('Order amount is unsafe.');
-    if (delivery.snapshot) built.fulfilments = built.fulfilments.map(day => {
+    if (delivery.snapshot && delivery.snapshot.version !== 2) built.fulfilments = built.fulfilments.map(day => {
       if (day.method !== 'delivery' || day.deliveryArrangement !== 'store') return day;
       const quoted = delivery.snapshot.days?.find(entry => entry.tripId === day.tripId);
       return { ...day, destination: quoted ? { formattedAddress: quoted.destination.address, latitude: quoted.destination.latitude, longitude: quoted.destination.longitude } : { formattedAddress: (day.destination?.formattedAddress || deliveryInput.deliveryDestinations[day.tripId]?.formattedAddress) } };
@@ -471,6 +486,7 @@ export async function saveManualPosOrder({
           phone: built.phone,
           notes: built.notes,
           lines: input.lines,
+          ...(input.tripCharges !== undefined ? {tripCharges:input.tripCharges} : {}),
           ...(input.promotionCode ? {promotionCode:normalizePromotionCode(input.promotionCode)} : {}),
           ...(input.manualDiscount ? {manualDiscount:input.manualDiscount} : {}),
           ...(input.deliveryFeeOverride ? { deliveryFeeOverride: input.deliveryFeeOverride } : {}),
@@ -612,6 +628,7 @@ export async function confirmManualPosPayment({
       order.fulfilmentStatus === "Cancelled"
     )
       fail("Choose an active manual preorder.");
+    assertAcceptedTripPricing(order);
     if (order.payment.curlecEnvironment === 'test')
       fail('A sandbox order cannot record a manual payment.');
     if (order.payment.status === "paid")

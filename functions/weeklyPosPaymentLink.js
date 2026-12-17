@@ -1,3 +1,4 @@
+import {assertAcceptedTripPricing} from './posTripCharges.js';
 import { normalizeDeliveryPhone } from './storeFulfilmentCanonical.js';
 import { assertCurlecEnvironment } from './curlecEnvironment.js';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -52,6 +53,7 @@ export async function manageWeeklyPosPaymentLink({
     if (!order?.weeklyDayPos || !order.manualOrder || order.deletedAt || order.fulfilmentStatus !== 'New')
       fail('Choose an active Weekly POS pending order.');
     await assertOperator({ db, uid, workspaceId: order.workspaceId, financial: true, transaction: tx });
+    assertAcceptedTripPricing(order);
     if (input.expectedRevision !== order.manualOrder.revision)
       fail('The order revision changed. Reload before managing payment.');
     if (order.payment.status === PAYMENT_STATUS.paid) return { status: 'paid' };

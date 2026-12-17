@@ -58,3 +58,8 @@ export function savedCustomerDeliveryFee(order){
  const legacy=snapshot?.customerDeliveryFee ?? order.posDeliveryPricing?.customerDeliveryFee;
  return Number.isFinite(legacy)&&legacy>=0?legacy:undefined;
 }
+export function assertAcceptedTripPricing(order){
+ const snapshot=order.deliveryPricingSnapshot;if(snapshot?.version!==2)return;
+ if(!minor(snapshot.totalMinor)||snapshot.revision!==order.manualOrder?.revision||snapshot.totalMinor!==Math.round((order.totals?.deliveryFee??NaN)*100)||order.payment?.amountMinor!==Math.round(order.total*100))fail('Accepted delivery pricing changed. Reload before payment.');
+ if(!Array.isArray(snapshot.days)||snapshot.days.reduce((n,d)=>n+d.customerChargeMinor,0)!==snapshot.totalMinor)fail('Accepted trip charges do not reconcile.');
+}
