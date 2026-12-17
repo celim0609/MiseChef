@@ -1,3 +1,4 @@
+import {acceptedDeliveryTotal} from '../../../functions/savedDeliveryPricing.js';
 import type { StoreDeliveryProvider, StoreOrder } from '../store/types';
 
 type OrderItem = Pick<StoreOrder['items'][number], 'quantity' | 'lineTotal' | 'weeklyPlanSnapshot'>  & Partial<Pick<StoreOrder['items'][number], 'productId' | 'productName' | 'basePrice'>>;
@@ -124,7 +125,7 @@ const getDays = (order: DailySalesOrder): SalesDay[] => {
 };
 
 const getSavedDeliveryDays = (order: DailySalesOrder) => (
-  [order.posDeliveryPricing?.days, order.deliveryPricingSnapshot?.days, order.delivery?.pricing?.days]
+  [order.deliveryPricingSnapshot?.version===2?order.deliveryPricingSnapshot.days:undefined,order.posDeliveryPricing?.days, order.deliveryPricingSnapshot?.days, order.delivery?.pricing?.days]
     .find(days => days?.length)
 );
 
@@ -184,6 +185,7 @@ const getDeliveryShares = (order: DailySalesOrder, days: SalesDay[], total: numb
   const weights = charges.map(minor);
   const savedTotal = sum(weights);
   if (savedTotal === total) return weights;
+  if(order.deliveryPricingSnapshot?.version===2)throw Error('Saved trip delivery allocation does not reconcile.');
   const deliveryDays = days.map(day => Number(day.method === 'delivery' || (!day.method && order.fulfilmentMethod === 'delivery')));
   const missing = deliveryDays.map((weight, index) => charges[index] === undefined ? weight : 0);
   if (savedTotal < total && sum(missing) > 0) {
@@ -193,7 +195,7 @@ const getDeliveryShares = (order: DailySalesOrder, days: SalesDay[], total: numb
 };
 
 const getDeliveryTotal = (order: DailySalesOrder) => Math.min(minor(order.total), minor(
-  order.totals?.deliveryFee ?? order.posDeliveryPricing?.customerDeliveryFee
+  acceptedDeliveryTotal(order) ?? order.totals?.deliveryFee ?? order.posDeliveryPricing?.customerDeliveryFee
     ?? order.deliveryPricingSnapshot?.finalDeliveryTotal ?? order.delivery?.pricing?.customerDeliveryFee
     ?? order.deliveryPricingSnapshot?.customerDeliveryFee
     ?? (order.totals?.discountedMerchandiseTotal === undefined

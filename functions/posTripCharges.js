@@ -40,11 +40,11 @@ export function resolveTripCharges({store,fulfilments,charges,uid,fullAccess,exp
   if(charge.source==='manual'){if(charge.quoteSnapshotId!==undefined)fail('Manual charges cannot inherit a quotation.');}
   else if(charge.source==='quoted'){
    if(day.deliveryArrangement!=='store'||tripScheduleState(store,day,now)!=='future')fail('Only future Store delivery can use a quotation.');
-   const quote=verifiedQuotes.get(charge.quoteSnapshotId);
+   const quote=verifiedQuotes.get(charge.quoteSnapshotId+':'+identity.tripId)||verifiedQuotes.get(charge.quoteSnapshotId);
    if(!quote||quote.uid!==uid||quote.tripId!==identity.tripId||quote.binding!==identity.binding||quote.customerChargeMinor!==charge.amountMinor||Date.parse(quote.expiresAt)<=now.getTime()+5000||!Number.isFinite(Date.parse(quote.expiresAt)))fail('Delivery quotation changed or expired.');
   }else fail('Resolve the customer charge source.');
   totalMinor+=charge.amountMinor;if(!minor(totalMinor))fail('Delivery total exceeds the supported limit.');
-  days.push({...identity,date:day.date,time:day.time,deliveryArrangement:day.deliveryArrangement,customerChargeMinor:charge.amountMinor,customerDeliveryFee:charge.amountMinor/100,source:charge.source,...(charge.source==='quoted'?{quoteSnapshotId:charge.quoteSnapshotId}:{})});
+  days.push({...identity,date:day.date,time:day.time,deliveryArrangement:day.deliveryArrangement,customerChargeMinor:charge.amountMinor,customerDeliveryFee:charge.amountMinor/100,source:charge.source,...(charge.source==='quoted'?{quoteSnapshotId:charge.quoteSnapshotId,...Object.fromEntries(Object.entries(verifiedQuotes.get(charge.quoteSnapshotId+':'+identity.tripId)||verifiedQuotes.get(charge.quoteSnapshotId)||{}).filter(([k,v])=>['providerDeliveryFee','collectedBufferMinor','maximumExtraCostMinor','environment','destination'].includes(k)&&v!==undefined))}:{})});
  }
  if(entries.size!==seen.size)fail('Remove charges that do not belong to a delivery trip.');
  return {version:TRIP_CHARGE_VERSION,mode:'trip_charges',currency:store.currency||'MYR',revision:currentRevision,totalMinor,customerDeliveryFee:totalMinor/100,finalDeliveryTotal:totalMinor/100,days};
@@ -61,5 +61,5 @@ export function savedCustomerDeliveryFee(order){
 export function assertAcceptedTripPricing(order){
  const snapshot=order.deliveryPricingSnapshot;if(snapshot?.version!==2)return;
  if(!minor(snapshot.totalMinor)||snapshot.revision!==order.manualOrder?.revision||snapshot.totalMinor!==Math.round((order.totals?.deliveryFee??NaN)*100)||order.payment?.amountMinor!==Math.round(order.total*100))fail('Accepted delivery pricing changed. Reload before payment.');
- if(!Array.isArray(snapshot.days)||snapshot.days.reduce((n,d)=>n+d.customerChargeMinor,0)!==snapshot.totalMinor)fail('Accepted trip charges do not reconcile.');
+ if(!Array.isArray(snapshot.days)||snapshot.days.some(d=>!minor(d.customerChargeMinor))||new Set(snapshot.days.map(d=>d.tripId)).size!==snapshot.days.length||snapshot.days.reduce((n,d)=>n+d.customerChargeMinor,0)!==snapshot.totalMinor)fail('Accepted trip charges do not reconcile.');
 }

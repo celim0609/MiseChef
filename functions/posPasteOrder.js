@@ -10,7 +10,7 @@ export const pasteOrderSchema = {
  type:'OBJECT', properties:{
   customerName:{type:'STRING'},phone:{type:'STRING'},remarks:{type:'STRING'},paymentStatement:{type:'STRING'},deliveryFee:{type:'NUMBER',nullable:true},
   warnings:{type:'ARRAY',items:{type:'STRING'}},
-  lines:{type:'ARRAY',items:{type:'OBJECT',properties:{name:{type:'STRING'},quantity:{type:'NUMBER'},unitPrice:{type:'NUMBER',nullable:true},lineTotal:{type:'NUMBER',nullable:true},date:{type:'STRING'},time:{type:'STRING'},deadline:{type:'STRING',description:'Verbatim source deadline phrase including Before, sebelum or 之前; never a bare replacement clock time.'},method:{type:'STRING'},address:{type:'STRING'},remarks:{type:'STRING'},evidence:{type:'STRING'}},required:['name','quantity','date','time','method','address','evidence']}}
+  lines:{type:'ARRAY',items:{type:'OBJECT',properties:{name:{type:'STRING'},quantity:{type:'NUMBER'},unitPrice:{type:'NUMBER',nullable:true},lineTotal:{type:'NUMBER',nullable:true},deliveryFee:{type:'NUMBER',nullable:true,description:'Explicit delivery charge associated with this service date/address/time, never a per-meal charge. Null when unspecified.'},date:{type:'STRING'},time:{type:'STRING'},deadline:{type:'STRING',description:'Verbatim source deadline phrase including Before, sebelum or 之前; never a bare replacement clock time.'},method:{type:'STRING'},address:{type:'STRING'},remarks:{type:'STRING'},evidence:{type:'STRING'}},required:['name','quantity','date','time','method','address','evidence']}}
  }, required:['customerName','phone','remarks','paymentStatement','lines','warnings']
 };
 
@@ -51,14 +51,14 @@ export function validatePastePreview(raw, catalog, original) {
   if (!quantity) issues.push('Enter the quantity.');
   const date=validCalendarDate(line.date)?line.date:'';
   const time=/^([01]\d|2[0-3]):[0-5]\d$/.test(line.time)?line.time:'';
-  const method=['pickup','delivery'].includes(line.method)?line.method:'';
+  const method=['pickup','delivery','store_delivery','customer_delivery'].includes(line.method)?line.method:'';
   if (!date) issues.push('Confirm the fulfilment date.');
   if (!time) issues.push('Confirm the exact time.');
   if (!method) issues.push('Choose Pickup or Delivery.');
   const unitPrice=amount(line.unitPrice), lineTotal=amount(line.lineTotal);
   if (match && unitPrice!==null && Math.round(unitPrice*100)!==Math.round(match.price*100)) issues.push('Pasted unit price differs from the catalog. Catalog pricing applies.');
   if (unitPrice!==null && lineTotal!==null && Math.round(unitPrice*quantity*100)!==Math.round(lineTotal*100)) issues.push('Pasted quantity, price and line total conflict.');
-  return {key:`paste-${index}`,name,quantity,date,time,method,address:text(line.address,500),notes:[pasteDeadlineNote(line,original,issues),text(line.remarks,300)].filter(Boolean).join(' · '),unitPrice,lineTotal,match:match?{id:match.id,kind:match.kind}:null,issues};
+  return {key:`paste-${index}`,name,quantity,date,time,method,address:text(line.address,500),notes:[pasteDeadlineNote(line,original,issues),text(line.remarks,300)].filter(Boolean).join(' · '),unitPrice,lineTotal,...(line.deliveryFee!==undefined?{deliveryFee:amount(line.deliveryFee)}:{}),match:match?{id:match.id,kind:match.kind}:null,issues};
  });
  return {customerName:text(raw.customerName,120),phone:text(raw.phone,40),notes:text(raw.remarks,500),paymentStatement:text(raw.paymentStatement,300),deliveryFee:amount(raw.deliveryFee),warnings,lines};
 }

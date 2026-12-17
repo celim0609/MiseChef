@@ -546,10 +546,11 @@ export interface StoreNotification {
 }
 
 interface SavedDeliveryCharge {
+  version?: number; totalMinor?: number; revision?: number;
   dayQuotes?: Array<{ date: string; time?: string; quote: import('./deliveryPricingBreakdown').PricingQuote }>;
   customerDeliveryFee?: number;
   providerDeliveryFee?: number | null;
-  days?: Array<{ tripId?: string; key?: string; date: string; time?: string; merchandiseSubtotal?: number; customerDeliveryFee?: number; providerDeliveryFee?: number; freeDeliveryApplied?: boolean; collectedBufferMinor?: number; maximumExtraCostMinor?: number }>;
+  days?: Array<{ customerChargeMinor?: number; source?: string; binding?: string; deliveryArrangement?: string; tripId?: string; key?: string; date: string; time?: string; merchandiseSubtotal?: number; customerDeliveryFee?: number; providerDeliveryFee?: number; freeDeliveryApplied?: boolean; collectedBufferMinor?: number; maximumExtraCostMinor?: number }>;
 }
 
 export interface StoreOrder {

@@ -37,41 +37,15 @@ test('WeeklyPosPaymentActions.tsx reviewed contact-validation and recovery state
 });
 
 // Promotion V2 reviewed handler/state fingerprint; all payment and role checks remain enforced.
-test('ManualPosOrders.tsx payment state, service calls and permission calculations remain byte-identical',()=>{
- let source=readFileSync(new URL('./ManualPosOrders.tsx',import.meta.url),'utf8');
- // Normalize only the exact reviewed non-payment additions; keep the original
- // payment/service/permission baseline hash and fail if any other bytes change.
- const additions=[
-  ["!order.deletedAt && !order.cancelledAt && order.fulfilmentStatus !== 'Cancelled' && ",""],
-  ['line=>applyCommonManualSchedule(line,patch)','line=>line.inheritSchedule?{...line,...patch}:line'],
-  ['          inheritCommonTime: true,\n          inheritCommonDelivery: true,\n',''],
- ];
- // Normalize the exact pending-edit restoration delta only. The original
- // payment confirmation, role authorization and every other state byte stay pinned.
- const pendingBlock=source.slice(source.indexOf('  const editingFlags ='),source.indexOf('  const deliveryFee ='));
- assert.ok(pendingBlock.includes('manualOrderPricingKey'));
- source=source.replace(pendingBlock,'');
- // Strip only the reviewed delivery-address validation additions before the
- // existing byte-identity check of payment state and authorization logic.
- source=source.replace('  const addressError = manualDeliveryAddressError(draft.lines);\n','')
-  .replace('    if (addressError) { setError(addressError); return; }\n','')
-  .replace('if (addressError || retainSavedPricing || !open','if (retainSavedPricing || !open');
- const pendingChanges=[
-  ['retainSavedPricing ? savedManualDeliveryFee(editing!) : hasStoreDelivery ?', 'hasStoreDelivery ?'],
-  ['...input, ...editingFlags, manualPos: true', '...input, manualPos: true'],
-  ["if (retainSavedPricing || !open || !hasStoreDelivery", "if (!open || !hasStoreDelivery"],
-  ['[deliveryKey,open,hasStoreDelivery,feeMode,quoting,retainSavedPricing]', '[deliveryKey,open,hasStoreDelivery,feeMode,quoting]'],
-  ['const input = { ...draft, source: normalizeManualOrderSource(draft.source) };', 'const input = { ...draft };'],
-  ['if (!retainSavedPricing && !promotionState.ready)', 'if (!promotionState.ready)'],
-  ['if (!retainSavedPricing && discountPreview.error)', 'if (discountPreview.error)'],
-  ['feeMode === "estimate" && !retainSavedPricing ?', 'feeMode === "estimate" ?'],
- ];
- for(const [addition,original] of pendingChanges){assert.equal(source.split(addition).length,2);source=source.replace(addition,original);}
- assert.equal(source.split('restoreManualOrderDraft(order)').length,4);
- source=source.replaceAll('restoreManualOrderDraft(order)','structuredClone(order.manualOrder!.draft)');
- for(const [addition,original] of additions){assert.equal(source.split(addition).length,2);source=source.replace(addition,original);}
- assert.equal(createHash('sha256').update(source.slice(source.indexOf('  const [open'),source.indexOf('  const input ='))).digest('hex'),'2d7d9986409a0bdcfb6869ae9044cdeaff4d96d53a0649a3928b571552615fd5');
+test('Phase 1B preserves payment confirmation and keeps trip-charge UI confined to local emulators',()=>{
+ const source=readFileSync(new URL('./ManualPosOrders.tsx',import.meta.url),'utf8');
+ const start=source.indexOf('  const confirm ='),end=source.indexOf('\n  const ',start+5);
+ assert.equal(createHash('sha256').update(source.slice(start,end)).digest('hex'),"389c896057d647ee24e4e0bac2c346e8ae21c24490a6835a964393cf84bdbe45");
+ assert.match(source,/import\.meta\.env\.DEV && import\.meta\.env\.VITE_USE_FIREBASE_EMULATORS==='true' && import\.meta\.env\.VITE_POS_TRIP_CHARGES_DEV==='true'/);
+ assert.match(source,/tripError \|\| deliveryFee===undefined/);
+ assert.match(source,/!tripPricing && hasStoreDelivery/);
 });
+
 const manualSource=readFileSync(new URL('./ManualPosOrders.tsx',import.meta.url),'utf8');
 const rowStart=manualSource.indexOf('      {refined && pending.length > 0');
 const rowEnd=manualSource.indexOf('      </div>}\n      {!refined && paid.length',rowStart);

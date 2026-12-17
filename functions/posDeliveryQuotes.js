@@ -72,7 +72,7 @@ export async function createPosDeliveryQuote({ db, uid, input, provider, authori
     days, currency: 'MYR', createdAt: now.toISOString(), purpose: 'pos_estimate_only', environment: provider.environment };
   await db.collection('storePosDeliveryQuotes').doc(id).create(snapshot);
   return { id, expiresAt: snapshot.expiresAt, customerDeliveryFee: snapshot.customerDeliveryFee, providerDeliveryFee: snapshot.providerDeliveryFee, currency: 'MYR',
-    days: days.map(({ date, time, customerDeliveryFee, freeDeliveryApplied }) => ({ date, time, customerDeliveryFee, freeDeliveryApplied })) };
+    days: days.map(({ tripId, date, time, customerDeliveryFee, freeDeliveryApplied }) => ({ ...(tripId?{tripId}:{}),date, time, customerDeliveryFee, freeDeliveryApplied })) };
 }
 
 export async function resolvePosDeliveryCharge({ db, transaction, input, checkout, built, uid, fullAccess, now }) {

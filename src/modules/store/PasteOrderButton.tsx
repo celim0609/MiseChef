@@ -5,17 +5,17 @@ import {getWeeklyDates} from '../../../functions/storeWeeklyMealPlan.js';
 import {getDefaultStoreSetSelections} from './storeSetModel';
 import type {ManualLine} from './manualPosPreview';
 import type {StoreProduct,StoreSet} from './types';
-export type PasteDraft={source:string;customerName:string;phone:string;notes:string;lines:ManualLine[];deliveryFeeOverride?:{amount:number;reason?:string}};
-type Line={key:string;name:string;quantity:number;date:string;time:string;method:string;address:string;notes:string;unitPrice:number|null;lineTotal:number|null;match:{id:string;kind:string}|null;issues:string[];choice?:string};
+export type PasteDraft={source:string;customerName:string;phone:string;notes:string;lines:ManualLine[];deliveryFeeOverride?:{amount:number;reason?:string};importedDeliveryFees?:Array<{amount:number;date?:string;time?:string;address?:string;scope:string}>};
+type Line={key:string;name:string;quantity:number;date:string;time:string;method:string;address:string;notes:string;unitPrice:number|null;lineTotal:number|null;match:{id:string;kind:string}|null;issues:string[];choice?:string;deliveryFee?:number|null;extractedMethod?:string};
 type Preview={customerName:string;phone:string;notes:string;paymentStatement:string;deliveryFee:number|null;warnings:string[];lines:Line[]};
-export default function PasteOrderButton({workspaceId,storeId,slug,products,sets,onApply,disabled=false}:{workspaceId:string;storeId:string;slug:string;products:StoreProduct[];sets:StoreSet[];onApply:(draft:PasteDraft)=>void;disabled?:boolean}) {
+export default function PasteOrderButton({workspaceId,storeId,slug,products,sets,onApply,disabled=false,tripPricing=false}:{workspaceId:string;storeId:string;slug:string;products:StoreProduct[];sets:StoreSet[];onApply:(draft:PasteDraft)=>void;disabled?:boolean;tripPricing?:boolean}) {
  const [open,setOpen]=useState(false),[text,setText]=useState(''),[preview,setPreview]=useState<Preview|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[reviewed,setReviewed]=useState(false),[useFee,setUseFee]=useState(false);
  const inFlight=useRef(false);
  const change=(patch:Partial<Preview>)=>{setPreview(p=>p?{...p,...patch}:p);setReviewed(false);};
  const update=(i:number,patch:Partial<Line>)=>change({lines:preview!.lines.map((line,index)=>index===i?{...line,...patch}:line)});
  const extract=async()=>{
   if(inFlight.current)return;inFlight.current=true;setBusy(true);setError('');setReviewed(false);
-  try{if(!functions)throw Error('Order extraction is unavailable.');const result=await httpsCallable<Record<string,string>,Preview>(functions,'extractStorePosPasteOrder',{timeout:60000})({workspaceId,storeId,slug,text});setPreview({...result.data,lines:result.data.lines.map(line=>({...line,choice:line.match?`${line.match.kind}:${line.match.id}`:''}))});}
+  try{if(!functions)throw Error('Order extraction is unavailable.');const result=await httpsCallable<Record<string,string>,Preview>(functions,'extractStorePosPasteOrder',{timeout:60000})({workspaceId,storeId,slug,text});setPreview({...result.data,lines:result.data.lines.map(line=>({...line,...(tripPricing?{extractedMethod:line.method,method:line.method==='delivery'?'':line.method==='customer_delivery'?'delivery':line.method}:{}),choice:line.match?`${line.match.kind}:${line.match.id}`:''}))});}
   catch(e){setError(e instanceof Error?e.message:'Unable to extract. Enter the order manually.');}finally{inFlight.current=false;setBusy(false);}
  };
  const invalid=preview?.lines.some(line=>{
@@ -32,7 +32,7 @@ export default function PasteOrderButton({workspaceId,storeId,slug,products,sets
    return {quantity:line.quantity,date:line.date,time:line.time,method:line.method==='pickup'?'pickup':'delivery',deliveryArrangement:line.method==='store_delivery'?'store':'customer',deliveryAddress:line.address,notes:line.notes,
     ...(line.choice==='custom'?{custom:{name:line.name,unitPrice:line.unitPrice!}}:{selection:product?{productId:product.id,selectedOptions:[]}:{setId:set!.id,selectedOptions:[],selectedSetItems:getDefaultStoreSetSelections(set!,products)}})};
   });
-  onApply({source:'whatsapp',customerName:preview.customerName,phone:preview.phone,notes:preview.notes,lines,...(useFee&&preview.deliveryFee!==null&&lines.some(line=>line.deliveryArrangement==='store')?{deliveryFeeOverride:{amount:preview.deliveryFee,reason:'Customer-agreed pasted delivery fee reviewed by staff'}}:{})});
+  onApply({source:'whatsapp',customerName:preview.customerName,phone:preview.phone,notes:preview.notes,lines,...(tripPricing?{importedDeliveryFees:[...(preview.deliveryFee===null?[]:[{amount:preview.deliveryFee,scope:'order'}]),...preview.lines.flatMap(line=>line.deliveryFee==null?[]:[{amount:line.deliveryFee,date:line.date,time:line.time,address:line.address,scope:'trip'}])]}:{}),...(!tripPricing&&useFee&&preview.deliveryFee!==null&&lines.some(line=>line.deliveryArrangement==='store')?{deliveryFeeOverride:{amount:preview.deliveryFee,reason:'Customer-agreed pasted delivery fee reviewed by staff'}}:{})});
   setOpen(false);setPreview(null);setText('');setReviewed(false);setUseFee(false);
  };
  const field='block w-full rounded border border-slate-300 bg-white p-2 text-sm text-slate-950';
@@ -56,6 +56,8 @@ export default function PasteOrderButton({workspaceId,storeId,slug,products,sets
      {line.choice==='custom'&&<><label>Custom item name<input className={field} maxLength={120} value={line.name} onChange={e=>update(i,{name:e.target.value})}/></label><label>Custom unit price<input className={field} type="number" min="0" step="0.01" value={line.unitPrice??''} onChange={e=>update(i,{unitPrice:e.target.value===''?null:Number(e.target.value)})}/></label></>}
      <label>Date (Weekly Plans start Monday)<input className={field} type="date" value={line.date} onChange={e=>update(i,{date:e.target.value})}/></label><label>Exact time / reviewed deadline<input className={field} type="time" value={line.time} onChange={e=>update(i,{time:e.target.value})}/></label>
      <label>Fulfilment<select className={field} value={line.method} onChange={e=>update(i,{method:e.target.value})}><option value="">Choose…</option><option value="pickup">Pickup</option><option value="delivery">Customer-arranged delivery</option><option value="store_delivery">Store delivery</option></select></label>
+     {tripPricing&&line.extractedMethod&&<p>Extracted instruction: {line.extractedMethod}. Confirm the fulfilment arrangement explicitly.</p>}
+     {tripPricing&&line.deliveryFee!=null&&<p>Extracted trip fee: {line.deliveryFee.toFixed(2)} · {line.date} · {line.time} · {line.address}. Review once per trip.</p>}
      {line.method!=='pickup'&&<label>Address<textarea className={field} maxLength={500} value={line.address} onChange={e=>update(i,{address:e.target.value})}/></label>}
      <label>Packaging / deadline / item remarks<input className={field} maxLength={500} value={line.notes} onChange={e=>update(i,{notes:e.target.value})}/></label>
      <p className="text-xs">Pasted unit price: {line.unitPrice??'missing'} · pasted line total: {line.lineTotal??'missing'}. Catalog items use current catalog pricing.</p>
@@ -63,7 +65,8 @@ export default function PasteOrderButton({workspaceId,storeId,slug,products,sets
     </fieldset>)}
     <label>Order remarks<textarea className={field} maxLength={500} value={preview.notes} onChange={e=>change({notes:e.target.value})}/></label>
     <p className="my-2 text-sm">Payment statement from message: {preview.paymentStatement||'Not specified'} · Receipt has not been verified.</p>
-    {preview.deliveryFee!==null&&<label className="my-2 block text-sm"><input type="checkbox" checked={useFee} onChange={e=>{setUseFee(e.target.checked);setReviewed(false);}}/> Preserve agreed delivery fee {preview.deliveryFee.toFixed(2)} for Store delivery (audited manual fee).</label>}
+    {tripPricing&&preview.deliveryFee!==null&&<p>Extracted order-level delivery fee: {preview.deliveryFee.toFixed(2)}. Retained for allocation review in checkout; it is not copied across trips automatically.</p>}
+    {!tripPricing&&preview.deliveryFee!==null&&<label className="my-2 block text-sm"><input type="checkbox" checked={useFee} onChange={e=>{setUseFee(e.target.checked);setReviewed(false);}}/> Preserve agreed delivery fee {preview.deliveryFee.toFixed(2)} for Store delivery (audited manual fee).</label>}
     <label className="my-3 block font-bold"><input type="checkbox" checked={reviewed} onChange={e=>setReviewed(e.target.checked)}/> I reviewed all items, conflicts, schedules and fees against the message.</label>
     {invalid&&<p role="alert" className="text-sm text-red-700">Complete item choices, quantities, dates, times and delivery addresses. Weekly Plans require a Monday.</p>}
     <button type="button" disabled={busy||invalid||!reviewed||!preview.lines.length||!preview.customerName.trim()} onClick={apply} className="rounded bg-blue-700 px-4 py-2 font-bold text-white disabled:opacity-40">Apply to Order</button>

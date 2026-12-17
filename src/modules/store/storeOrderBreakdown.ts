@@ -1,3 +1,4 @@
+import {acceptedDeliveryTotal} from '../../../functions/savedDeliveryPricing.js';
 import { canonicalFulfilmentMethod, canonicalOrderFulfilmentLabel } from '../../../functions/storeFulfilmentCanonical.js';
 import { getOrderTickets } from './orderTickets';
 import type { StoreOrder } from './types';
@@ -10,15 +11,13 @@ export function getStoreOrderBreakdown(order: StoreOrder) {
   const { totals, deliveryPricingSnapshot: snapshot } = order;
   const pricing = order.delivery?.pricing;
   const posPricing = order.posDeliveryPricing;
-  const savedDays = [posPricing?.days, snapshot?.days, pricing?.days]
+  const savedDays = [snapshot?.version===2?snapshot.days:undefined,posPricing?.days, snapshot?.days, pricing?.days]
     .find(days => Array.isArray(days) && days.length > 0) ?? [];
   const isPickup = canonicalOrderFulfilmentLabel(order) === 'Pickup';
   const scheduledDays = isPickup ? [] : order.fulfilments?.length ? order.fulfilments : getOrderTickets(order);
   const deliveryDates = scheduledDays.filter(day => canonicalFulfilmentMethod(order, day) === 'delivery').map(day => day.date);
   const dates = isPickup ? [] : [...new Set([...deliveryDates, ...savedDays.map(day => day.date)].filter(Boolean))].sort();
-  const deliveryFee = isPickup ? 0 : [
-    totals?.deliveryFee, posPricing?.customerDeliveryFee, snapshot?.finalDeliveryTotal, pricing?.customerDeliveryFee, snapshot?.customerDeliveryFee
-  ].find(isAmount);
+  const deliveryFee = snapshot?.version===2 ? acceptedDeliveryTotal(order) : isPickup ? 0 : acceptedDeliveryTotal(order);
   const subtotal = isAmount(totals?.merchandiseSubtotal) ? totals.merchandiseSubtotal
     : order.items.length && order.items.every(item => isAmount(item.lineTotal))
       ? order.items.reduce((sum, item) => sum + minor(item.lineTotal), 0) / 100

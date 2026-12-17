@@ -1,3 +1,4 @@
+import {draftDeliveryTrips,retainBoundCharges,manualDraftCharge,draftChargeTotal} from '../../../functions/posTripChargeDraft.js';
 import PosPromotionCodeControl,{usePosPromotionCode} from './PosPromotionCodeControl';
 import OrderManagementActions from './OrderManagementActions';
 import { normalizeManualOrderSource, restoreManualOrderDraft, manualOrderPricingKey, savedManualDeliveryFee, manualOrderEditFlags } from '../../../functions/manualPosDraft.js';
@@ -33,6 +34,7 @@ import { auth, db } from "../../firebase";
 import { doc, getDoc } from "firebase/firestore";
 
 type Line = ManualLine;
+type TripCharge={tripId:string;binding:string;source:string;amountMinor?:number;quoteSnapshotId?:string};
 type Draft = {
   source: string;
   customerName: string;
@@ -42,6 +44,9 @@ type Draft = {
   promotionCode?: string;
   manualDiscount?: ManualDiscount;
   deliveryFeeOverride?: { amount: number; reason?: string };
+  tripCharges?: TripCharge[];
+  importedDeliveryFees?: unknown[];
+  importedFeesReviewed?: boolean;
 };
 const empty = (): Draft => ({
   source: "whatsapp",
@@ -140,7 +145,7 @@ export default function ManualPosOrders({
   const attemptedQuoteKey = useRef('');
   const [quoteClock,setQuoteClock]=useState(Date.now());
   const [feeMode, setFeeMode] = useState<'estimate' | 'manual'>('estimate');
-  const deliveryKey = JSON.stringify({ draft: {...draft,manualDiscount:undefined,promotionCode:undefined}, storeId, workspaceId });
+  const deliveryKey = JSON.stringify({ draft: {...draft,manualDiscount:undefined,promotionCode:undefined,tripCharges:undefined,importedFeesReviewed:undefined}, storeId, workspaceId });
   const hasStoreDelivery = draft.lines.some(line => line.method === 'delivery' && line.deliveryArrangement === 'store');
   const usableQuote = currentPosQuote(deliveryQuote, quoteKey, deliveryKey, quoteClock);
   const editingFlags = manualOrderEditFlags(editing);
@@ -149,7 +154,14 @@ export default function ManualPosOrders({
     && manualOrderPricingKey(draft) === manualOrderPricingKey(editing.manualOrder!.draft));
   const codeState=usePosPromotionCode(workspaceId,{storeId,workspaceId,slug,source:draft.source,lines:draft.lines,...(draft.manualDiscount?{manualDiscount:draft.manualDiscount}:{}),...editingFlags},draft.promotionCode || '');
   const appliedCode=retainSavedPricing?editing?.promotionCodeSnapshot || codeState.snapshot:codeState.snapshot;
-  const deliveryFee = retainSavedPricing ? savedManualDeliveryFee(editing!) : hasStoreDelivery ? feeMode === 'manual' ? draft.deliveryFeeOverride?.amount : usableQuote?.customerDeliveryFee : 0;
+  const legacyDeliveryFee = retainSavedPricing ? savedManualDeliveryFee(editing!) : hasStoreDelivery ? feeMode === 'manual' ? draft.deliveryFeeOverride?.amount : usableQuote?.customerDeliveryFee : 0;
+  const tripPricing = import.meta.env.DEV && import.meta.env.VITE_USE_FIREBASE_EMULATORS==='true' && import.meta.env.VITE_POS_TRIP_CHARGES_DEV==='true' && (!editing || (editing.deliveryPricingSnapshot as unknown as {version?:number})?.version===2);
+  const [tripRows,setTripRows]=useState<Array<{tripId:string;binding:string;date:string;time:string;address:string}>>([]);
+  const [tripError,setTripError]=useState('');
+  useEffect(()=>{if(!tripPricing)return;let cancelled=false;setTripError('Reviewing delivery trips…');
+    void draftDeliveryTrips(draft.lines,products).then(rows=>{if(cancelled)return;setTripRows(rows);setDraft(current=>({...current,tripCharges:retainBoundCharges(rows,current.tripCharges)}));setTripError('');}).catch(e=>{if(!cancelled){setTripRows([]);setTripError(e.message);}});return()=>{cancelled=true;};
+  },[tripPricing,JSON.stringify(draft.lines),products]);
+  const deliveryFee=tripPricing?draftChargeTotal(draft.tripCharges||[]):legacyDeliveryFee;
   const addressError = manualDeliveryAddressError(draft.lines);
   const quoteDelivery = async () => {
     if (addressError) { setError(addressError); return; }
@@ -171,7 +183,7 @@ export default function ManualPosOrders({
     return ()=>clearInterval(timer);
   },[deliveryQuote]);
   useEffect(()=>{
-    if (addressError || retainSavedPricing || !open || !hasStoreDelivery || feeMode!=='estimate' || quoting || usableQuote || attemptedQuoteKey.current===deliveryKey || !draft.customerName.trim() || preview.totalMinor===null || !draft.lines.every(line=>line.date && line.time && (line.deliveryArrangement!=='store' || line.destination?.placeId))) return;
+    if (tripPricing || addressError || retainSavedPricing || !open || !hasStoreDelivery || feeMode!=='estimate' || quoting || usableQuote || attemptedQuoteKey.current===deliveryKey || !draft.customerName.trim() || preview.totalMinor===null || !draft.lines.every(line=>line.date && line.time && (line.deliveryArrangement!=='store' || line.destination?.placeId))) return;
     const timer=setTimeout(()=>void quoteDelivery(),600);
     return ()=>clearTimeout(timer);
   },[deliveryKey,open,hasStoreDelivery,feeMode,quoting,retainSavedPricing]);
@@ -304,6 +316,8 @@ export default function ManualPosOrders({
     setError("");
     try {
       const input = { ...draft, source: normalizeManualOrderSource(draft.source) }; delete input.deliveryFeeOverride;
+      if(tripPricing && (tripError || deliveryFee===undefined || (draft.importedDeliveryFees?.length && !draft.importedFeesReviewed)))throw new Error(tripError||'Resolve and review all imported delivery charges.');
+      if(tripPricing){delete input.deliveryFeeOverride;}
       if (!retainSavedPricing && addressError) throw new Error(addressError);
       if (!retainSavedPricing && !promotionState.ready) throw new Error(promotionState.error || 'Wait for promotion pricing to load.');
       if (!retainSavedPricing && discountPreview.error) throw new Error(discountPreview.error);
@@ -314,8 +328,8 @@ export default function ManualPosOrders({
         ...(appliedCode?{promotionCode:appliedCode.code,promotionCodeExpected:{configRevision:appliedCode.configRevision,eligibleSubtotalMinor:appliedCode.eligibleSubtotalMinor,discountMinor:appliedCode.discountMinor}}:{}),
         ...(draft.manualDiscount ? {expectedDiscountMinor:discountPreview.manualAmountMinor} : {}),
         ...(editing?.weeklyDayPos ? {weeklyDayPos:true,expectedSubtotalMinor:preview.totalMinor} : {}),
-        ...(hasStoreDelivery && feeMode === "manual" ? { deliveryFeeOverride: draft.deliveryFeeOverride } : {}),
-        ...(hasStoreDelivery && feeMode === "estimate" && !retainSavedPricing ? { posDeliveryQuoteId: usableQuote?.id } : {}),
+        ...(!tripPricing && hasStoreDelivery && feeMode === "manual" ? { deliveryFeeOverride: draft.deliveryFeeOverride } : {}),
+        ...(!tripPricing && hasStoreDelivery && feeMode === "estimate" && !retainSavedPricing ? { posDeliveryQuoteId: usableQuote?.id } : {}),
         workspaceId,
         storeId,
         slug,
@@ -544,7 +558,7 @@ export default function ManualPosOrders({
             </h2>
             {refined && <button type="button" disabled={busy} className="manual-secondary" onClick={()=>setOpen(false)}>Back to orders</button>}
             <span className="manual-badge">Pending Payment</span>
-            <PasteOrderButton workspaceId={workspaceId} storeId={storeId} slug={slug} products={posProducts} sets={sets} disabled={busy} onApply={pasted=>{setDraft(pasted);setFeeMode(pasted.deliveryFeeOverride?'manual':'estimate');setDeliveryQuote(null);}} />
+            <PasteOrderButton tripPricing={tripPricing} workspaceId={workspaceId} storeId={storeId} slug={slug} products={posProducts} sets={sets} disabled={busy} onApply={pasted=>{setDraft({...pasted,importedFeesReviewed:false});setFeeMode(pasted.deliveryFeeOverride?'manual':'estimate');setDeliveryQuote(null);}} />
             </div><details className="manual-order-guidance"><summary>Order guidance</summary><p className="manual-muted">
               Save as Pending Payment. Confirm only after payment is actually
               received. {posFullAccess ? "Owner and Manager can record any fulfilment date and time, including special school deliveries outside Delivery Hours and past orders. Record the agreed arrangement in remarks." : "Preorders start tomorrow; immediate Walk-in stays available under Add Order."} Choose store delivery for a quote or use customer-arranged delivery.
@@ -1161,7 +1175,18 @@ export default function ManualPosOrders({
                 </div>
               ))}
               </details>}
-              {hasStoreDelivery && <fieldset className="manual-section">
+              {tripPricing && <fieldset className="manual-section"><legend>Customer delivery charges</legend>
+                {tripError&&<p role="alert">{tripError}</p>}
+                {!!draft.importedDeliveryFees?.length&&<p>Imported fees are retained for review. Extracted fees: {JSON.stringify(draft.importedDeliveryFees)}. Assign each fee to the correct trip below; an order-level fee must not be multiplied across days.</p>}
+                {!!draft.importedDeliveryFees?.length&&<label><input type="checkbox" checked={!!draft.importedFeesReviewed} onChange={e=>setDraft(d=>({...d,importedFeesReviewed:e.target.checked}))}/>I reviewed the imported delivery fees and their allocation or correction.</label>}
+                {hasStoreDelivery&&<button type="button" disabled={busy||quoting||!posFullAccess||!!addressError} onClick={()=>void quoteDelivery()}>Refresh Store delivery estimate</button>}
+                {tripRows.map(trip=><label key={trip.tripId}>{trip.date} · {trip.time} · {trip.address}
+                  <input aria-label={`Customer charge ${trip.date} ${trip.time} ${trip.address}`} disabled={busy||!posFullAccess} type="number" min="0" step="0.01" value={draft.tripCharges?.find(c=>c.binding===trip.binding)?.amountMinor===undefined?'':draft.tripCharges!.find(c=>c.binding===trip.binding)!.amountMinor!/100} onChange={e=>{try{const c=manualDraftCharge(trip,e.target.value);setDraft(d=>({...d,importedFeesReviewed:false,tripCharges:(d.tripCharges||[]).map(old=>old.tripId===trip.tripId?c:old)}));}catch(error){setDraft(d=>({...d,importedFeesReviewed:false,tripCharges:(d.tripCharges||[]).map(c=>c.tripId===trip.tripId?{tripId:trip.tripId,binding:trip.binding,source:'unset'}:c)}));setError((error as Error).message);}}}/>
+                  <button type="button" disabled={busy||!posFullAccess} onClick={()=>{const selected=draft.tripCharges?.find(c=>c.binding===trip.binding);if(selected?.amountMinor===undefined)return;setDraft(d=>({...d,importedFeesReviewed:false,tripCharges:tripRows.map(t=>manualDraftCharge(t,String(selected.amountMinor!/100)))}));}}>Apply customer amount to all days</button>
+                  {usableQuote?.days.find(d=>d.tripId===trip.tripId)&&<button type="button" disabled={busy||!posFullAccess} onClick={()=>{const estimate=usableQuote!.days.find(d=>d.tripId===trip.tripId)!;setDraft(d=>({...d,importedFeesReviewed:false,tripCharges:(d.tripCharges||[]).map(c=>c.tripId===trip.tripId?{tripId:trip.tripId,binding:trip.binding,source:'quoted',amountMinor:Math.round(estimate.customerDeliveryFee*100),quoteSnapshotId:usableQuote!.id}:c)}));}}>Use trip estimate {displayMoney(Math.round(usableQuote.days.find(d=>d.tripId===trip.tripId)!.customerDeliveryFee*100))}</button>}
+                </label>)}
+              </fieldset>}
+              {!tripPricing && hasStoreDelivery && <fieldset className="manual-section">
                 <legend>Delivery fee</legend>
                 <label>Fee source<select value={feeMode} disabled={busy || quoting} onChange={e => setFeeMode(e.target.value as 'estimate' | 'manual')}>
                   <option value="estimate">Lalamove estimate</option>{posFullAccess && <option value="manual">Agreed / manual fee</option>}
@@ -1206,7 +1231,7 @@ export default function ManualPosOrders({
             <div className="manual-actions">
               <button
                 disabled={
-                  busy || (!retainSavedPricing && Boolean(addressError)) || (Boolean(draft.promotionCode?.trim()) && !appliedCode) || (!retainSavedPricing && (!promotionState.ready || Boolean(discountPreview.error))) ||
+                  busy || (tripPricing && (Boolean(tripError)||deliveryFee===undefined||Boolean(draft.importedDeliveryFees?.length&&!draft.importedFeesReviewed))) || (!retainSavedPricing && Boolean(addressError)) || (Boolean(draft.promotionCode?.trim()) && !appliedCode) || (!retainSavedPricing && (!promotionState.ready || Boolean(discountPreview.error))) ||
                   !slug ||
                   !draft.lines.length ||
                   !draft.customerName.trim() ||

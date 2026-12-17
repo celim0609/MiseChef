@@ -33,3 +33,7 @@ test('bare AI times retain original English, Chinese and Malay deadline qualifie
  const ambiguous=validatePastePreview({lines:[row('Chicken Rice','Chicken Rice',{deadline:'09:30'})]},catalog,'Chicken Rice Before 9:30 AM; another destination sebelum 9:30 pagi');
  assert.equal(ambiguous.lines[0].notes,'Deadline (review): 09:30');assert.match(ambiguous.lines[0].issues.join(' '),/ambiguous deadline/);
 });
+test('extraction preserves fee evidence including explicit zero and unclassified delivery arrangements',()=>{
+ const result=validatePastePreview({deliveryFee:5,lines:[row('Chicken Rice','Chicken Rice',{method:'delivery',deliveryFee:0,address:'School A'}),row('Chicken Rice','Chicken Rice',{method:'store_delivery',deliveryFee:3,address:'School B',date:'2026-12-18'})]},catalog,'Chicken Rice');
+ assert.equal(result.deliveryFee,5);assert.equal(result.lines[0].deliveryFee,0);assert.equal(result.lines[0].method,'delivery');assert.equal(result.lines[1].deliveryFee,3);assert.equal(result.lines[1].method,'store_delivery');assert.equal(result.lines[1].address,'School B');assert.equal(result.lines[1].date,'2026-12-18');
+});

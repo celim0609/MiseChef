@@ -1,3 +1,4 @@
+import {assertAcceptedTripPricing} from './posTripCharges.js';
 import { assertCurlecEnvironment } from './curlecEnvironment.js';
 import { isHistoricalCurlecWeeklyPayment, hasHistoricalCurlecProof, resolveHistoricalCurlecAttempt, verifyHistoricalCurlecPayment, auditHistoricalCurlecCapture } from './curlecAttemptSafety.js';
 import { weeklyPosCurlecReference } from './paymentProviders/curlecPaymentLink.js';
@@ -330,6 +331,12 @@ export const reconcileStorePayment = async ({ db, payment }) => {
     const order = orderSnapshot.data();
     if (isHistoricalCurlecWeeklyPayment(order, payment) || hasHistoricalCurlecProof(payment))
       return auditHistoricalCurlecCapture({ db, transaction, order, payment });
+    assertAcceptedTripPricing(order);
+    if(order.deliveryPricingSnapshot?.version===2 && payment.status===PAYMENT_STATUS.paid && order.payment?.provider!=='manual_pos'){
+      const link=order.weeklyPosLink;
+      const attempt=link ? (await transaction.get(db.collection('storeCheckoutAttempts').doc(link.attemptId))).data() : null;
+      if(!attempt||attempt.orderId!==orderId||attempt.revision!==order.manualOrder?.revision||attempt.amountMinor!==order.payment?.amountMinor||attempt.providerPaymentId!==payment.providerPaymentId)throw new Error('Payment does not match the accepted trip pricing revision.');
+    }
     assertCurlecEnvironment(order, payment.curlecEnvironment);
     if (readString(order.payment?.providerPaymentId) !== readString(payment.providerPaymentId)) {
       throw new Error('Payment does not match this MiseChef order.');

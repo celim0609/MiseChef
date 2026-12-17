@@ -1,4 +1,4 @@
-import {resolveTripCharges,assertAcceptedTripPricing} from './posTripCharges.js';
+import {resolveTripCharges,assertAcceptedTripPricing,tripChargeBinding} from './posTripCharges.js';
 import { normalizePromotionCode } from './promotionCodePricing.js';
 import { pricePromotionCodeForCallable as pricePromotionCode } from './storePromotionCodes.js';
 import {readCheckoutCode,writeCodeReservation,prepareCodeTransition,assertPromotionCodeExpected} from './storePromotionCodes.js';
@@ -375,6 +375,7 @@ export async function saveManualPosOrder({
     if (previous?.manualDiscountSnapshot && !transactionPosFullAccess) throw new HttpsError('permission-denied','Only Owner or Manager can edit a discounted order.');
     if (previous && input.expectedRevision !== previous.manualOrder.revision)
       fail("This order changed. Reload before editing.");
+    if (previous) assertAcceptedTripPricing(previous);
     // A metadata-only pending edit retains the server's saved cart, price,
     // promotions and delivery snapshot. Quote expiry/catalog drift cannot reprice it.
     if (previous && !input.posDeliveryQuoteId
@@ -417,9 +418,17 @@ export async function saveManualPosOrder({
     const deliveryInput = manualDeliveryInput(input, checkout.products);
     let delivery;
     if(input.tripCharges !== undefined){
+      if(input.importedDeliveryFees!==undefined && (!Array.isArray(input.importedDeliveryFees)||input.importedDeliveryFees.length>51||input.importedDeliveryFees.length&&input.importedFeesReviewed!==true))fail('Review imported delivery fees before checkout.');
       if(input.deliveryFeeOverride || input.posDeliveryQuoteId)fail('Choose one delivery pricing format.');
       if(previous && previous.deliveryPricingSnapshot?.version!==2)fail('Legacy delivery pricing cannot be silently converted.');
-      const snapshot=resolveTripCharges({store:checkout.store,fulfilments:built.fulfilments,charges:input.tripCharges,uid,fullAccess:transactionPosFullAccess,expectedRevision:input.expectedRevision ?? 0,currentRevision:previous?.manualOrder.revision || 0,now});
+      const verifiedQuotes=new Map();
+      for(const charge of input.tripCharges||[]){if(charge.source!=='quoted')continue;
+        const resolved=await resolvePosDeliveryCharge({db,transaction:tx,input:{...deliveryInput,posDeliveryQuoteId:charge.quoteSnapshotId},checkout,built,uid,fullAccess:transactionPosFullAccess,now:new Date(Math.max(now.getTime(),Date.now()))});
+        const day=resolved.snapshot.days?.find(d=>d.tripId===charge.tripId),canonical=built.fulfilments.find(d=>d.tripId===charge.tripId);
+        if(!day||!canonical)fail('Quotation does not cover this delivery trip.');
+        verifiedQuotes.set(charge.quoteSnapshotId+':'+charge.tripId,{uid,tripId:charge.tripId,binding:tripChargeBinding(canonical).binding,customerChargeMinor:Math.round(day.customerDeliveryFee*100),expiresAt:resolved.snapshot.expiresAt,providerDeliveryFee:day.providerDeliveryFee,collectedBufferMinor:day.collectedBufferMinor,maximumExtraCostMinor:day.maximumExtraCostMinor,environment:resolved.snapshot.environment,destination:day.destination});
+      }
+      const snapshot=resolveTripCharges({store:checkout.store,fulfilments:built.fulfilments,charges:input.tripCharges,uid,fullAccess:transactionPosFullAccess,expectedRevision:input.expectedRevision ?? 0,currentRevision:previous?.manualOrder.revision || 0,now,verifiedQuotes});
       snapshot.revision=(previous?.manualOrder.revision || 0)+1;
       delivery={fee:snapshot.totalMinor/100,snapshot};
     }else{
@@ -428,6 +437,7 @@ export async function saveManualPosOrder({
     }
     const grandTotal = money(discountPricing.discountedMerchandiseTotal + delivery.fee);
     if (!Number.isSafeInteger(Math.round(grandTotal * 100)) || grandTotal > 1000000) fail('Order amount is unsafe.');
+    if(delivery.snapshot?.version===2)built.fulfilments=built.fulfilments.map(day=>{const accepted=delivery.snapshot.days.find(d=>d.tripId===day.tripId);return accepted?.source==='quoted'&&accepted.destination?{...day,destination:{formattedAddress:accepted.destination.address,latitude:accepted.destination.latitude,longitude:accepted.destination.longitude}}:day;});
     if (delivery.snapshot && delivery.snapshot.version !== 2) built.fulfilments = built.fulfilments.map(day => {
       if (day.method !== 'delivery' || day.deliveryArrangement !== 'store') return day;
       const quoted = delivery.snapshot.days?.find(entry => entry.tripId === day.tripId);
@@ -486,7 +496,7 @@ export async function saveManualPosOrder({
           phone: built.phone,
           notes: built.notes,
           lines: input.lines,
-          ...(input.tripCharges !== undefined ? {tripCharges:input.tripCharges} : {}),
+          ...(input.tripCharges !== undefined ? {tripCharges:input.tripCharges,...(input.importedDeliveryFees ? {importedDeliveryFees:input.importedDeliveryFees,importedFeesReviewed:input.importedFeesReviewed===true} : {})} : {}),
           ...(input.promotionCode ? {promotionCode:normalizePromotionCode(input.promotionCode)} : {}),
           ...(input.manualDiscount ? {manualDiscount:input.manualDiscount} : {}),
           ...(input.deliveryFeeOverride ? { deliveryFeeOverride: input.deliveryFeeOverride } : {}),
