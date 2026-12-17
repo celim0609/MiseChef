@@ -12,7 +12,8 @@ const ordered = value => Array.isArray(value) ? value.map(ordered)
 export const manualOrderPricingKey = draft => JSON.stringify(ordered({ lines: draft.lines,
   promotionCode: draft.promotionCode || null, manualDiscount: draft.manualDiscount ?? null, deliveryFeeOverride: draft.deliveryFeeOverride ?? null }));
 export const savedManualDeliveryFee = order => {
-  const fee = order.totals?.deliveryFee ?? order.deliveryPricingSnapshot?.customerDeliveryFee ?? order.posDeliveryPricing?.customerDeliveryFee;
+  const snapshot = order.deliveryPricingSnapshot || order.posDeliveryPricing;
+  const fee = order.totals?.deliveryFee ?? (snapshot?.version === 2 && Number.isSafeInteger(snapshot.totalMinor) && snapshot.totalMinor >= 0 ? snapshot.totalMinor / 100 : snapshot?.customerDeliveryFee);
   return typeof fee === 'number' && Number.isFinite(fee) && fee >= 0 ? fee : undefined;
 };
 
