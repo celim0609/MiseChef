@@ -1,0 +1,142 @@
+{
+  "baseline": "028355c0c83c3c6dfd7071e6a1e9db767f7e5563",
+  "environment": "Actual ManualPosOrders component with synthetic local fake services; not authenticated Beta",
+  "desktop": {
+    "cartWidth": 966.7890625,
+    "checkout": {
+      "bottom": 1000,
+      "height": 78.7421875,
+      "left": 28,
+      "right": 1397,
+      "top": 921.2578125,
+      "width": 1369,
+      "x": 28,
+      "y": 921.2578125
+    },
+    "clientWidth": 1425,
+    "customerWidth": 382.2109375,
+    "fees": [
+      {
+        "label": "Customer charge 2026-12-14 12:00 Synthetic School A · Office, ground floor",
+        "value": "0"
+      },
+      {
+        "label": "Customer charge 2026-12-15 12:00 Synthetic School A · Office, ground floor",
+        "value": "5"
+      },
+      {
+        "label": "Customer charge 2026-12-16 12:00 Synthetic School A · Office, ground floor",
+        "value": "5"
+      },
+      {
+        "label": "Customer charge 2026-12-17 12:00 Synthetic School A · Office, ground floor",
+        "value": "5"
+      },
+      {
+        "label": "Customer charge 2026-12-17 18:00 Synthetic School B · Reception",
+        "value": "8"
+      },
+      {
+        "label": "Customer charge 2026-12-18 12:00 Synthetic School A · Office, ground floor",
+        "value": "5"
+      }
+    ],
+    "nestedScrollers": [],
+    "promotionsCollapsed": true,
+    "scrollWidth": 1425,
+    "total": "Grand totalRM 99.10",
+    "viewport": {
+      "height": 1000,
+      "width": 1440
+    }
+  },
+  "mobile": {
+    "checkout": {
+      "bottom": 844,
+      "height": 73.6875,
+      "left": 18,
+      "right": 357,
+      "top": 770.3125,
+      "width": 339,
+      "x": 18,
+      "y": 770.3125
+    },
+    "clientWidth": 375,
+    "dayTop": 79.8671875,
+    "nestedScrollers": [],
+    "scrollWidth": 375,
+    "total": "Grand totalRM 99.10",
+    "viewport": {
+      "height": 844,
+      "width": 390
+    }
+  },
+  "narrowMobile": {
+    "checkout": {
+      "bottom": 760,
+      "height": 96.4921875,
+      "left": 18,
+      "right": 287,
+      "top": 663.5078125,
+      "width": 269,
+      "x": 18,
+      "y": 663.5078125
+    },
+    "clientWidth": 305,
+    "nestedScrollers": [],
+    "scrollWidth": 305,
+    "viewport": {
+      "height": 760,
+      "width": 320
+    }
+  },
+  "busySave": {
+    "allControlsDisabled": true,
+    "controlCount": 12,
+    "fieldsetDisabled": true
+  },
+  "checks": [
+    {
+      "check": "Unresolved fee",
+      "result": "Pending save disabled; total requests completion"
+    },
+    {
+      "check": "Apply fee to all days",
+      "result": "Six trips at RM5; RM77 merchandise + RM30 delivery = RM107"
+    },
+    {
+      "check": "Explicit zero and different trip fee",
+      "result": "Fees [0,5,5,5,8,5]; RM28 delivery + RM77 merchandise = RM105"
+    },
+    {
+      "check": "Regular meal modifier",
+      "result": "RM1 modifier × quantity 2 adds RM2; reset restores RM105"
+    },
+    {
+      "check": "Wednesday meal add-on",
+      "result": "RM2 add-on raises merchandise to RM79; accepted delivery remains RM28"
+    },
+    {
+      "check": "10% manual discount",
+      "result": "RM7.90 merchandise discount; final RM99.10, delivery remains RM28"
+    },
+    {
+      "check": "Jump to fulfilment editor",
+      "result": "Native fragment expands the existing item settings; no extra confirmation"
+    },
+    {
+      "check": "Paste Order",
+      "result": "Ambiguous delivery requires selection; RM5 order fee and explicit RM0 trip extraction retained; review and one RM5 allocation yield RM17"
+    },
+    {
+      "check": "Pending save",
+      "result": "Synthetic saved view: RM79 merchandise, RM7.90 discount, RM28 delivery, RM99.10 final; payment remains pending"
+    }
+  ],
+  "screenshots": [
+    "desktop-cart.jpg",
+    "mobile-delivery.jpg"
+  ],
+  "liveProviderOperations": 0,
+  "livePaymentOperations": 0
+}

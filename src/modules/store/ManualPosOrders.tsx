@@ -1,3 +1,4 @@
+import {manualDisplayDays} from './manualPosLayoutModel';
 import {draftDeliveryTrips,retainBoundCharges,manualDraftCharge,draftChargeTotal} from '../../../functions/posTripChargeDraft.js';
 import PosPromotionCodeControl,{usePosPromotionCode} from './PosPromotionCodeControl';
 import OrderManagementActions from './OrderManagementActions';
@@ -130,6 +131,7 @@ export default function ManualPosOrders({
   const posProducts = posFullAccess ? products.map((product) => ({ ...product, available: true, healthyLunchBlockedDates: [] })) : products;
   const preview = previewManualLines(draft.lines, posProducts, sets, groups, posFullAccess);
 
+  const dailyDays=manualDisplayDays(draft.lines,posProducts,preview);
   const money = (minor: number) => `${currency} ${(minor / 100).toFixed(2)}`;
   const [slug, setSlug] = useState("");
   const promotionState=usePosPromotions(workspaceId,storeId,slug,open);
@@ -638,7 +640,7 @@ export default function ManualPosOrders({
 
                 <label>Fulfilment<select value={defaultMethod} onChange={e=>{setDefaultMethod(e.target.value);updateMain({method:e.target.value==='pickup'?'pickup':'delivery',deliveryArrangement:e.target.value==='store_delivery'?'store':'customer'});}}><option value="pickup">Pickup</option><option value="store_delivery">Store delivery</option><option value="delivery">Customer-arranged delivery</option></select></label>
                 {posFullAccess&&<button className="manual-secondary manual-immediate" type="button" onClick={()=>{const date=toMalaysiaDateKey(),time=new Date(Date.now()+28800000).toISOString().slice(11,16);setDefaultDate(date);setDefaultTime(time);setDefaultMethod('pickup');updateMain({date,time,method:'pickup'});}}>Immediate pickup</button>}
-                {defaultMethod!=='pickup'&&<PosAddressPicker label="Main delivery address" disabled={busy} value={defaultDestination} onChange={destination=>{setDefaultDestination(destination);updateMain({destination,deliveryAddress:destination.formattedAddress});}}/>}
+                {defaultMethod!=='pickup'&&<PosAddressPicker compact label="Main delivery address" disabled={busy} value={defaultDestination} onChange={destination=>{setDefaultDestination(destination);updateMain({destination,deliveryAddress:destination.formattedAddress});}}/>}
               </div>
             </fieldset>
             <section className="manual-section manual-product-selection">
@@ -746,32 +748,10 @@ export default function ManualPosOrders({
                 posProducts.find(
                   (p) => p.id === line.selection?.healthyLunchPlanId,
                 ) || product;
-              const mealDays =
-                plan?.productType === "weekly_meal_plan"
-                  ? line.selection?.healthyLunchDate
-                    ? [
-                        {
-                          date: line.date,
-                          meal: resolveHealthyLunchDay(
-                            plan,
-                            posProducts,
-                            line.date,
-                          ),
-                        },
-                      ]
-                    : getWeeklyDates(line.date).map((date, index) => ({
-                        date,
-                        meal: resolvePlanMeal(
-                          plan,
-                          posProducts,
-                          line.date,
-                          WEEKLY_DAYS[index],
-                        ),
-                      }))
-                  : [];
               return (
                 <fieldset
                   key={i}
+                  id={`manual-item-${i}`}
                   disabled={busy}
                   className={`manual-section manual-fields manual-cart-line${line.custom ? ' manual-cart-custom' : ''}`}
                 >
@@ -849,7 +829,7 @@ export default function ManualPosOrders({
                       }
                     />
                   </label>
-                  <details className="manual-item-settings" open={plan?.productType==='weekly_meal_plan' || !line.inheritSchedule ? true : undefined}><summary>Fulfilment &amp; item notes</summary><div className="manual-item-settings-grid">
+                  <details className="manual-item-settings" open={preview.rows[i].error ? true : undefined}><summary>Fulfilment &amp; item notes</summary><div className="manual-item-settings-grid" id={`manual-item-options-${i}`}>
                   {plan?.productType!=="weekly_meal_plan"&&<label><input type="checkbox" checked={!line.inheritSchedule} onChange={e=>update(i,e.target.checked?{inheritSchedule:false}:{...mainDefaults,inheritSchedule:true})}/> Override main fulfilment for this item</label>}
                   {line.method==='delivery' && <label><input type="checkbox" checked={Boolean(line.deliverySession)} onChange={e=>update(i,{deliverySession:e.target.checked?`session_${line.time.replace(':','')}`:undefined,inheritSchedule:e.target.checked?false:line.inheritSchedule})}/> Customer requested a separate delivery session</label>}
                   {line.method==='delivery' && line.deliverySession && <label>Session name (use the same name for meals delivered together)<input className={input} value={line.deliverySession} maxLength={80} pattern="[a-zA-Z0-9_-]+" onChange={e=>update(i,{deliverySession:e.target.value})}/></label>}
@@ -952,7 +932,7 @@ export default function ManualPosOrders({
                     </select>
                   </label>
                   {line.method === "delivery" && !line.inheritSchedule && (
-                    <PosAddressPicker label={`Delivery address ${i + 1}`} disabled={busy} value={line.destination || { formattedAddress: line.deliveryAddress, latitude: '', longitude: '' }} onChange={destination => update(i, { destination, deliveryAddress: destination.formattedAddress, inheritCommonDelivery:false })} />
+                    <PosAddressPicker compact label={`Delivery address ${i + 1}`} disabled={busy} value={line.destination || { formattedAddress: line.deliveryAddress, latitude: '', longitude: '' }} onChange={destination => update(i, { destination, deliveryAddress: destination.formattedAddress, inheritCommonDelivery:false })} />
                   )}
                   <label>
                     Item notes{" "}
@@ -964,61 +944,47 @@ export default function ManualPosOrders({
                     />
                   </label>
                   </div></details>
-                  {product?.optionGroupIds?.map((id) => {
-                    const g = groups.find((g) => g.id === id);
-                    return (
-                      g && (
-                        <label key={id}>
-                          {g.name}
-                          {g.required ? " (required)" : ""}
-                          <select
-                            multiple={g.selectionType === "multiple"}
-                            className={input}
-                            value={
-                              g.selectionType === "multiple"
-                                ? (line.selection?.selectedOptions || [])
-                                    .filter((o) => o.groupId === id)
-                                    .map((o) => o.optionId)
-                                : (line.selection?.selectedOptions || []).find(
-                                    (o) => o.groupId === id,
-                                  )?.optionId || ""
-                            }
-                            onChange={(e) =>
-                              update(i, {
-                                selection: {
-                                  ...line.selection,
-                                  selectedOptions: [
-                                    ...(
-                                      line.selection?.selectedOptions || []
-                                    ).filter((o) => o.groupId !== id),
-                                    ...(
-                                      Array.from(
-                                        e.currentTarget.selectedOptions,
-                                      ) as HTMLOptionElement[]
-                                    )
-                                      .filter((o) => o.value)
-                                      .map((o) => ({
-                                        groupId: id,
-                                        optionId: o.value,
-                                      })),
-                                  ],
-                                },
-                              })
-                            }
-                          >
-                            <option value="">Choose…</option>
-                            {g.options
-                              .filter((o) => o.available)
-                              .map((o) => (
-                                <option key={o.id} value={o.id}>
-                                  {o.name}
-                                </option>
-                              ))}
-                          </select>
-                        </label>
-                      )
-                    );
-                  })}
+                  {(discountPreview.automaticPricing.promotionSnapshot.lineAdjustments[i]?.discountAmount || 0)>0 && <p className="text-sm font-bold">Automatic promotional subtotal: {displayMoney(Math.round(discountPreview.automaticPricing.promotionSnapshot.lineAdjustments[i].finalLineTotal*100))} · saving {displayMoney(Math.round(discountPreview.automaticPricing.promotionSnapshot.lineAdjustments[i].discountAmount*100))}{draft.manualDiscount?.application==='replace'?' (replaced by manual discount)':''}</p>}
+                  {preview.rows[i].error && (
+                    <p role="alert">{preview.rows[i].error}</p>
+                  )}
+                  <button
+                    className="manual-secondary"
+                    onClick={() =>
+                      setDraft({
+                        ...draft,
+                        lines: draft.lines.filter((_, index) => index !== i),
+                      })
+                    }
+                  >
+                    Remove item
+                  </button>
+                </fieldset>
+              );
+            })}
+            </div>
+            <section
+              className="manual-summary"
+              aria-label="Daily order summary"
+            >
+              {tripPricing && (Boolean(tripError)||Boolean(draft.importedDeliveryFees?.length)||hasStoreDelivery) && <fieldset className="manual-section manual-fee-review"><legend>Delivery fee review</legend>
+                {tripError&&<p role="alert">{tripError}</p>}
+                {!!draft.importedDeliveryFees?.length&&<details className="manual-imported-fees" open={!draft.importedFeesReviewed}><summary>Imported delivery fees · review allocation</summary><ul>{draft.importedDeliveryFees.map((fee,index)=>{const value=(fee&&typeof fee==='object'?fee:{}) as {amount?:number;scope?:string;date?:string;time?:string;address?:string};return <li key={index}>{value.scope==='order'?'Order fee':'Trip fee'}: {typeof value.amount==='number'&&Number.isFinite(value.amount)?displayMoney(Math.round(value.amount*100)):'Check original fee'}{value.date?` · ${value.date}`:''}{value.time?` · ${value.time}`:''}{value.address?` · ${value.address}`:''}</li>;})}</ul><p>Assign or correct the fees below. Count an order-level fee once.</p></details>}
+                {!!draft.importedDeliveryFees?.length&&<label><input type="checkbox" checked={!!draft.importedFeesReviewed} onChange={e=>setDraft(d=>({...d,importedFeesReviewed:e.target.checked}))}/>I reviewed the imported delivery fees and their allocation or correction.</label>}
+                {hasStoreDelivery&&<button type="button" disabled={busy||quoting||!posFullAccess||!!addressError} className="manual-secondary" onClick={()=>void quoteDelivery()}>Refresh Store delivery estimate</button>}
+              </fieldset>}
+              {dailyDays.length>0 && <section className="manual-daily-fulfilments" aria-label="Daily meals and delivery"><h3>Daily meals &amp; delivery</h3><fieldset className="manual-daily-fields" disabled={busy}>
+              {dailyDays.map((day) => (
+                <section className="manual-day" key={day.date} aria-label={`Meals and delivery ${day.date}`}>
+                  <header className="manual-day-heading"><strong>{new Date(day.date+'T12:00:00+08:00').toLocaleDateString('en-MY',{weekday:'short',day:'numeric',month:'short',timeZone:'Asia/Kuala_Lumpur'})}</strong><span>{day.entries.some(e=>e.amountMinor===null)?'Incomplete':displayMoney(day.totalMinor)} · meals</span></header>
+                  {day.entries.map((entry) => {
+                    const i=entry.index,line=draft.lines[i];
+                    const product=posProducts.find(p=>p.id===line.selection?.productId),set=sets.find(s=>s.id===line.selection?.setId);
+                    const plan=posProducts.find(p=>p.id===(line.selection?.healthyLunchPlanId||line.selection?.productId));
+                    const meal=plan?.productType==='weekly_meal_plan'?(entry.package?resolvePlanMeal(plan,posProducts,line.date,WEEKLY_DAYS[getWeeklyDates(line.date).indexOf(day.date)]):resolveHealthyLunchDay(plan,posProducts,day.date)):undefined;
+                    const mealDays=meal?[{date:day.date,meal}]:[];
+                    return <details className="manual-day-meal" key={entry.index} open={preview.rows[i].error?true:undefined}>
+                      <summary><span><b>{entry.quantity} × {meal?.name||entry.name}</b><small>{entry.time} · {entry.method==='pickup'?'Pickup':line.deliveryArrangement==='store'?'Store delivery':'Customer-arranged'}{entry.package?' · 5-Day Plan':''}</small></span><strong>{entry.amountMinor===null?'Incomplete':displayMoney(entry.amountMinor)}</strong><span className="manual-options-hint">Options</span></summary>
                   {mealDays.map(({ date, meal }) => (
                     <div key={date} className="w-full">
                       <b>
@@ -1089,6 +1055,61 @@ export default function ManualPosOrders({
                       ))}
                     </div>
                   ))}
+                  {product?.optionGroupIds?.map((id) => {
+                    const g = groups.find((g) => g.id === id);
+                    return (
+                      g && (
+                        <label key={id}>
+                          {g.name}
+                          {g.required ? " (required)" : ""}
+                          <select
+                            multiple={g.selectionType === "multiple"}
+                            className={input}
+                            value={
+                              g.selectionType === "multiple"
+                                ? (line.selection?.selectedOptions || [])
+                                    .filter((o) => o.groupId === id)
+                                    .map((o) => o.optionId)
+                                : (line.selection?.selectedOptions || []).find(
+                                    (o) => o.groupId === id,
+                                  )?.optionId || ""
+                            }
+                            onChange={(e) =>
+                              update(i, {
+                                selection: {
+                                  ...line.selection,
+                                  selectedOptions: [
+                                    ...(
+                                      line.selection?.selectedOptions || []
+                                    ).filter((o) => o.groupId !== id),
+                                    ...(
+                                      Array.from(
+                                        e.currentTarget.selectedOptions,
+                                      ) as HTMLOptionElement[]
+                                    )
+                                      .filter((o) => o.value)
+                                      .map((o) => ({
+                                        groupId: id,
+                                        optionId: o.value,
+                                      })),
+                                  ],
+                                },
+                              })
+                            }
+                          >
+                            <option value="">Choose…</option>
+                            {g.options
+                              .filter((o) => o.available)
+                              .map((o) => (
+                                <option key={o.id} value={o.id}>
+                                  {o.name}
+                                </option>
+                              ))}
+                          </select>
+                        </label>
+                      )
+                    );
+                  })}
                   {set?.groups.map((g) => (
                     <label key={g.id}>
                       {g.name}
@@ -1121,71 +1142,18 @@ export default function ManualPosOrders({
                       </select>
                     </label>
                   ))}
-                  {(discountPreview.automaticPricing.promotionSnapshot.lineAdjustments[i]?.discountAmount || 0)>0 && <p className="text-sm font-bold">Automatic promotional subtotal: {displayMoney(Math.round(discountPreview.automaticPricing.promotionSnapshot.lineAdjustments[i].finalLineTotal*100))} · saving {displayMoney(Math.round(discountPreview.automaticPricing.promotionSnapshot.lineAdjustments[i].discountAmount*100))}{draft.manualDiscount?.application==='replace'?' (replaced by manual discount)':''}</p>}
-                  {preview.rows[i].error && (
-                    <p role="alert">{preview.rows[i].error}</p>
-                  )}
-                  <button
-                    className="manual-secondary"
-                    onClick={() =>
-                      setDraft({
-                        ...draft,
-                        lines: draft.lines.filter((_, index) => index !== i),
-                      })
-                    }
-                  >
-                    Remove item
-                  </button>
-                </fieldset>
-              );
-            })}
-            </div>
-            <section
-              className="manual-summary"
-              aria-label="Daily order summary"
-            >
-              <h3>Pricing &amp; payment</h3>
-              {preview.days.length>0 && <details className="manual-allocation-details"><summary>Daily fulfilment breakdown</summary>
-              {preview.days.map((day) => (
-                <div className="manual-day" key={day.date}>
-                  <strong>{day.date} · Malaysia time</strong>
-                  {day.entries.map((entry) => (
-                    <div className="manual-summary-row" key={entry.index}>
-                      <span>
-                        {entry.time} ·{" "}
-                        {entry.method === "pickup" ? "Pickup" : "Delivery"} ·{" "}
-                        {entry.quantity} × {entry.name}
-                        {entry.package ? " (weekly package allocation)" : ""}
-                      </span>
-                      <span>
-                        {entry.amountMinor === null
-                          ? "Incomplete"
-                          : displayMoney(entry.amountMinor)}
-                      </span>
-                    </div>
-                  ))}
-                  <div className="manual-summary-row">
-                    <strong>Day subtotal</strong>
-                    <strong>
-                      {day.entries.some((e) => e.amountMinor === null)
-                        ? "Incomplete"
-                        : displayMoney(day.totalMinor)}
-                    </strong>
-                  </div>
-                </div>
-              ))}
-              </details>}
-              {tripPricing && <fieldset className="manual-section"><legend>Customer delivery charges</legend>
-                {tripError&&<p role="alert">{tripError}</p>}
-                {!!draft.importedDeliveryFees?.length&&<p>Imported fees are retained for review. Extracted fees: {JSON.stringify(draft.importedDeliveryFees)}. Assign each fee to the correct trip below; an order-level fee must not be multiplied across days.</p>}
-                {!!draft.importedDeliveryFees?.length&&<label><input type="checkbox" checked={!!draft.importedFeesReviewed} onChange={e=>setDraft(d=>({...d,importedFeesReviewed:e.target.checked}))}/>I reviewed the imported delivery fees and their allocation or correction.</label>}
-                {hasStoreDelivery&&<button type="button" disabled={busy||quoting||!posFullAccess||!!addressError} onClick={()=>void quoteDelivery()}>Refresh Store delivery estimate</button>}
-                {tripRows.map(trip=><label key={trip.tripId}>{trip.date} · {trip.time} · {trip.address}
-                  <input aria-label={`Customer charge ${trip.date} ${trip.time} ${trip.address}`} disabled={busy||!posFullAccess} type="number" min="0" step="0.01" value={draft.tripCharges?.find(c=>c.binding===trip.binding)?.amountMinor===undefined?'':draft.tripCharges!.find(c=>c.binding===trip.binding)!.amountMinor!/100} onChange={e=>{try{const c=manualDraftCharge(trip,e.target.value);setDraft(d=>({...d,importedFeesReviewed:false,tripCharges:(d.tripCharges||[]).map(old=>old.tripId===trip.tripId?c:old)}));}catch(error){setDraft(d=>({...d,importedFeesReviewed:false,tripCharges:(d.tripCharges||[]).map(c=>c.tripId===trip.tripId?{tripId:trip.tripId,binding:trip.binding,source:'unset'}:c)}));setError((error as Error).message);}}}/>
-                  <button type="button" disabled={busy||!posFullAccess} onClick={()=>{const selected=draft.tripCharges?.find(c=>c.binding===trip.binding);if(selected?.amountMinor===undefined)return;setDraft(d=>({...d,importedFeesReviewed:false,tripCharges:tripRows.map(t=>manualDraftCharge(t,String(selected.amountMinor!/100)))}));}}>Apply customer amount to all days</button>
+                      <a className="manual-edit-item" href={`#manual-item-options-${i}`}>Edit quantity &amp; fulfilment</a>
+                    </details>;
+                  })}
+                  {tripPricing ? <div className="manual-day-delivery">                {tripRows.filter(trip=>trip.date===day.date).map(trip=><label className="manual-trip-charge" key={trip.tripId}><span className="manual-trip-location">{trip.time} · {trip.address}</span>
+                  <span className="manual-fee-caption">Customer delivery fee</span><input aria-label={`Customer charge ${trip.date} ${trip.time} ${trip.address}`} disabled={busy||!posFullAccess} type="number" min="0" step="0.01" placeholder="Unset" value={draft.tripCharges?.find(c=>c.binding===trip.binding)?.amountMinor===undefined?'':draft.tripCharges!.find(c=>c.binding===trip.binding)!.amountMinor!/100} onChange={e=>{try{const c=manualDraftCharge(trip,e.target.value);setDraft(d=>({...d,importedFeesReviewed:false,tripCharges:(d.tripCharges||[]).map(old=>old.tripId===trip.tripId?c:old)}));}catch(error){setDraft(d=>({...d,importedFeesReviewed:false,tripCharges:(d.tripCharges||[]).map(c=>c.tripId===trip.tripId?{tripId:trip.tripId,binding:trip.binding,source:'unset'}:c)}));setError((error as Error).message);}}}/>
+                  <button type="button" disabled={busy||!posFullAccess} onClick={()=>{const selected=draft.tripCharges?.find(c=>c.binding===trip.binding);if(selected?.amountMinor===undefined)return;setDraft(d=>({...d,importedFeesReviewed:false,tripCharges:tripRows.map(t=>manualDraftCharge(t,String(selected.amountMinor!/100)))}));}}>Apply fee to all days</button>
                   {usableQuote?.days.find(d=>d.tripId===trip.tripId)&&<button type="button" disabled={busy||!posFullAccess} onClick={()=>{const estimate=usableQuote!.days.find(d=>d.tripId===trip.tripId)!;setDraft(d=>({...d,importedFeesReviewed:false,tripCharges:(d.tripCharges||[]).map(c=>c.tripId===trip.tripId?{tripId:trip.tripId,binding:trip.binding,source:'quoted',amountMinor:Math.round(estimate.customerDeliveryFee*100),quoteSnapshotId:usableQuote!.id}:c)}));}}>Use trip estimate {displayMoney(Math.round(usableQuote.days.find(d=>d.tripId===trip.tripId)!.customerDeliveryFee*100))}</button>}
                 </label>)}
-              </fieldset>}
+{!tripRows.some(trip=>trip.date===day.date)&&<p className="manual-muted">{day.entries.every(e=>e.method==='pickup')?'Pickup · Delivery fee RM 0.00':'Delivery fee unresolved'}</p>}</div> : <p className="manual-muted">{day.entries.every(e=>e.method==='pickup')?'Pickup · no delivery charge':'Delivery fee is included once in the order total below.'}</p>}
+                </section>
+              ))}
+              </fieldset></section>}
               {!tripPricing && hasStoreDelivery && <fieldset className="manual-section">
                 <legend>Delivery fee</legend>
                 <label>Fee source<select value={feeMode} disabled={busy || quoting} onChange={e => setFeeMode(e.target.value as 'estimate' | 'manual')}>
@@ -1198,21 +1166,15 @@ export default function ManualPosOrders({
                   <label>Customer delivery charge<input disabled={busy} type="number" min="0" max="100000" step="0.01" value={draft.deliveryFeeOverride?.amount ?? ''} onChange={e => setDraft({ ...draft, deliveryFeeOverride: { amount: e.target.value === '' ? NaN : Number(e.target.value), reason: draft.deliveryFeeOverride?.reason || '' } })} /></label>
                 </>}
               </fieldset>}
+              <details className="manual-promotion-options" open={discountPreview.error?true:undefined}><summary>Promotions &amp; discounts <span>{discountPreview.amountMinor>0?'−'+displayMoney(discountPreview.amountMinor):'Optional'}</span></summary>
               {posFullAccess && <PosPromotionCodeControl code={draft.promotionCode || ''} onChange={promotionCode=>setDraft({...draft,promotionCode})} state={codeState} snapshot={appliedCode} disabled={busy || !!editing?.promotionCodeSnapshot}/>}
               <ManualDiscountControl value={draft.manualDiscount} onChange={manualDiscount=>setDraft({...draft,manualDiscount})} items={preview.rows.map(row=>row.pricingItem)} authorized={posFullAccess && currency==="MYR"} promotions={promotionState.promotions} now={promotionState.now} disabled={busy || !promotionState.ready || preview.totalMinor===null} />
+              </details>
               {!retainSavedPricing && !promotionState.ready && <p role="status">{promotionState.error || "Loading automatic promotion pricing…"}</p>}
               {!retainSavedPricing && discountPreview.error && <p role="alert">{discountPreview.error}</p>}
               <div className="manual-summary-row"><span>Product subtotal</span><span>{retainSavedPricing ? displayMoney(Math.round((editing!.totals?.merchandiseSubtotal ?? 0) * 100)) : preview.totalMinor === null ? 'Incomplete' : displayMoney(preview.totalMinor)}</span></div>
               <div className="manual-summary-row"><span>Delivery charge</span><span>{deliveryFee === undefined ? 'Estimate required' : displayMoney(Math.round(deliveryFee * 100))}</span></div>
               <div className="manual-summary-row"><span>Automatic promotions</span><span>−{displayMoney(retainSavedPricing ? Math.round((editing!.totals?.automaticDiscountTotal ?? 0) * 100) : discountPreview.automaticAmountMinor)}</span></div><div className="manual-summary-row"><span>Manual discount</span><span>−{displayMoney(retainSavedPricing ? Math.round((editing!.totals?.manualDiscountTotal ?? 0) * 100) : discountPreview.manualAmountMinor)}</span></div>
-              <div className="manual-total">
-                <span>Grand total</span>
-                <span>
-                  {retainSavedPricing ? displayMoney(Math.round(editing!.total * 100)) : preview.totalMinor === null
-                    ? "Complete item options"
-                    : deliveryFee === undefined || !Number.isFinite(deliveryFee) ? "Complete delivery fee" : displayMoney((appliedCode?.finalMerchandiseMinor ?? (preview.totalMinor - discountPreview.amountMinor)) + Math.round(deliveryFee * 100))}
-                </span>
-              </div>
               <details className="manual-pricing-guidance"><summary>Pricing &amp; payment guidance</summary>
               <p className="manual-muted">
                 Preview uses current catalog prices. The server validates the
@@ -1228,6 +1190,15 @@ export default function ManualPosOrders({
             </section>
             {error && (!refined || showPending || open || saved || pay) && <p role="alert">{error}</p>}
             {!retainSavedPricing && addressError && <p role="alert">{addressError}</p>}
+            </aside></div>
+            <footer className="manual-checkout" aria-label="Checkout summary">              <div className="manual-total">
+                <span>Grand total</span>
+                <span>
+                  {retainSavedPricing ? displayMoney(Math.round(editing!.total * 100)) : preview.totalMinor === null
+                    ? "Complete item options"
+                    : deliveryFee === undefined || !Number.isFinite(deliveryFee) ? "Complete delivery fee" : displayMoney((appliedCode?.finalMerchandiseMinor ?? (preview.totalMinor - discountPreview.amountMinor)) + Math.round(deliveryFee * 100))}
+                </span>
+              </div>
             <div className="manual-actions">
               <button
                 disabled={
@@ -1247,7 +1218,7 @@ export default function ManualPosOrders({
                 Close
               </button>
             </div>
-            </aside></div>
+            </footer>
           </section>
         </div>
       )}

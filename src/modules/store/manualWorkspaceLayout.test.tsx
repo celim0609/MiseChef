@@ -8,6 +8,8 @@ import ts from 'typescript';
 const source=readFileSync(new URL('./ManualPosOrders.tsx',import.meta.url),'utf8');
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 function handlers(text:string){
+ // Daily editors retain their former cart fieldset's busy lock after moving under each date.
+ text=text.replace('<fieldset className="manual-daily-fields" disabled={busy}>','<fieldset className="manual-daily-fields">');
  // Ignore only the new reviewed address guards; preserve the old handler pin.
  text=text.replace('busy || (!retainSavedPricing && Boolean(addressError)) ||','busy ||')
   .replace('busy || quoting || Boolean(addressError)','busy || quoting');
