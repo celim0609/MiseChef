@@ -25,3 +25,5 @@ test('saved booking context supports recovery without consulting changed current
 });
 
 test('existing accepted Buffer and Maximum Extra Cost formula remains byte-for-byte unchanged',()=>{const source=readFileSync(new URL('./storeManualDelivery.js',import.meta.url),'utf8'),formula=source.slice(source.indexOf('const bookingPricing'),source.indexOf('const fingerprint'));assert.equal(createHash('sha256').update(formula).digest('hex'),'54b5a9eb8109fe6e4b85958950f6a7771d73d57ec497a137dd61cd102ff23238');});
+
+test('legacy paid pickup and firstQuote service context are never replaced by current Store settings',()=>{const raw={workspaceId:'s',delivery:{environment:'sandbox',pickup:{address:'Saved kitchen'}},deliveryPricingSnapshot:{firstQuote:{serviceType:'MOTORCYCLE'}}};const result=tripOperationalOrder(raw,entry,{workspaceId:'other',delivery:{enabled:false}});assert.equal(result.delivery,raw.delivery);assert.equal(result.delivery.pickup.address,'Saved kitchen');});

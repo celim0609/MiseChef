@@ -8,7 +8,7 @@ const fail=message=>{throw new HttpsError('failed-precondition',message);};
 // A read-only operational view. Never merge it into the canonical financial order.
 export function tripOperationalOrder(order,entry,store={},recovery=false){
  const saved=order.fulfilmentOperations?.[entry.id]?.bookingContext;
- const needsContext=!order.delivery?.pickup || !order.delivery?.quote?.serviceType;
+ const needsContext=!order.delivery?.pickup || !(order.delivery?.quote?.serviceType||order.deliveryPricingSnapshot?.firstQuote?.serviceType);
  const config=store.delivery;
  let context;
  if(recovery&&saved)context=saved;
@@ -37,5 +37,5 @@ export function assertProviderTripEligibility(order,entry,provider,now=Date.now(
 }
 export function savedTripBookingContext(order){
  const delivery=order.delivery;
- return {environment:delivery.environment||'sandbox',fulfilmentMethod:'delivery',pickup:delivery.pickup,quote:{serviceType:delivery.quote.serviceType},...(delivery.recipient?{recipient:delivery.recipient}:{}),timeZone:order.bookingTimeZone};
+ return {environment:delivery.environment||'sandbox',fulfilmentMethod:'delivery',pickup:delivery.pickup,quote:{serviceType:delivery.quote?.serviceType||order.deliveryPricingSnapshot?.firstQuote?.serviceType},...(delivery.recipient?{recipient:delivery.recipient}:{}),timeZone:order.bookingTimeZone};
 }
