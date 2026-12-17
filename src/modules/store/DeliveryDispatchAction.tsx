@@ -4,11 +4,12 @@ import { resolveDeliveryDispatchData, deliveryBlockedMessage, canonicalFulfilmen
 
 export default function DeliveryDispatchAction({ order, fulfilmentId, isUpdating, onDispatch }: { order: StoreOrder; fulfilmentId: string; isUpdating: boolean; onDispatch: (orderId: string, fulfilmentId: string) => void }) {
   const day = order.fulfilments?.find(day => day.id === fulfilmentId);
-  if (!day || canonicalFulfilmentMethod(order, day) !== 'delivery' || order.delivery?.arrangedExternally === true || order.manualOrder || order.payment.status !== 'paid' || ['Completed', 'Cancelled'].includes(order.fulfilmentStatus) || order.fulfilmentCompletion?.[day.id]) return null;
+  if (!day || canonicalFulfilmentMethod(order, day) !== 'delivery' || day.deliveryArrangement === 'customer' || order.delivery?.arrangedExternally === true || order.payment.status !== 'paid' || ['Completed', 'Cancelled'].includes(order.fulfilmentStatus) || order.fulfilmentCompletion?.[day.id]) return null;
   const operation = order.fulfilmentOperations?.[day.id];
   const status = operation?.dispatch?.status || 'not_requested';
   if (!['not_requested', 'failed'].includes(status)) return null;
-  const issues = resolveDeliveryDispatchData(order, day).issues;
+  const configuredPickup = day.deliveryArrangement==='store' && (!order.delivery || !('pickup' in order.delivery));
+  const issues = resolveDeliveryDispatchData(order, day).issues.filter(issue=>!configuredPickup || !(issue.field==='serviceType'||issue.field.startsWith('sender.')));
   const ready = operation?.kitchenStatus === 'Ready';
   const reason = issues.length ? deliveryBlockedMessage(issues) : !ready ? 'Mark this paid delivery day Ready in Orders or POS to start dispatch. Request Lalamove is available for safe manual dispatch or retry.' : 'Review a quotation for this day. Only Confirm Lalamove booking submits the booking.';
   const reasonId = `dispatch-reason-${day.id}`;

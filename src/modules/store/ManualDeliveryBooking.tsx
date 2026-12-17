@@ -8,13 +8,13 @@ export default function ManualDeliveryBooking({order, fulfilmentId, canBookDeliv
   const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [bookingId, setBookingId] = useState('');
   const operation = order.fulfilmentOperations?.[fulfilmentId];
   const run = async (action: () => Promise<void>) => { setBusy(true); setError(''); try { await action(); } catch(e) { setError(e instanceof Error ? e.message : 'Unable to manage Lalamove. Refresh before trying again.'); } finally { setBusy(false); } };
-  if (order.payment.status !== 'paid' || order.delivery?.arrangedExternally === true || order.manualOrder) return null;
+  if (order.payment.status !== 'paid' || order.delivery?.arrangedExternally === true) return null;
   return <div className="mt-3">
     {canBookDelivery && <DeliveryDispatchAction order={order} fulfilmentId={fulfilmentId} isUpdating={busy || disabled} onDispatch={() => { void run(async () => { setPreview(null); setPreview(await storeDeliveryService.preview(order.id, fulfilmentId)); }); }} />}
     {canBookDelivery && preview && <section role="dialog" aria-modal="true" aria-label="Review Lalamove booking" className="rounded-xl border-2 bg-white p-4 text-slate-950">
       <h3 className="font-bold">Review Lalamove booking</h3>
       <p>Service: {preview.serviceType}</p><p>Pickup: {preview.pickupAddress}</p><p>Drop-off: {preview.dropoffAddress}</p>
-      <p>Delivery: {preview.date} {preview.time} MYT</p><p>Booking: {preview.bookingTime}</p>
+      <p>Delivery: {preview.date} {preview.time} {preview.timeZone || 'Asia/Kuala_Lumpur'}</p><p>Booking: {preview.bookingTime}</p>
       <p>Quotation: {preview.quotationId}</p><p>Latest Lalamove quote: {preview.currency} {preview.estimatedCost.toFixed(2)}</p><p>Expires: {new Date(preview.expiresAt).toLocaleString('en-MY', {timeZone: 'Asia/Kuala_Lumpur'})} MYT</p>
       <p>Customer delivery fee: {preview.customerDeliveryFee == null ? 'Unavailable' : `${preview.currency} ${preview.customerDeliveryFee.toFixed(2)}`}</p>
       <p>{preview.estimatedStoreBalance != null && preview.estimatedStoreBalance > 0 ? 'Estimated store surplus' : 'Estimated store subsidy'}: {preview.estimatedStoreBalance == null ? 'Unavailable' : `${preview.currency} ${Math.abs(preview.estimatedStoreBalance).toFixed(2)}`}</p>

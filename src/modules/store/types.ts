@@ -1,5 +1,6 @@
 export interface DraftFulfilment { destination?: import('./services/deliveryService').DeliveryDestination; date: string; time: string; itemIndexes: number[] }
 export interface OrderFulfilment {
+  deliveryArrangement?: 'store' | 'customer';
   tripId?: string;
   destination?: import('./services/deliveryService').DeliveryDestination;
   notes?: string;
