@@ -1,0 +1,44 @@
+{
+  "baseline": "38aba70f7f1edb0770a5d7477ddc0f7101b7ea2a",
+  "environment": "local authenticated demo-misechef-preview emulators with synthetic external boundaries",
+  "pointerDrag": {
+    "right": {
+      "left": 812,
+      "cart": 545,
+      "columns": 6
+    },
+    "left": {
+      "left": 377,
+      "cart": 980,
+      "columns": 3
+    },
+    "minimumLeft": 280,
+    "minimumCart": 360
+  },
+  "orderValuesIdenticalAfterDrag": true,
+  "orderValuesIdenticalAfterCollapseExpand": true,
+  "widthPersistedAcrossReload": true,
+  "savedFinancials": {
+    "food": 77,
+    "delivery": 20,
+    "total": 97,
+    "tripFees": [
+      0,
+      5,
+      5,
+      5,
+      5
+    ],
+    "status": "pending",
+    "snapshotVersion": 2
+  },
+  "responsiveWidthsWithoutHorizontalOverflow": [
+    320,
+    390,
+    768,
+    1440
+  ],
+  "nestedScrollers": 0,
+  "mobileFinalDayBottom": 415.25,
+  "mobileFooterTop": 657.8671875
+}

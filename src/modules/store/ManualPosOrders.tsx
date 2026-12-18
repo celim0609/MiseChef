@@ -1,3 +1,5 @@
+import ManualPosWorkspace from './ManualPosWorkspace';
+import ManualPosProductPicker,{ManualPosThumbnail} from './ManualPosProductPicker';
 import {manualDisplayDays} from './manualPosLayoutModel';
 import {draftDeliveryTrips,retainBoundCharges,manualDraftCharge,draftChargeTotal} from '../../../functions/posTripChargeDraft.js';
 import PosPromotionCodeControl,{usePosPromotionCode} from './PosPromotionCodeControl';
@@ -383,11 +385,7 @@ export default function ManualPosOrders({
   const handledCreate = useRef(0);
   useEffect(()=>{if(!createRequest){handledCreate.current=0;return;}if(createRequest!==handledCreate.current){handledCreate.current=createRequest;onCreateConsumed?.();setSaved(null);void load();}},[createRequest]);
   const input = "rounded border p-2 text-slate-950 bg-white";
-  const [productSearch,setProductSearch]=useState("");
-  const [productCategory,setProductCategory]=useState<'menu'|'weekly'|'sets'|'private'>('menu');
-  useEffect(()=>{if(open){setProductSearch("");setProductCategory('menu');}},[open]);
   const displayMoney=(minor:number)=>refined && currency==='MYR' ? money(minor).replace(/^MYR /,'RM ') : money(minor);
-  const matchesProductSearch=(name:string)=>name.toLocaleLowerCase().includes(productSearch.trim().toLocaleLowerCase());
   return (
     <section
       className={refined ? "manual-pos pos-manual-refined" : "manual-pos m-4 rounded-xl border p-4"}
@@ -565,7 +563,7 @@ export default function ManualPosOrders({
               Save as Pending Payment. Confirm only after payment is actually
               received. {posFullAccess ? "Owner and Manager can record any fulfilment date and time, including special school deliveries outside Delivery Hours and past orders. Record the agreed arrangement in remarks." : "Preorders start tomorrow; immediate Walk-in stays available under Add Order."} Choose store delivery for a quote or use customer-arranged delivery.
             </p></details>
-            <div className="manual-workspace-grid"><div className="manual-workspace-left">
+            <ManualPosWorkspace><div className="manual-workspace-left">
             <fieldset disabled={busy} className="manual-section manual-grid manual-customer-fields">
               <legend>Customer &amp; fulfilment</legend>
               <label>
@@ -654,87 +652,7 @@ export default function ManualPosOrders({
                   make products available in Store management.
                 </p>
               )}
-              <fieldset disabled={busy || !slug} className="manual-product-picker">
-                <legend className="sr-only">Choose an item to add</legend>
-                <label>Search products<input type="search" value={productSearch} onChange={e=>setProductSearch(e.target.value)} placeholder="Search menu, plans, sets or private items" /></label>
-                <div className="manual-product-tabs" aria-label="Product categories">{([['menu','Menu'],['weekly','Weekly Plans'],['sets','Meal Sets'],['private','Private Items']] as const).map(([category,label])=><button key={category} type="button" aria-pressed={productCategory===category} onClick={()=>setProductCategory(category)}>{label}</button>)}</div>
-                {(productCategory==='menu' || productCategory==='weekly') && <label>
-                  {productCategory==='weekly' ? 'Weekly plan' : 'Menu'}
-                  <select
-                    aria-label={productCategory==='weekly' ? 'Add weekly plan' : 'Add menu item'}
-                    className={input}
-                    value=""
-                    onChange={(e) => {
-                      const p = products.find((p) => p.id === e.target.value);
-                      if (p) add({ productId: p.id, selectedOptions: [] });
-                    }}
-                  >
-                    <option value="">{productCategory==='weekly' ? 'Add weekly plan…' : 'Add menu item…'}</option>
-                    {products.filter(p=>(productCategory==='weekly' ? p.productType==='weekly_meal_plan' : p.productType!=='weekly_meal_plan') && matchesProductSearch(p.name)).map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} · {p.price.toFixed(2)}
-                      </option>
-                    ))}
-                  </select>
-                </label>}
-                {productCategory==='sets' && <label>
-                  Meal set
-                  <select
-                    aria-label="Add set"
-                    className={input}
-                    value=""
-                    onChange={(e) => {
-                      const s = sets.find((s) => s.id === e.target.value);
-                      if (s)
-                        add({
-                          setId: s.id,
-                          selectedOptions: [],
-                          selectedSetItems: getDefaultStoreSetSelections(
-                            s,
-                            posProducts,
-                          ),
-                        });
-                    }}
-                  >
-                    <option value="">Add set…</option>
-                    {sets.filter(s=>matchesProductSearch(s.name)).map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>}
-                <button
-                  className="manual-secondary manual-custom-action"
-                  onClick={() => add(undefined, { name: "", unitPrice: 0 })}
-                >
-                  Add Custom Item
-                </button>
-                {productCategory==='private' && <label>
-                  Saved private items
-                  <select
-                    aria-label="Add saved private item"
-                    className={input}
-                    value=""
-                    onChange={(e) => {
-                      const p = privateItems[Number(e.target.value)];
-                      if (p)
-                        add(
-                          undefined,
-                          { name: p.name, unitPrice: p.unitPrice },
-                          p.notes,
-                        );
-                    }}
-                  >
-                    <option value="">Saved private POS items…</option>
-                    {privateItems.map((p,i)=>({p,i})).filter(({p})=>matchesProductSearch(p.name)).map(({p,i}) => (
-                      <option key={i} value={i}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>}
-              </fieldset>
+              <ManualPosProductPicker products={products} posProducts={posProducts} sets={sets} privateItems={privateItems} busy={busy} slug={slug} displayMoney={displayMoney} add={add}/>
             </section>
             </div><aside className="manual-workspace-cart" aria-label="Manual order cart"><h3>Cart ({draft.lines.reduce((sum,line)=>sum+line.quantity,0)})</h3>
             {!draft.lines.length && <p className="manual-muted">Choose a product to start this order.</p>}
@@ -756,7 +674,7 @@ export default function ManualPosOrders({
                   className={`manual-section manual-fields manual-cart-line${line.custom ? ' manual-cart-custom' : ''}`}
                 >
                   <legend className="font-bold">
-                    {line.custom
+                    <ManualPosThumbnail src={product?.photoUrl||set?.photoUrl}/>{line.custom
                       ? "Custom Item"
                       : product?.name || set?.name || "Item"}
                   </legend>
@@ -984,7 +902,7 @@ export default function ManualPosOrders({
                     const meal=plan?.productType==='weekly_meal_plan'?(entry.package?resolvePlanMeal(plan,posProducts,line.date,WEEKLY_DAYS[getWeeklyDates(line.date).indexOf(day.date)]):resolveHealthyLunchDay(plan,posProducts,day.date)):undefined;
                     const mealDays=meal?[{date:day.date,meal}]:[];
                     return <details className="manual-day-meal" key={entry.index} open={preview.rows[i].error?true:undefined}>
-                      <summary><span><b>{entry.quantity} × {meal?.name||entry.name}</b><small>{entry.time} · {entry.method==='pickup'?'Pickup':line.deliveryArrangement==='store'?'Store delivery':'Customer-arranged'}{entry.package?' · 5-Day Plan':''}</small></span><strong>{entry.amountMinor===null?'Incomplete':displayMoney(entry.amountMinor)}</strong><span className="manual-options-hint">Options</span></summary>
+                      <summary><ManualPosThumbnail src={meal?.photoUrl||product?.photoUrl||set?.photoUrl}/><span><b>{entry.quantity} × {meal?.name||entry.name}</b><small>{entry.time} · {entry.method==='pickup'?'Pickup':line.deliveryArrangement==='store'?'Store delivery':'Customer-arranged'}{entry.package?' · 5-Day Plan':''}</small></span><strong>{entry.amountMinor===null?'Incomplete':displayMoney(entry.amountMinor)}</strong><span className="manual-options-hint">Options</span></summary>
                   {mealDays.map(({ date, meal }) => (
                     <div key={date} className="w-full">
                       <b>
@@ -1190,8 +1108,11 @@ export default function ManualPosOrders({
             </section>
             {error && (!refined || showPending || open || saved || pay) && <p role="alert">{error}</p>}
             {!retainSavedPricing && addressError && <p role="alert">{addressError}</p>}
-            </aside></div>
-            <footer className="manual-checkout" aria-label="Checkout summary">              <div className="manual-total">
+            </aside></ManualPosWorkspace>
+            <footer className="manual-checkout" aria-label="Checkout summary"><div className="manual-checkout-breakdown"><div className="manual-summary-row"><span>Food subtotal</span><span>{retainSavedPricing ? displayMoney(Math.round((editing!.totals?.merchandiseSubtotal ?? 0) * 100)) : preview.totalMinor === null ? 'Incomplete' : displayMoney(preview.totalMinor)}</span></div>
+<div className="manual-summary-row"><span>Delivery charge</span><span>{deliveryFee === undefined ? 'Estimate required' : displayMoney(Math.round(deliveryFee * 100))}</span></div>
+<div className="manual-summary-row"><span>Automatic promotions</span><span>−{displayMoney(retainSavedPricing ? Math.round((editing!.totals?.automaticDiscountTotal ?? 0) * 100) : discountPreview.automaticAmountMinor)}</span></div>
+<div className="manual-summary-row"><span>Manual discount</span><span>−{displayMoney(retainSavedPricing ? Math.round((editing!.totals?.manualDiscountTotal ?? 0) * 100) : discountPreview.manualAmountMinor)}</span></div>{appliedCode&&<div className="manual-summary-row"><span>Promotion code {appliedCode.code}</span><span>−{displayMoney(appliedCode.discountMinor)}</span></div>}</div>              <div className="manual-total">
                 <span>Grand total</span>
                 <span>
                   {retainSavedPricing ? displayMoney(Math.round(editing!.total * 100)) : preview.totalMinor === null
