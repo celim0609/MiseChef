@@ -282,8 +282,10 @@ export default function ManualPosOrders({
     selection?: Partial<CartSelection>,
     custom?: Line["custom"],
     notes = "",
+    serviceDate?: string,
   ) => {
-    const key=selection?.productId || selection?.setId || custom?.name || 'custom';
+    const productKey=selection?.productId || selection?.setId || custom?.name || 'custom';
+    const key=serviceDate?`${productKey}:${selection?.healthyLunchDate?'meal':'package'}:${serviceDate}`:productKey;
     if(!claimPosAdd(recentAdds.current,key,Date.now()))return;
     setDraft((d) => ({
       ...d,
@@ -291,11 +293,11 @@ export default function ManualPosOrders({
         ...d.lines,
         {
           ...mainDefaults,
-          inheritSchedule: products.find(product=>product.id===selection?.productId)?.productType!=="weekly_meal_plan",
+          inheritSchedule: !serviceDate && products.find(product=>product.id===selection?.productId)?.productType!=="weekly_meal_plan",
           inheritCommonTime: true,
           inheritCommonDelivery: true,
           quantity: 1,
-          date: posInitialItemDate(products.find(product => product.id === selection?.productId), defaultDate, selection?.healthyLunchDate),
+          date: posInitialItemDate(products.find(product => product.id === selection?.productId), serviceDate ?? defaultDate, selection?.healthyLunchDate),
           time: defaultTime,
           notes,
           ...(selection ? { selection } : {}),
@@ -652,7 +654,7 @@ export default function ManualPosOrders({
                   make products available in Store management.
                 </p>
               )}
-              <ManualPosProductPicker products={products} posProducts={posProducts} sets={sets} privateItems={privateItems} busy={busy} slug={slug} displayMoney={displayMoney} add={add}/>
+              <ManualPosProductPicker products={products} posProducts={posProducts} sets={sets} privateItems={privateItems} busy={busy} slug={slug} displayMoney={displayMoney} add={add} referenceDate={defaultDate}/>
             </section>
             </div><aside className="manual-workspace-cart" aria-label="Manual order cart"><h3>Cart ({draft.lines.reduce((sum,line)=>sum+line.quantity,0)})</h3>
             {!draft.lines.length && <p className="manual-muted">Choose a product to start this order.</p>}

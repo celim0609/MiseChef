@@ -324,6 +324,27 @@
  .pos-screen .manual-checkout .manual-total > span:last-child { font-size:20px; }
 }
 
+
+/* Weekly catalogue uses existing menu slots and prices, with every daily meal visible. */
+.pos-screen .manual-weekly-browser { min-width:0; }
+.pos-screen .manual-week-tabs { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+.pos-screen .manual-week-tabs button { border:1px solid var(--pos-line); border-radius:6px; padding:7px 10px; font-size:12px; }
+.pos-screen .manual-week-tabs button[aria-pressed="true"] { background:#2563eb; color:white; border-color:#2563eb; }
+.pos-screen .manual-weekly-plan { border:1px solid var(--pos-line); border-radius:8px; padding:10px; margin-bottom:12px; }
+.pos-screen .manual-weekly-plan > header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 10px; }
+.pos-screen .manual-weekly-plan h4 { font-size:14px; font-weight:700; margin:0; overflow-wrap:anywhere; }
+.pos-screen .manual-weekly-plan header > span { font-size:11px; color:var(--pos-muted); }
+.pos-screen .manual-weekly-package { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:10px 0; border-bottom:1px solid var(--pos-line); margin-bottom:10px; }
+.pos-screen .manual-weekly-package > div { display:grid; gap:3px; }
+.pos-screen .manual-weekly-package b { font-size:12px; }
+.pos-screen .manual-weekly-package strong { font-size:17px; }
+.pos-screen .manual-weekly-package small { font-size:11px; color:var(--pos-muted); }
+.pos-screen .manual-weekly-meals { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(112px,100%),1fr)); gap:8px; }
+.pos-screen .manual-weekly-meal { display:flex; flex-direction:column; gap:5px; min-width:0; padding:7px; border:1px solid var(--pos-line); border-radius:7px; font-size:12px; overflow-wrap:anywhere; }
+.pos-screen .manual-weekly-meal .manual-weekday { color:var(--pos-muted); font-weight:650; }
+.pos-screen .manual-weekly-meal small { color:var(--pos-muted); font-size:11px; }
+.pos-screen .manual-weekly-meal > button { margin-top:auto; width:100%; }
+
 /* Shared POS header and order-browser presentation only. */
 .pos-screen .pos-shared-header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; min-height:52px; padding:8px 16px; color:var(--pos-ink); }
 .pos-screen .pos-header-identity,.pos-screen .pos-header-actions { display:flex; align-items:center; gap:6px; min-width:0; }
