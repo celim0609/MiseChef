@@ -1,6 +1,7 @@
 import { validateWeeklyMealPlan } from '../../../../functions/storeWeeklyMealPlan.js';
 import {
   collection,
+  documentId,
   deleteField,
   deleteDoc,
   doc,
@@ -539,7 +540,7 @@ export const storeService = {
     await deleteDoc(doc(db, 'storeSets', setId));
   },
 
-  async getPublicStore(slug: string): Promise<PublicStoreData | null> {
+  async getPublicStore(slug: string, requestedSetId?: string): Promise<PublicStoreData | null> {
     if (import.meta.env.DEV && import.meta.env.VITE_STORE_QA_FIXTURE === 'true') {
       const { createPublicStoreQaFixture } = await import('../testing/publicStoreQaFixture');
       return createPublicStoreQaFixture(slug);
@@ -574,6 +575,7 @@ export const storeService = {
       collection(db, 'storeSets'),
       where('storeId', '==', store.id),
       where('available', '==', true),
+      ...(requestedSetId ? [where(documentId(), '==', requestedSetId)] : []),
       limit(50)
     );
     const [productSnapshot, optionGroupSnapshot, setSnapshot] = await Promise.all([
@@ -593,6 +595,16 @@ export const storeService = {
       .map(setDocument => normalizeStoreSet(setDocument.id, setDocument.data() as Record<string, unknown>))
       .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
 
+    if (requestedSetId && sets.length) {
+      const missingIds = [...new Set(sets.flatMap(set => set.groups.flatMap(group => group.options.map(option => option.productId))))]
+        .filter(id => !products.some(product => product.id === id));
+      for (let offset = 0; offset < missingIds.length; offset += 30) {
+        const snapshot = await getDocs(query(collection(db, 'storeProducts'),
+          where('storeId', '==', store.id), where('available', '==', true),
+          where(documentId(), 'in', missingIds.slice(offset, offset + 30))));
+        products.push(...filterPublicAvailableProducts(snapshot.docs.map(item => normalizeStoreProduct(item.id, item.data())), store.id));
+      }
+    }
     return { store, products, optionGroups, sets };
   }
 };

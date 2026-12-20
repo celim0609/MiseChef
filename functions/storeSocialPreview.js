@@ -108,6 +108,18 @@ export const buildProductSocialMetadata = ({ store, product, origin, slug, produ
   return { title: `${productName} | ${storeName}`, description, image, canonicalUrl: sharedUrl, siteName: SITE_NAME, type: 'product' };
 };
 
+export const buildSetSocialMetadata = ({ store, set, origin, slug, setId }) => {
+  const metadata = buildProductSocialMetadata({ store, product: { ...set, productSlug: set.id || setId }, origin, slug, productSlug: setId });
+  const currency = ['MYR', 'SGD'].includes(store?.currency) ? store.currency : 'MYR';
+  const price = Number(set.price);
+  const priceText = Number.isFinite(price) && price >= 0 ? new Intl.NumberFormat('en', { style: 'currency', currency }).format(price) : '';
+  return { ...metadata,
+    canonicalUrl: new URL(`/store/${encodeURIComponent(store?.slug || slug)}/set/${encodeURIComponent(set.id || setId)}`, normalizeOrigin(origin) || 'https://misechef.ai').toString(),
+    title: [readPublicText(set.name, 'Set'), priceText, readPublicText(store?.name, 'MiseChef Store')].filter(Boolean).join(' · '),
+    description: [priceText, readPublicText(set.description, `Order ${readPublicText(set.name, 'this set')}`)].filter(Boolean).join(' · ')
+  };
+};
+
 const promotionOffer = promotion => {
   if (promotion?.type === 'percentage') return `${Number(promotion.percentageOff)}% off`;
   if (promotion?.type === 'fixed_amount') return `${Number(promotion.fixedAmountOff)} off each item`;
@@ -166,13 +178,13 @@ export const injectStoreSocialMetadata = (appShell, metadata) => {
 };
 
 const readStoreRequest = path => {
-  const match = /^\/store\/([^/?#]+)(?:\/(product|promotion)\/([^/?#]+)|\/(group-delivery))?\/?$/.exec(readPublicText(path));
+  const match = /^\/store\/([^/?#]+)(?:\/(product|promotion|set)\/([^/?#]+)|\/(group-delivery))?\/?$/.exec(readPublicText(path));
   if (!match) return '';
   try {
     const slug = decodeURIComponent(match[1]).trim().slice(0, 240);
     const routeType = match[2] || '';
     const routeValue = match[3] ? decodeURIComponent(match[3]).trim().slice(0, 240) : '';
-    return slug ? { slug, productSlug: routeType === 'product' ? routeValue : '', promotionId: routeType === 'promotion' ? routeValue : '', groupDelivery: match[4] === 'group-delivery' } : null;
+    return slug ? { slug, setId: routeType === 'set' ? routeValue : '', productSlug: routeType === 'product' ? routeValue : '', promotionId: routeType === 'promotion' ? routeValue : '', groupDelivery: match[4] === 'group-delivery' } : null;
   } catch {
     return null;
   }
@@ -180,6 +192,7 @@ const readStoreRequest = path => {
 
 export const createStoreSocialPreviewHandler = ({
   loadStore,
+  loadSet = async () => null,
   loadProduct = async () => null,
   loadPromotion = async () => null,
   loadAppShell,
@@ -208,7 +221,10 @@ export const createStoreSocialPreviewHandler = ({
     const [store, appShell] = await Promise.all([loadStore(route.slug), loadAppShell()]);
     const product = route.productSlug && store ? await loadProduct(store.id, route.productSlug) : null;
     const promotion = route.promotionId && store ? await loadPromotion(store.id, route.promotionId) : null;
-    const metadata = product
+    const set = route.setId && store ? await loadSet(store.id, route.setId) : null;
+    const metadata = set
+      ? buildSetSocialMetadata({ store, set, origin, slug: route.slug, setId: route.setId })
+      : product
       ? buildProductSocialMetadata({ store, product, origin, slug: route.slug, productSlug: route.productSlug, search: new URL(request.originalUrl || request.url, origin).search })
       : promotion
         ? buildPromotionSocialMetadata({ store, promotion, origin, slug: route.slug, promotionId: route.promotionId })

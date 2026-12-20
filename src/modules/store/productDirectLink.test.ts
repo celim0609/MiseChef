@@ -65,7 +65,7 @@ test('two Product links resolve only their own selected Product', () => {
 
 test('direct Product page renders standalone content with the existing cart action and safe invalid-product state', () => {
   const source = readFileSync(new URL('./PublicStorePage.tsx', import.meta.url), 'utf8');
-  assert.match(source, /className=\{productSlug \? 'hidden' : 'min-w-0'\}/);
+  assert.match(source, /className=\{productSlug \|\| setId \? 'hidden' : 'min-w-0'\}/);
   assert.match(source, /catalogue-main/);
   assert.match(source, /startAddingProduct\(product\)/);
   assert.match(source, /startAddingProduct\(requestedProduct\)/);

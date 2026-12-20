@@ -37,3 +37,13 @@ Social networks cache previews independently from MiseChef. After updating Store
 - platforms without a re-scrape control may require waiting for their cache to expire or sharing the temporary query variant during QA.
 
 The MiseChef response itself re-reads current Store metadata after its short Hosting cache window; external platform caches are not controlled by Firebase or the application.
+
+## Individual Sets & Combos
+
+Each saved set has a stable `/store/:storeSlug/set/:setId` URL, using its existing immutable document ID. No slug backfill or data migration is needed. Store management → Sets → Share opens copy-link, native sharing (where supported), WhatsApp, QR download, and open-set actions. Links and QR codes retain the current environment origin.
+
+The customer detail page loads that set and uses the existing set configurator, availability checks, cart, promotions and authoritative checkout pricing. The public lookup filters by Store and availability and fetches referenced public products beyond the normal catalogue page limit. Missing, inactive and foreign sets do not resolve to a different set.
+
+The existing `renderPublicStore` handler renders the set name, base price, cover image and canonical URL in the initial HTML for Facebook and WhatsApp. Set images use the existing HTTPS validation and update-version handling. Preview reads project public fields only and verify Store ownership and active availability. Metadata may be cached for the existing 60-second window; selected upgrades are calculated during configuration rather than included in the base-price preview.
+
+This change is isolated on `feat/store-set-sharing`, with no Invoice V4 edits. Deployment remains pending explicit approval. Before release, check a real set link on mobile/desktop, complete an order with options and promotions, and inspect Facebook/WhatsApp previews. Functions and Hosting must be released together using the existing release process.

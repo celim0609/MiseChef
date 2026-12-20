@@ -97,3 +97,16 @@ export const createStoreQrBlob = (dataUrl: string): Blob => {
   const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
   return new Blob([bytes], { type: 'image/png' });
 };
+
+export const getPublicSetPath = (storeSlug: string, setId: string) => (
+  `${getPublicOrderingPath(storeSlug)}/set/${encodeURIComponent(setId.trim())}`
+);
+
+export const getStoreSetShareData = (
+  origin: string,
+  store: { slug: string; name: string },
+  set: { id: string; name: string; description: string }
+) => ({
+  ...getStoreProductShareData(origin, store, { ...set, productSlug: set.id }),
+  url: new URL(getPublicSetPath(store.slug, set.id), origin).toString()
+});
