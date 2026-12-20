@@ -89,7 +89,7 @@ test('personal expense OCR usage is tracked without consuming supplier invoice O
 test('callable reservations keep personal and supplier OCR counters independent', async () => {
   const source = await readFile(new URL('./index.js', import.meta.url), 'utf8');
   const supplierCallable = source.slice(
-    source.indexOf('export const parseInvoiceToJson'),
+    source.indexOf('async function processInvoiceRequest'),
     source.indexOf('export const extractPersonalExpenseReceipt')
   );
   const personalCallable = source.slice(
@@ -97,6 +97,8 @@ test('callable reservations keep personal and supplier OCR counters independent'
     source.indexOf('export const recordPersonalExpenseSettlement')
   );
 
+  assert.match(supplierCallable, /parseInvoiceToJson[\s\S]*request=>processInvoiceRequest\(request\)/);
+  assert.match(supplierCallable, /batchReprocessAndRecordInvoices[\s\S]*processInvoiceRequest/);
   assert.match(supplierCallable, /increments:\s*\{ aiRequests: 1, invoiceOcr: 1 \}/);
   assert.doesNotMatch(supplierCallable, /personalExpenseOcr/);
   assert.match(personalCallable, /increments:\s*\{ aiRequests: 1, personalExpenseOcr: 1 \}/);
