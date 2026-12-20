@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
+// Set Sharing adds only this exact public loader; retain all accepted POS entry-point bytes.
+const setSharingPublicLoader = "  loadSet: async (storeId, setId) => {\n    // Use a document lookup and verify ownership before projecting public fields.\n    const snapshot = await db.collection('storeSets').doc(setId).get();\n    if (!snapshot.exists) return null;\n    const data = snapshot.data();\n    if (data.storeId !== storeId || data.available !== true) return null;\n    return {\n      id: snapshot.id,\n      name: typeof data.name === 'string' ? data.name : '',\n      description: typeof data.description === 'string' ? data.description : '',\n      price: typeof data.price === 'number' ? data.price : null,\n      photoUrl: typeof data.photoUrl === 'string' ? data.photoUrl : '',\n      updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : ''\n    };\n  },\n";
 // Phase 1 is presentation only: pin accepted money, permissions, delivery, history and Rules contracts.
 const pins={
   "functions/storePromotionPricing.js": "10fd12a93fb257fde306fadd7de90f21ce5fabc6f9c2eb9da97b4f46e62c0b82",
@@ -48,6 +50,10 @@ const tripChargeUpdates: Record<string,string> = {"functions/manualPosOrders.js"
 test('POS UI refinement preserves accepted financial, delivery, permissions, date and history code bytes',()=>{
  for(const [file,hash] of Object.entries(pins)){
  let bytes=readFileSync(new URL('../../../'+file,import.meta.url),'utf8');
+ if(file==='functions/index.js'){
+  assert.equal(bytes.split(setSharingPublicLoader).length,2,'exactly one public Set Sharing loader');
+  bytes=bytes.replace(setSharingPublicLoader,'');
+ }
  // Only the approved rollout admission wrapper differs; pin all financial/auth/booking bytes to the accepted implementation.
  if(file==='functions/manualPosOrders.js')bytes=bytes
   .replace("import {productionTripPricingWritesEnabled} from './posTripPricingRelease.js';\n",'')
