@@ -214,21 +214,6 @@ const publicStorePreviewHandler = createStoreSocialPreviewHandler({
       updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : ''
     };
   },
-  loadSet: async (storeId, setId) => {
-    // Use a document lookup and verify ownership before projecting public fields.
-    const snapshot = await db.collection('storeSets').doc(setId).get();
-    if (!snapshot.exists) return null;
-    const data = snapshot.data();
-    if (data.storeId !== storeId || data.available !== true) return null;
-    return {
-      id: snapshot.id,
-      name: typeof data.name === 'string' ? data.name : '',
-      description: typeof data.description === 'string' ? data.description : '',
-      price: typeof data.price === 'number' ? data.price : null,
-      photoUrl: typeof data.photoUrl === 'string' ? data.photoUrl : '',
-      updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : ''
-    };
-  },
   loadProduct: async (storeId, productSlug) => {
     const snapshot = await db.collection('storeProducts')
       .where('storeId', '==', storeId)

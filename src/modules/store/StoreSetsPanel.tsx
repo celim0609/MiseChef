@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Copy, Pencil, Plus, Trash2, X } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import type { Recipe } from '../../types';
@@ -11,12 +11,9 @@ import {
   getStoreSetUnavailableReason,
   validateStoreSet
 } from './storeSetModel';
-import { createStoreQrDataUrl, getStoreSetShareData } from './customerEntry';
 import type { StoreProduct, StoreSet, StoreSetDraft } from './types';
 
 interface StoreSetsPanelProps {
-  storeSlug: string;
-  storeName: string;
   currentUser: User;
   workspaceId: string;
   currency: 'MYR' | 'SGD';
@@ -50,8 +47,6 @@ const toDraft = (set: StoreSet): StoreSetDraft => ({
 });
 
 export default function StoreSetsPanel({
-  storeSlug,
-  storeName,
   currentUser,
   workspaceId,
   currency,
@@ -61,27 +56,6 @@ export default function StoreSetsPanel({
   onSetsChange,
   onMessage
 }: StoreSetsPanelProps) {
-  const [sharing, setSharing] = useState<StoreSet | null>(null);
-  const [qr, setQr] = useState('');
-  const [shareStatus, setShareStatus] = useState('');
-  const shareData = sharing ? getStoreSetShareData(window.location.origin, { slug: storeSlug, name: storeName }, sharing) : null;
-  useEffect(() => {
-    let cancelled = false;
-    setQr('');
-    setShareStatus('');
-    if (shareData) void createStoreQrDataUrl(shareData.url).then(value => { if (!cancelled) setQr(value); }).catch(() => { if (!cancelled) setShareStatus('Unable to create QR code. Please try again.'); });
-    return () => { cancelled = true; };
-  }, [shareData?.url]);
-  const shareLink = async (copy: boolean) => {
-    if (!shareData) return;
-    try {
-      if (!copy && typeof navigator.share === 'function') await navigator.share(shareData);
-      else await navigator.clipboard.writeText(shareData.url);
-      setShareStatus(copy ? 'Set link copied.' : 'Set shared.');
-    } catch (error) {
-      if ((error as Error).name !== 'AbortError') setShareStatus('Unable to share. Select and copy the link below.');
-    }
-  };
   const [draft, setDraft] = useState<StoreSetDraft>(() => emptyDraft(sets.length));
   const [editing, setEditing] = useState<StoreSet | null>(null);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
@@ -246,23 +220,10 @@ export default function StoreSetsPanel({
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {sets.map(set => {
           const reason = getStoreSetUnavailableReason(set, products);
-          return <article key={set.id} className="overflow-hidden rounded-3xl bg-white shadow-sm"><div className="aspect-[16/9] bg-surface-container-low">{set.photoUrl && <img src={set.photoUrl} alt="" className="h-full w-full object-cover" />}</div><div className="p-5"><div className="flex justify-between gap-3"><div><p className="text-[10px] font-extrabold uppercase tracking-wider text-secondary">{set.category || 'Set'}</p><h3 className="mt-1 font-display text-xl font-bold text-primary">{set.name}</h3></div><p className="text-sm font-extrabold text-secondary">{formatRegionCurrency(set.price, currency)}</p></div><p className={`mt-3 text-xs font-bold ${reason ? 'text-error' : 'text-green-700'}`}>{reason || 'Available for ordering'}</p><div className="mt-4 flex flex-wrap gap-2">{storeSlug && <button type="button" onClick={() => setSharing(set)} className="rounded-full bg-surface-container px-3 py-2 text-xs font-extrabold text-primary">Share</button>}<button type="button" onClick={() => openEdit(set)} className="rounded-full bg-surface-container px-3 py-2 text-xs font-extrabold text-primary"><Pencil className="mr-1 inline h-3.5 w-3.5" /> Edit</button><button type="button" onClick={() => toggleAvailability(set)} className="rounded-full bg-surface-container px-3 py-2 text-xs font-extrabold text-primary">{set.available ? 'Deactivate' : 'Activate'}</button><button type="button" onClick={() => duplicate(set)} className="rounded-full bg-surface-container px-3 py-2 text-xs font-extrabold text-primary"><Copy className="mr-1 inline h-3.5 w-3.5" /> Duplicate</button><button type="button" aria-label={`Delete ${set.name}`} onClick={() => remove(set)} className="rounded-full bg-error/10 px-3 py-2 text-xs font-extrabold text-error"><Trash2 className="h-3.5 w-3.5" /></button></div></div></article>;
+          return <article key={set.id} className="overflow-hidden rounded-3xl bg-white shadow-sm"><div className="aspect-[16/9] bg-surface-container-low">{set.photoUrl && <img src={set.photoUrl} alt="" className="h-full w-full object-cover" />}</div><div className="p-5"><div className="flex justify-between gap-3"><div><p className="text-[10px] font-extrabold uppercase tracking-wider text-secondary">{set.category || 'Set'}</p><h3 className="mt-1 font-display text-xl font-bold text-primary">{set.name}</h3></div><p className="text-sm font-extrabold text-secondary">{formatRegionCurrency(set.price, currency)}</p></div><p className={`mt-3 text-xs font-bold ${reason ? 'text-error' : 'text-green-700'}`}>{reason || 'Available for ordering'}</p><div className="mt-4 flex flex-wrap gap-2"><button type="button" onClick={() => openEdit(set)} className="rounded-full bg-surface-container px-3 py-2 text-xs font-extrabold text-primary"><Pencil className="mr-1 inline h-3.5 w-3.5" /> Edit</button><button type="button" onClick={() => toggleAvailability(set)} className="rounded-full bg-surface-container px-3 py-2 text-xs font-extrabold text-primary">{set.available ? 'Deactivate' : 'Activate'}</button><button type="button" onClick={() => duplicate(set)} className="rounded-full bg-surface-container px-3 py-2 text-xs font-extrabold text-primary"><Copy className="mr-1 inline h-3.5 w-3.5" /> Duplicate</button><button type="button" aria-label={`Delete ${set.name}`} onClick={() => remove(set)} className="rounded-full bg-error/10 px-3 py-2 text-xs font-extrabold text-error"><Trash2 className="h-3.5 w-3.5" /></button></div></div></article>;
         })}
         {sets.length === 0 && <div className="rounded-3xl border border-dashed border-outline-variant bg-white/50 px-6 py-14 text-center sm:col-span-2 lg:col-span-3"><h3 className="font-display text-2xl font-bold text-primary">No sets yet</h3><p className="mt-2 text-sm font-bold text-on-surface-variant">Create one set and let customers choose from your existing products.</p></div>}
       </div>
-      {sharing && shareData && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"><section role="dialog" aria-modal="true" aria-labelledby="share-set-title" className="max-h-[90vh] w-full max-w-md overflow-auto rounded-3xl bg-white p-6">
-        <button type="button" aria-label="Close set sharing" onClick={() => setSharing(null)} className="float-right rounded-full p-2"><X /></button>
-        <h2 id="share-set-title" className="text-xl font-bold">Share {sharing.name}</h2>
-        {qr && <><img src={qr} alt={`QR code for ${sharing.name}`} className="mx-auto mt-4 h-56 w-56" /><a href={qr} download={`${storeSlug}-${sharing.id}-qr.png`} className="block text-center underline">Download QR code</a></>}
-        <input aria-label="Direct set URL" readOnly value={shareData.url} onFocus={event => event.currentTarget.select()} className="mt-4 w-full rounded-xl border p-3" />
-        <div className="mt-4 flex flex-wrap gap-3">
-          {typeof navigator.share === 'function' && <button type="button" onClick={() => void shareLink(false)}>Share</button>}
-          <button type="button" onClick={() => void shareLink(true)}>Copy link</button>
-          <a href={`https://wa.me/?text=${encodeURIComponent(`${shareData.title}\n${shareData.text}\n${shareData.url}`)}`} target="_blank" rel="noreferrer">WhatsApp</a>
-          <a href={shareData.url} target="_blank" rel="noreferrer">Open set</a>
-        </div>
-        {shareStatus && <p role="status" className="mt-3 text-sm">{shareStatus}</p>}
-      </section></div>}
     </section>
   );
 }

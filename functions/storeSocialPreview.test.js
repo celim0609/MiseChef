@@ -296,32 +296,3 @@ test('Group Delivery deep links serve the app shell only in Beta', async () => {
     if (expected === 200) assert.match(response.body, /assets\/app.js/);
   }
 });
-
-test('Set links serve their own cover, name, price and canonical URL for GET and HEAD', async () => {
-  const reads = [];
-  const handler = createStoreSocialPreviewHandler({
-    projectId: 'misechef-beta-fa4bf',
-    loadStore: async slug => ({ id: 'store-a', slug, name: 'Breakfast', currency: 'SGD' }),
-    loadSet: async (storeId, setId) => {
-      reads.push([storeId, setId]);
-      return setId === 'morning' ? { id: setId, name: 'Morning & Lunch', description: 'Fresh choices', price: 12.5, photoUrl: 'https://cdn.example/set.jpg', updatedAt: 'v2' } : null;
-    },
-    loadAppShell: async () => appShell
-  });
-  const request = { method: 'GET', path: '/store/breakfast/set/morning', get: () => '' };
-  const response = createResponse();
-  await handler(request, response);
-  assert.equal(response.statusCode, 200);
-  assert.match(response.body, /Morning &amp; Lunch/);
-  assert.match(response.body, /12\.50/);
-  assert.match(response.body, /set\.jpg\?misechef_store_v=v2/);
-  assert.match(response.body, /property="og:url" content="https:\/\/misechef-beta-fa4bf.web.app\/store\/breakfast\/set\/morning"/);
-  const head = createResponse();
-  await handler({ ...request, method: 'HEAD' }, head);
-  assert.equal(head.ended, true);
-  assert.equal(head.body, '');
-  const missing = createResponse();
-  await handler({ ...request, path: '/store/breakfast/set/missing' }, missing);
-  assert.doesNotMatch(missing.body, /Morning|set\.jpg|12\.50/);
-  assert.deepEqual(reads, [['store-a', 'morning'], ['store-a', 'morning'], ['store-a', 'missing']]);
-});
