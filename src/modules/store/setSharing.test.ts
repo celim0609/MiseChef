@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { resolvePublicRoute } from '../public/publicRoutes';
 import { createStoreQrDataUrl, getStoreSetShareData } from './customerEntry';
 
@@ -14,4 +15,10 @@ test('individual set links round trip immutable IDs and keep the current environ
   let encoded = '';
   await createStoreQrDataUrl(first.url, async (url, options) => { encoded = url; assert.equal(options.width, 1200); return 'qr'; });
   assert.equal(encoded, first.url);
+});
+
+
+test('desktop cart remains reachable from the individual set page', () => {
+  const source = readFileSync(new URL('./PublicStorePage.tsx', import.meta.url), 'utf8');
+  assert.match(source, /cartCount > 0 && \(Boolean\(productSlug \|\| setId\) \|\| isCatalogueCartVisible\)/);
 });

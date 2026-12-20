@@ -1,7 +1,6 @@
 import { validateWeeklyMealPlan } from '../../../../functions/storeWeeklyMealPlan.js';
 import {
   collection,
-  documentId,
   deleteField,
   deleteDoc,
   doc,
@@ -48,6 +47,20 @@ import {
   filterPublicAvailableProducts
 } from '../storeProductVisibility';
 import { buildStoreSettingsUpdate } from './storeSettingsUpdate';
+
+// Inactive or missing public documents may be denied by Rules; that is an unavailable link,
+// while network/server failures must still reach the normal Store load error state.
+const readAvailablePublicStoreDocument = async (collectionName: 'storeSets' | 'storeProducts', id: string, storeId: string) => {
+  if (!db || !id || id.includes('/')) return null;
+  try {
+    const snapshot = await getDoc(doc(db, collectionName, id));
+    const data = snapshot.data();
+    return snapshot.exists() && data?.storeId === storeId && data.available === true ? snapshot : null;
+  } catch (error) {
+    if ((error as { code?: string }).code === 'permission-denied') return null;
+    throw error;
+  }
+};
 
 const removeUndefinedFields = <T,>(value: T): T => {
   if (Array.isArray(value)) return value.map(item => removeUndefinedFields(item)) as T;
@@ -575,13 +588,14 @@ export const storeService = {
       collection(db, 'storeSets'),
       where('storeId', '==', store.id),
       where('available', '==', true),
-      ...(requestedSetId ? [where(documentId(), '==', requestedSetId)] : []),
       limit(50)
     );
     const [productSnapshot, optionGroupSnapshot, setSnapshot] = await Promise.all([
       getDocs(productsQuery),
       getDocs(optionGroupsQuery),
-      getDocs(setsQuery)
+      requestedSetId
+        ? readAvailablePublicStoreDocument('storeSets', requestedSetId, store.id).then(snapshot => ({ docs: snapshot ? [snapshot] : [] }))
+        : getDocs(setsQuery)
     ]);
     const products = filterPublicAvailableProducts(productSnapshot.docs
       .map(productDoc => normalizeStoreProduct(productDoc.id, productDoc.data() as Record<string, unknown>))
@@ -598,12 +612,8 @@ export const storeService = {
     if (requestedSetId && sets.length) {
       const missingIds = [...new Set(sets.flatMap(set => set.groups.flatMap(group => group.options.map(option => option.productId))))]
         .filter(id => !products.some(product => product.id === id));
-      for (let offset = 0; offset < missingIds.length; offset += 30) {
-        const snapshot = await getDocs(query(collection(db, 'storeProducts'),
-          where('storeId', '==', store.id), where('available', '==', true),
-          where(documentId(), 'in', missingIds.slice(offset, offset + 30))));
-        products.push(...filterPublicAvailableProducts(snapshot.docs.map(item => normalizeStoreProduct(item.id, item.data())), store.id));
-      }
+      const snapshots = await Promise.all(missingIds.map(id => readAvailablePublicStoreDocument('storeProducts', id, store.id)));
+      products.push(...filterPublicAvailableProducts(snapshots.flatMap(item => item ? [normalizeStoreProduct(item.id, item.data() as Record<string, unknown>)] : []), store.id));
     }
     return { store, products, optionGroups, sets };
   }
