@@ -16,3 +16,10 @@ test('manual Store trips expose the existing quotation action without relying on
  assert.match(render(),/Request Lalamove/);assert.match(renderToStaticMarkup(<ManualDeliveryBooking order={order} fulfilmentId={day.id} canBookDelivery/>),/Request Lalamove/);delete order.delivery;day.destination={formattedAddress:'Synthetic school',latitude:'3.2',longitude:'101.2'};assert.match(render(),/Request Lalamove/);assert.doesNotMatch(render(),/disabled=""/);
  day.deliveryArrangement='customer';assert.equal(render(),'');day.method='pickup';assert.equal(render(),'');
 });
+
+test('forward recovery hides new V2 booking while preserving known and uncertain booking controls',()=>{
+ const order=deliveryOrderCase() as unknown as StoreOrder,day=order.fulfilments![0];order.deliveryPricingSnapshot={version:2} as any;
+ order.fulfilmentOperations[day.id]={dispatch:{status:'outcome_unknown',requestId:'synthetic'},providerOrder:{orderId:'synthetic-known'}} as any;
+ const html=renderToStaticMarkup(<ManualDeliveryBooking order={order} fulfilmentId={day.id} canBookDelivery/>);
+ assert.doesNotMatch(html,/Request Lalamove/);assert.match(html,/synthetic-known/);assert.match(html,/Reconcile existing request/);assert.match(html,/Refresh Lalamove status/);
+});

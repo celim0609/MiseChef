@@ -1,7 +1,7 @@
 // Explicit application rollout scope. No global write switch and no provider-operation authority.
 // This immutable release artifact is reviewed with the exact protected Production candidate.
 export const POS_TRIP_PRICING_RELEASE = Object.freeze({
-  enabled: true,
+  enabled: false,
   projectId: 'misechef-fa4bf',
   workspaceId: 'stShXwdbIzOh14ItTtQ4hRB5oBz1',
   storeId: 'stShXwdbIzOh14ItTtQ4hRB5oBz1',
