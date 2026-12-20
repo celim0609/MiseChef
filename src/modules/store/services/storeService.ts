@@ -48,20 +48,6 @@ import {
 } from '../storeProductVisibility';
 import { buildStoreSettingsUpdate } from './storeSettingsUpdate';
 
-// Inactive or missing public documents may be denied by Rules; that is an unavailable link,
-// while network/server failures must still reach the normal Store load error state.
-const readAvailablePublicStoreDocument = async (collectionName: 'storeSets' | 'storeProducts', id: string, storeId: string) => {
-  if (!db || !id || id.includes('/')) return null;
-  try {
-    const snapshot = await getDoc(doc(db, collectionName, id));
-    const data = snapshot.data();
-    return snapshot.exists() && data?.storeId === storeId && data.available === true ? snapshot : null;
-  } catch (error) {
-    if ((error as { code?: string }).code === 'permission-denied') return null;
-    throw error;
-  }
-};
-
 const removeUndefinedFields = <T,>(value: T): T => {
   if (Array.isArray(value)) return value.map(item => removeUndefinedFields(item)) as T;
 
@@ -553,7 +539,7 @@ export const storeService = {
     await deleteDoc(doc(db, 'storeSets', setId));
   },
 
-  async getPublicStore(slug: string, requestedSetId?: string): Promise<PublicStoreData | null> {
+  async getPublicStore(slug: string): Promise<PublicStoreData | null> {
     if (import.meta.env.DEV && import.meta.env.VITE_STORE_QA_FIXTURE === 'true') {
       const { createPublicStoreQaFixture } = await import('../testing/publicStoreQaFixture');
       return createPublicStoreQaFixture(slug);
@@ -593,9 +579,7 @@ export const storeService = {
     const [productSnapshot, optionGroupSnapshot, setSnapshot] = await Promise.all([
       getDocs(productsQuery),
       getDocs(optionGroupsQuery),
-      requestedSetId
-        ? readAvailablePublicStoreDocument('storeSets', requestedSetId, store.id).then(snapshot => ({ docs: snapshot ? [snapshot] : [] }))
-        : getDocs(setsQuery)
+      getDocs(setsQuery)
     ]);
     const products = filterPublicAvailableProducts(productSnapshot.docs
       .map(productDoc => normalizeStoreProduct(productDoc.id, productDoc.data() as Record<string, unknown>))
@@ -609,12 +593,6 @@ export const storeService = {
       .map(setDocument => normalizeStoreSet(setDocument.id, setDocument.data() as Record<string, unknown>))
       .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
 
-    if (requestedSetId && sets.length) {
-      const missingIds = [...new Set(sets.flatMap(set => set.groups.flatMap(group => group.options.map(option => option.productId))))]
-        .filter(id => !products.some(product => product.id === id));
-      const snapshots = await Promise.all(missingIds.map(id => readAvailablePublicStoreDocument('storeProducts', id, store.id)));
-      products.push(...filterPublicAvailableProducts(snapshots.flatMap(item => item ? [normalizeStoreProduct(item.id, item.data() as Record<string, unknown>)] : []), store.id));
-    }
     return { store, products, optionGroups, sets };
   }
 };

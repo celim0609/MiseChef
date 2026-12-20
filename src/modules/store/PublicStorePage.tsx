@@ -173,7 +173,7 @@ function PaymentMethodIcon({ methodId }: { methodId: StorePaymentMethodId }) {
   return <QrCode className={iconClassName} aria-hidden="true" />;
 }
 
-export default function PublicStorePage({ slug, productSlug, setId, promotionId, groupOrder, currentUser }: { slug: string; productSlug?: string; setId?: string; promotionId?: string; groupOrder?: PublicGroupOrder; currentUser?: User | null }) {
+export default function PublicStorePage({ slug, productSlug, promotionId, groupOrder, currentUser }: { slug: string; productSlug?: string; promotionId?: string; groupOrder?: PublicGroupOrder; currentUser?: User | null }) {
   const catalogueTopRef = useRef<HTMLElement | null>(null);
   const hotDealsSectionRef = useRef<HTMLElement | null>(null);
   const catalogueEndRef = useRef<HTMLDivElement | null>(null);
@@ -319,7 +319,7 @@ export default function PublicStorePage({ slug, productSlug, setId, promotionId,
     setIsLoading(true);
     setHasError(false);
 
-    storeService.getPublicStore(slug, setId)
+    storeService.getPublicStore(slug)
       .then(storeData => {
         if (isCancelled) return;
         setData(storeData);
@@ -348,7 +348,7 @@ export default function PublicStorePage({ slug, productSlug, setId, promotionId,
     return () => {
       isCancelled = true;
     };
-  }, [groupOrder?.id, slug, setId]);
+  }, [groupOrder?.id, slug]);
 
   useEffect(() => {
     if (!currentUser) {
@@ -1470,18 +1470,6 @@ export default function PublicStorePage({ slug, productSlug, setId, promotionId,
       )}
 
       <div>
-        {setId && (() => {
-          const set = data?.sets.find(candidate => candidate.id === setId);
-          const reason = set ? getStoreSetUnavailableReason(set, products) : 'This set is not currently available from this Store.';
-          return <section aria-labelledby="standalone-set-title" className="overflow-hidden rounded-3xl border border-surface-container-high bg-white p-6 shadow-sm">
-            <a href={`/store/${encodeURIComponent(store.slug)}`} className="text-sm font-bold text-primary">Back to Store</a>
-            {set?.photoUrl && <img src={set.photoUrl} alt={set.name} className="mt-4 max-h-96 w-full rounded-2xl object-cover" referrerPolicy="no-referrer" />}
-            <h2 id="standalone-set-title" className="mt-4 font-display text-3xl font-bold text-primary">{set?.name || 'Set unavailable'}</h2>
-            {set && <><p className="mt-3 text-xl font-extrabold text-secondary">{formatRegionCurrency(set.price, store.currency)}</p><p className="mt-3 text-sm">{set.description}</p></>}
-            {reason && <p role="status" className="mt-3 text-sm font-bold text-error">{reason}</p>}
-            {set && canOrderPickup && <button type="button" disabled={Boolean(reason)} onClick={() => startAddingSet(set)} className="mt-5 rounded-full bg-primary px-5 py-3 text-sm font-bold text-on-primary disabled:opacity-45">{reason ? 'Currently unavailable' : 'Choose Set'}</button>}
-          </section>;
-        })()}
         {productSlug && (requestedProduct ? (
           <section aria-labelledby="standalone-product-title" className="overflow-hidden rounded-3xl border border-surface-container-high bg-white shadow-sm">
             <div className="border-b border-surface-container-high px-5 py-4 sm:px-6">
@@ -1512,7 +1500,7 @@ export default function PublicStorePage({ slug, productSlug, setId, promotionId,
             <a href={`/store/${encodeURIComponent(store.slug)}`} className="mt-6 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 font-sans text-xs font-extrabold text-on-primary"><ArrowRight className="h-4 w-4 rotate-180" /> Back to Store</a>
           </section>
         ))}
-        <section ref={catalogueTopRef} className={productSlug || setId ? 'hidden' : 'min-w-0'}>
+        <section ref={catalogueTopRef} className={productSlug ? 'hidden' : 'min-w-0'}>
           <p className="font-sans text-[10px] font-extrabold uppercase tracking-[0.2em] text-secondary">Products &amp; Sets</p>
           <h2 className="mt-2 font-display text-3xl font-bold text-primary">Available now</h2>
           {productSlug && data && !requestedProduct && (
@@ -2063,7 +2051,7 @@ export default function PublicStorePage({ slug, productSlug, setId, promotionId,
         </aside>
       </div>
 
-      {cartCount > 0 && (Boolean(productSlug || setId) || isCatalogueCartVisible) && !isCheckoutOpen && (
+      {cartCount > 0 && (Boolean(productSlug) || isCatalogueCartVisible) && !isCheckoutOpen && (
         <button type="button" onClick={() => setIsCheckoutOpen(true)} className="fixed bottom-6 right-6 z-40 hidden min-h-12 items-center rounded-full bg-primary px-5 py-3 font-sans text-sm font-extrabold text-on-primary shadow-xl shadow-primary/25 transition-transform hover:-translate-y-0.5 lg:inline-flex">View Cart · {cartCount} {cartCount === 1 ? 'item' : 'items'} · {fulfilmentMethod === 'delivery' && !deliveryQuoteReady ? 'Delivery pending' : formatRegionCurrency(checkoutTotal, store.currency)}</button>
       )}
 

@@ -5,7 +5,6 @@ export type PublicRoute =
   | { page: 'stores' }
   | { page: 'store'; slug: string }
   | { page: 'group-delivery'; slug: string }
-  | { page: 'store-set'; storeSlug: string; setId: string }
   | { page: 'store-product'; storeSlug: string; productSlug: string }
   | { page: 'store-promotion'; storeSlug: string; promotionId: string }
   | { page: 'host'; slug: string }
@@ -48,9 +47,6 @@ export const resolvePublicRoute = (pathname: string): PublicRoute | null => {
 
   const recipeMatch = pathname.match(/^\/recipes\/([^/]+)\/?$/);
   if (recipeMatch?.[1]) return { page: 'recipe', slug: readSegment(recipeMatch[1]) };
-
-  const setMatch = pathname.match(/^\/store\/([^/]+)\/set\/([^/]+)\/?$/);
-  if (setMatch) return { page: 'store-set', storeSlug: readSegment(setMatch[1]), setId: readSegment(setMatch[2]) };
 
   const storeProductMatch = pathname.match(/^\/store\/([^/]+)\/product\/([^/]+)\/?$/);
   if (storeProductMatch?.[1] && storeProductMatch[2]) {

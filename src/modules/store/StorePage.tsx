@@ -1564,8 +1564,6 @@ export default function StorePage({
 
       {activeView === 'sets' && (
         <StoreSetsPanel
-          storeSlug={store?.slug || ''}
-          storeName={store?.name || ''}
           currentUser={currentUser}
           workspaceId={workspace.id}
           currency={region.currency}

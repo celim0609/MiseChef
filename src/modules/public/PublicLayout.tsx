@@ -56,7 +56,7 @@ export default function PublicLayout({ pathname, currentUser, onSignOut }: { pat
   const [isNightMode, setIsNightMode] = useState(() => typeof document !== 'undefined' && document.documentElement.dataset.appearance === 'dark');
 
   const isHostIndex = route.page === 'host' && route.slug === 'groups';
-  const routeStoreSlug = route.page === 'store' || route.page === 'store-set' || route.page === 'store-product' || route.page === 'store-promotion' || (route.page === 'host' && !isHostIndex) ? ((route.page === 'store-set' || route.page === 'store-product' || route.page === 'store-promotion') ? route.storeSlug : route.slug) : '';
+  const routeStoreSlug = route.page === 'store' || route.page === 'store-product' || route.page === 'store-promotion' || (route.page === 'host' && !isHostIndex) ? ((route.page === 'store-product' || route.page === 'store-promotion') ? route.storeSlug : route.slug) : '';
   const hostStoreCandidate = resolvePublicHostStoreCandidate(
     routeStoreSlug,
     route.page === 'group' ? groupStoreSlug : '',
@@ -64,7 +64,6 @@ export default function PublicLayout({ pathname, currentUser, onSignOut }: { pat
   );
   const hostAction = resolvePublicHostMenuAction(hostLookup, hostStoreCandidate, currentUser?.uid || '');
   const orderIntent = route.page === 'store'
-    || route.page === 'store-set'
     || route.page === 'store-product'
     || route.page === 'store-promotion'
     || route.page === 'group'
@@ -74,8 +73,6 @@ export default function PublicLayout({ pathname, currentUser, onSignOut }: { pat
     ? `/store/${encodeURIComponent(route.slug)}/group-delivery${window.location.search}`
     : route.page === 'store'
     ? `/store/${encodeURIComponent(route.slug)}`
-    : route.page === 'store-set'
-      ? `/store/${encodeURIComponent(route.storeSlug)}/set/${encodeURIComponent(route.setId)}`
     : route.page === 'store-product'
       ? `/store/${encodeURIComponent(route.storeSlug)}/product/${encodeURIComponent(route.productSlug)}`
     : route.page === 'store-promotion'
@@ -246,9 +243,6 @@ export default function PublicLayout({ pathname, currentUser, onSignOut }: { pat
       return <PublicStorePage slug={route.slug} currentUser={currentUser} />;
     }
 
-    if (route.page === 'store-set') {
-      return <PublicStorePage slug={route.storeSlug} setId={route.setId} currentUser={currentUser} />;
-    }
     if (route.page === 'store-product') {
       return <PublicStorePage slug={route.storeSlug} productSlug={route.productSlug} currentUser={currentUser} />;
     }
