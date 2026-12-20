@@ -1,6 +1,6 @@
 import InvoiceAuditHistory from '../../components/InvoiceAuditHistory';
 import InvoiceFinancialEditor from '../../components/InvoiceFinancialEditor';
-import { useEffect, useState, type CSSProperties, type ChangeEvent } from 'react';
+import { useEffect, useState, type ChangeEvent } from 'react';
 import { Archive, ArrowLeft, CheckCircle2, Download, FileJson, FileSpreadsheet, Loader2, RotateCcw, RotateCw, Sparkles, Trash2, XCircle, ZoomIn, ZoomOut } from 'lucide-react';
 import { createInvoiceReviewItems, getInvoiceDisplayName, getInvoiceSecondaryLabel, getInvoiceSupplierName, ingredientService, invoiceImportService, invoiceLifecycleService, invoiceProcessor, invoiceService, matchInvoiceItemsToIngredients, validateInvoiceImportMatches } from '../../services';
 import { getCustomerFriendlyErrorMessage } from '../../../../utils/customerErrorMessages';
@@ -78,8 +78,6 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
   const [ingredients, setIngredients] = useState<CostingIngredient[]>([]);
   const { confirm, finish, dialog } = useInvoiceConfirmation();
   const [auditOpen,setAuditOpen]=useState(false);
-  const [panelWidth,setPanelWidth]=useState(()=>{try{const value=Number(localStorage.getItem('misechef:invoice-detail:panel-width'));return value>=35&&value<=70?value:56;}catch{return 56;}});
-  const rememberWidth=(value:number)=>{const width=Math.max(35,Math.min(70,value));setPanelWidth(width);try{localStorage.setItem('misechef:invoice-detail:panel-width',String(width));}catch{}};
   const [ingredientReviewOpen, setIngredientReviewOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
@@ -89,7 +87,6 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
   const [reviewItems, setReviewItems] = useState<CostingInvoiceReviewedItem[]>([]);
   const [ingredientMatches, setIngredientMatches] = useState<InvoiceImportMatch[]>([]);
   const [reviewMessage, setReviewMessage] = useState('');
-  const [isFinancialBusy, setIsFinancialBusy] = useState(false);
   const [lifecycleAction, setLifecycleAction] = useState<'archive' | 'restore' | 'delete' | 'rollback' | null>(null);
   const [displayNameDraft, setDisplayNameDraft] = useState('');
   const [isEditingDisplayName, setIsEditingDisplayName] = useState(false);
@@ -136,7 +133,7 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
   }, [invoiceId, userId, workspaceId]);
 
   const processInvoice = async (action: 'process' | 'reprocess') => {
-    if (!invoice || !canManageInvoices || processingAction || isFinancialBusy) return;
+    if (!invoice || !canManageInvoices || processingAction) return;
     if (invoice.approvedAt && !invoice.expenseRecord) {setReviewMessage('Historical approved invoice: reconcile its existing accounting treatment before reprocessing. Recovery preview is read only.');return invoice;}
 
     if (action === 'reprocess' && !await confirm({ title: 'Reprocess invoice', invoice, message: 'Extract the invoice details again from the original attachment. Unsaved ingredient review choices will be reset. Verified financial information and recorded expenses are preserved.', confirmLabel: 'Reprocess' })) return;
@@ -485,7 +482,7 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
   const rawOcrJson = invoice.extractedData ? JSON.stringify(invoice.extractedData, null, 2) : '';
   const isImported = invoice.processingStatus === 'Imported' || Boolean(invoice.approvedAt);
   const isArchived = invoice.processingStatus === 'Archived';
-  const isLifecycleBusy = lifecycleAction !== null || isFinancialBusy;
+  const isLifecycleBusy = lifecycleAction !== null;
   const invoiceDisplayName = getInvoiceDisplayName(invoice);
   const invoiceSecondaryLabel = getInvoiceSecondaryLabel(invoice);
   const ocrSupplierName = getInvoiceSupplierName(invoice);
@@ -495,54 +492,23 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
   })));
 
   return (
-    <div className="invoice-detail-workspace space-y-4 text-sm">
-      <style>{invoiceDetailStyles}</style>
+    <div className="space-y-4 text-sm">
       {dialog}
       <InvoiceNotice message={errorMessage || invoice.errorMessage || ''} error />
       <InvoiceNotice message={reviewMessage} />
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <button type="button" onClick={onBack} className="inline-flex items-center gap-2 rounded-full border border-surface-container-high px-5 py-3 font-sans text-xs font-extrabold text-primary">
           <ArrowLeft className="h-4 w-4" />
           Back
         </button>
-        <details className="invoice-more" onKeyDown={event=>{if(event.key==='Escape'){event.currentTarget.open=false;event.currentTarget.querySelector('summary')?.focus();}}}><summary aria-label="More invoice options">More ⋯</summary><div className="invoice-more-content">
-        <button type="button" disabled={!canManageInvoices||isProcessing||isFinancialBusy||isImporting||isArchived||isLifecycleBusy} onClick={()=>void processInvoice(hasOcrData?'reprocess':'process')}>{isProcessing?'Extracting…':hasOcrData?'Re-extract':'Extract from original'}</button>
-        <button type="button" disabled={isProcessing||isImporting||isArchived||isFinancialBusy} onClick={event=>{setIngredientReviewOpen(value=>!value);event.currentTarget.closest('details')?.removeAttribute('open');}}>Ingredient Import · optional</button>
-        <button type="button" onClick={event=>{setAuditOpen(value=>!value);event.currentTarget.closest('details')?.removeAttribute('open');}}>Audit History</button>
-<details><summary>Invoice name</summary>            <div className="min-w-0 flex-1">
+        <span className={`inline-flex w-fit items-center gap-2 rounded-full border px-4 py-2 font-sans text-xs font-extrabold ${confidenceClassName[confidence]}`}>
+          <Sparkles className="h-4 w-4" />
+          OCR Confidence: {confidence}
+        </span>
+      </div>
 
-              {isEditingDisplayName ? (
-                <div className="mt-2 space-y-2">
-                  <input
-                    value={displayNameDraft}
-                    onChange={event => setDisplayNameDraft(event.target.value)}
-                    maxLength={120}
-                    aria-label="Invoice display name"
-                    className="w-full max-w-xl rounded-xl border border-surface-container-high bg-surface px-3 py-2 font-display text-xl font-bold text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"
-                  />
-                  <div className="flex flex-wrap gap-2">
-                    <button type="button" onClick={handleSaveDisplayName} disabled={isSavingDisplayName} className="rounded-full bg-primary px-4 py-2 font-sans text-xs font-extrabold text-on-primary disabled:opacity-50">
-                      {isSavingDisplayName ? 'Saving...' : 'Save Name'}
-                    </button>
-                    {ocrSupplierName && <button type="button" onClick={() => setDisplayNameDraft(ocrSupplierName)} className="rounded-full border border-surface-container-high px-4 py-2 font-sans text-xs font-extrabold text-primary">Use OCR Supplier</button>}
-                    <button type="button" onClick={() => { setDisplayNameDraft(invoiceDisplayName); setIsEditingDisplayName(false); }} className="rounded-full border border-surface-container-high px-4 py-2 font-sans text-xs font-extrabold text-primary">Cancel</button>
-                  </div>
-                </div>
-              ) : (
-                <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <h2 className="font-display text-xl font-bold text-primary tracking-tight">{invoiceDisplayName}</h2>
-                  {canManageInvoices && ocrSupplierName && (
-                    <button type="button" onClick={() => { setDisplayNameDraft(invoiceDisplayName); setIsEditingDisplayName(true); }} className="rounded-full border border-surface-container-high px-3 py-1.5 font-sans text-[10px] font-extrabold text-primary">Edit Name</button>
-                  )}
-                </div>
-              )}
-
-
-            </div>
-</details>
-        <details><summary>Processing details</summary><dl className="space-y-2 p-2 text-xs"><dt>Uploaded</dt><dd>{formatDate(invoice.uploadDate)}</dd><dt>Processed</dt><dd>{formatDate(invoice.processingCompletedAt)}</dd><dt>Processing time</dt><dd>{formatProcessingTime(invoice.processingStartedAt,invoice.processingCompletedAt)}</dd><dt>OCR confidence</dt><dd>{confidence}</dd><dt>Extracted subtotal / GST</dt><dd>{formatMoney(subtotal,invoiceCurrency)} / {formatMoney(gst,invoiceCurrency)}</dd><dt>Original filename</dt><dd>{invoice.fileName}</dd></dl></details>
       {canManageInvoices && (
-        <details className="invoice-detail-tools rounded-lg border border-surface-container-high bg-surface p-3"><summary className="cursor-pointer text-xs">Archive, restore & delete</summary>
+        <section className="rounded-2xl border border-surface-container-high bg-surface p-4 shadow-sm">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <p className="font-sans text-[10px] font-extrabold uppercase tracking-[0.18em] text-secondary">Lifecycle Management</p>
@@ -572,14 +538,42 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
               </button>
             </div>
           </div>
-        </details>
+        </section>
       )}
-        </div></details>
-      </div>
-      <div className="invoice-detail-columns" style={{'--invoice-left':`${panelWidth}%`} as CSSProperties}>
+
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[1.2fr_0.8fr]">
         <section className="rounded-2xl border border-surface-container-high bg-surface-container-low p-4 sm:p-6 shadow-sm space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-xs text-on-surface-variant">Original invoice</span>
+            <div className="min-w-0 flex-1">
+              <p className="font-sans text-[10px] font-extrabold uppercase tracking-[0.2em] text-secondary">Invoice Preview</p>
+              {isEditingDisplayName ? (
+                <div className="mt-2 space-y-2">
+                  <input
+                    value={displayNameDraft}
+                    onChange={event => setDisplayNameDraft(event.target.value)}
+                    maxLength={120}
+                    aria-label="Invoice display name"
+                    className="w-full max-w-xl rounded-xl border border-surface-container-high bg-surface px-3 py-2 font-display text-xl font-bold text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={handleSaveDisplayName} disabled={isSavingDisplayName} className="rounded-full bg-primary px-4 py-2 font-sans text-xs font-extrabold text-on-primary disabled:opacity-50">
+                      {isSavingDisplayName ? 'Saving...' : 'Save Name'}
+                    </button>
+                    {ocrSupplierName && <button type="button" onClick={() => setDisplayNameDraft(ocrSupplierName)} className="rounded-full border border-surface-container-high px-4 py-2 font-sans text-xs font-extrabold text-primary">Use OCR Supplier</button>}
+                    <button type="button" onClick={() => { setDisplayNameDraft(invoiceDisplayName); setIsEditingDisplayName(false); }} className="rounded-full border border-surface-container-high px-4 py-2 font-sans text-xs font-extrabold text-primary">Cancel</button>
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <h2 className="font-display text-xl font-bold text-primary tracking-tight">{invoiceDisplayName}</h2>
+                  {canManageInvoices && ocrSupplierName && (
+                    <button type="button" onClick={() => { setDisplayNameDraft(invoiceDisplayName); setIsEditingDisplayName(true); }} className="rounded-full border border-surface-container-high px-3 py-1.5 font-sans text-[10px] font-extrabold text-primary">Edit Name</button>
+                  )}
+                </div>
+              )}
+              {invoiceSecondaryLabel && <p className="mt-1 font-sans text-sm font-bold text-on-surface-variant">{invoiceSecondaryLabel}</p>}
+              <p className="mt-2 font-sans text-xs font-bold text-outline">Uploaded file: {invoice.fileName}</p>
+            </div>
             <div className="flex gap-2">
               <button type="button" aria-label="Zoom out invoice" onClick={() => setZoom(current => Math.max(0.75, current - 0.1))} className="rounded-full border border-surface-container-high p-2 text-primary"><ZoomOut className="h-4 w-4" /></button>
               <button type="button" aria-label="Zoom in invoice" onClick={() => setZoom(current => Math.min(1.5, current + 0.1))} className="rounded-full border border-surface-container-high p-2 text-primary"><ZoomIn className="h-4 w-4" /></button>
@@ -587,7 +581,7 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
             </div>
           </div>
 
-          <div style={{overflowX:zoom>1?'auto':'visible'}} className="invoice-original relative overflow-visible rounded-lg border border-surface-container-high bg-surface p-4">
+          <div className="relative h-[340px] sm:h-[420px] overflow-auto rounded-2xl border border-surface-container-high bg-surface p-4">
             {isProcessing && (
               <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 rounded-2xl bg-surface/90 text-center backdrop-blur-sm">
                 <Loader2 className="h-10 w-10 animate-spin text-primary" />
@@ -613,23 +607,79 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
           </div>
         </section>
 
-        <div role="separator" aria-label="Resize invoice panels" aria-orientation="vertical" aria-valuemin={35} aria-valuemax={70} aria-valuenow={Math.round(panelWidth)} tabIndex={0} className="invoice-divider" onKeyDown={event=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(event.key)){event.preventDefault();rememberWidth(event.key==='Home'?35:event.key==='End'?70:panelWidth+(event.key==='ArrowLeft'?-2:2));}}} onPointerDown={event=>{event.currentTarget.setPointerCapture(event.pointerId);}} onPointerMove={event=>{if(!event.currentTarget.hasPointerCapture(event.pointerId))return;const rect=event.currentTarget.parentElement!.getBoundingClientRect();rememberWidth((event.clientX-rect.left)/rect.width*100);}} onPointerUp={event=>{if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId);}} />
         <aside className="rounded-2xl border border-surface-container-high bg-surface p-4 shadow-sm space-y-4">
-          <InvoiceFinancialEditor key={`${invoice.id}:${invoice.financialRevision || 0}`} invoice={invoice} disabled={!canManageInvoices || isProcessing || isImporting || isArchived || lifecycleAction !== null} disabledReason={!canManageInvoices ? 'Your workspace role cannot record or correct invoices.' : isArchived ? 'Restore this invoice before recording or correcting financial details.' : isProcessing ? 'Wait for invoice extraction to finish.' : 'Wait for the current invoice action to finish.'} onBusyChange={setIsFinancialBusy} onSaved={updated=>{setInvoice(updated);notifyInvoiceLifecycleChanged();setReviewMessage(updated.expenseRecord?'Recorded to Accounting.':'Purchase not recorded. Review the financial issues below.');}} />
+          <div>
+            <p className="font-sans text-[10px] font-extrabold uppercase tracking-[0.2em] text-secondary">Purchase invoice</p>
+            <h3 className="font-display text-xl font-bold text-primary tracking-tight mt-1">Purchase & accounting</h3>
+            <p className="mt-2 font-sans text-sm font-bold text-on-surface-variant">Process records validated financial information in Accounting. Ingredient importing is optional.</p>
+          </div>
+          <div className="rounded-xl bg-surface-container-low p-3 text-primary"><p className="text-xs text-on-surface-variant">Total purchase amount</p><p className="mt-1 text-xl font-bold">{formatMoney(invoice.expenseRecord ? invoice.expenseRecord.totalMinor / 100 : totalAmount, invoice.expenseRecord?.currency || invoice.currency || invoice.extractedData?.currency)}</p><div className="mt-3 flex flex-wrap gap-2 text-xs"><span className="rounded-full border border-surface-container-high px-2 py-1">Accounting: {invoiceAccounting(invoice).recorded ? 'Recorded' : 'Not Recorded'}</span><span className="rounded-full border border-surface-container-high px-2 py-1">Ingredients: {isImported ? 'Imported' : 'Not Imported'}</span></div>{invoiceAccounting(invoice).legacy && <p className="mt-2 text-xs text-on-surface-variant">Historical approved import · original accounting treatment preserved.</p>}{invoiceFinancials(invoice, region.timeZone).incomplete && <p className="mt-2 text-xs text-error">Incomplete financial information. Review the original invoice; no historical expense will be recorded automatically.</p>}</div>
+          {invoice.expenseRecord && <p role="status" className="rounded-xl border p-3 text-sm">Expense recorded · No duplicate purchase will be posted if ingredients are imported later. Financial snapshot: {invoice.expenseRecord.currency} {(invoice.expenseRecord.totalMinor/100).toFixed(2)}. Ingredient rollback does not reverse this expense. Financial corrections require a reason and preserve the original snapshot and audit history.</p>}
+          <InvoiceFinancialEditor key={`${invoice.id}:${invoice.financialRevision || 0}`} invoice={invoice} disabled={!canManageInvoices || isProcessing || isImporting || isArchived} onSaved={updated=>{setInvoice(updated);notifyInvoiceLifecycleChanged();setReviewMessage(updated.expenseRecord?'Purchase recorded in Accounting.':'Financial details saved. Review the remaining issues.');}} />
+          {invoice.reviewReasons?.map(reason=><p key={reason} role="status" className="text-sm text-error">{reason}</p>)}
+          <div className="flex flex-col gap-2 sm:flex-row xl:flex-col 2xl:flex-row">
+            <button type="button" onClick={() => setIngredientReviewOpen(true)} disabled={isProcessing || isImporting || isArchived} className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-primary/30 px-5 py-3 font-sans text-xs font-extrabold text-primary disabled:cursor-not-allowed disabled:opacity-50">
+              <CheckCircle2 className="h-4 w-4" />
+              {isImported ? 'View Imported Ingredients' : 'Import Ingredients'}
+            </button>
+            <button type="button" onClick={onBack} disabled={isProcessing} className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-surface-container-high px-5 py-3 font-sans text-xs font-extrabold text-primary disabled:cursor-not-allowed disabled:opacity-50">
+              <XCircle className="h-4 w-4" />
+              Cancel
+            </button>
+          </div>
+          <button type="button" onClick={() => processInvoice(invoice.processingStatus === 'Pending' ? 'process' : 'reprocess')} disabled={!canManageInvoices || isProcessing || isImporting || isArchived} className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-primary/30 bg-primary/5 px-5 py-3 font-sans text-xs font-extrabold text-primary disabled:cursor-not-allowed disabled:opacity-50">
+            {isProcessing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCw className="h-4 w-4" />}
+            {isProcessing ? 'Processing Invoice...' : 'Process Invoice'}
+          </button>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {[
+              ['Supplier', invoice.supplier || invoice.extractedData?.supplier || 'Not extracted yet'],
+              ['Invoice Number', invoice.invoiceNumber || invoice.extractedData?.invoiceNumber || 'Not extracted yet'],
+              ['Invoice Date', invoice.invoiceDate || invoice.extractedData?.invoiceDate || 'Not extracted yet'],
+              ['Currency', invoiceCurrency || 'Not extracted yet'],
+              ['Subtotal', formatMoney(subtotal, invoiceCurrency)],
+              ['GST', formatMoney(gst, invoiceCurrency)],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-xl border border-surface-container-high bg-surface-container-low p-3">
+                <p className="font-sans text-[10px] font-extrabold uppercase tracking-[0.16em] text-outline">{label}</p>
+                <p className="mt-1 font-sans text-sm font-extrabold text-primary">{value}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="rounded-xl border border-surface-container-high p-4">
+            <div className="flex items-center justify-between gap-3">
+              <span className="font-sans text-xs font-extrabold uppercase tracking-[0.14em] text-primary">Processing Status</span>
+              <span className={`rounded-full px-3 py-1 font-sans text-[10px] font-extrabold ${unifiedInvoiceStatusClass(invoice)}`}>{isProcessing ? 'Processing' : unifiedInvoiceStatus(invoice)}</span>
+            </div>
+            <p className="mt-3 font-sans text-xs font-bold text-on-surface-variant">Uploaded {formatDate(invoice.uploadDate)}</p>
+          </div>
+
+          <details className="rounded-xl border border-surface-container-high bg-surface-container-low p-4">
+            <summary className="cursor-pointer text-xs">Processing details</summary>
+            <dl className="mt-3 space-y-2 font-sans text-xs font-bold text-on-surface-variant">
+              <div className="flex items-center justify-between gap-3"><dt>OCR Model</dt><dd className="text-primary">Gemini 2.5 Flash</dd></div>
+              <div className="flex items-center justify-between gap-3"><dt>Processed At</dt><dd className="text-primary">{formatDate(invoice.processingCompletedAt)}</dd></div>
+              <div className="flex items-center justify-between gap-3"><dt>Processing Time</dt><dd className="text-primary">{formatProcessingTime(invoice.processingStartedAt, invoice.processingCompletedAt)}</dd></div>
+            </dl>
+          </details>
+
+
         </aside>
       </div>
 
+      <button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>setAuditOpen(value=>!value)}>Audit History</button>
       {auditOpen&&<InvoiceAuditHistory invoice={invoice} onClose={()=>setAuditOpen(false)} />}
-      <details hidden={!ingredientReviewOpen} open={ingredientReviewOpen} onToggle={event => setIngredientReviewOpen(event.currentTarget.open)} className="rounded-xl border border-surface-container-high bg-surface">
+      <details open={ingredientReviewOpen} onToggle={event => setIngredientReviewOpen(event.currentTarget.open)} className="rounded-xl border border-surface-container-high bg-surface">
         <summary className="cursor-pointer px-4 py-3 text-lg font-bold text-primary">Ingredient review · optional</summary>
         <div className="space-y-4 p-3">
       <section className="rounded-2xl border border-surface-container-high bg-surface p-4 shadow-sm space-y-5">
         <div>
           <p className="font-sans text-[10px] font-extrabold uppercase tracking-[0.2em] text-secondary">Ingredient Matching</p>
           <h3 className="font-display text-xl font-bold text-primary tracking-tight mt-1">Ingredient Review</h3>
-          <p className="mt-2 font-sans text-sm font-bold text-on-surface-variant">Optional: review and import ingredients separately. Recording to Accounting does not require an ingredient import. Removing ingredients does not change the full invoice amount.</p>
+          <p className="mt-2 font-sans text-sm font-bold text-on-surface-variant">Optional: import ingredients separately after processing the purchase expense. Removing ingredients does not change the full invoice amount.</p>
         </div>
-        <button type="button" onClick={handleApproveImport} disabled={!canManageInvoices || isProcessing || isFinancialBusy || isImporting || isImported || isArchived || extractedItems.length === 0 || Boolean(importValidationError)} className="rounded-full border border-primary px-4 py-2 font-bold text-primary disabled:opacity-50">{isImporting ? 'Working…' : isImported ? 'Ingredients Imported' : 'Approve Ingredient Import'}</button>
+        <button type="button" onClick={handleApproveImport} disabled={!canManageInvoices || isProcessing || isImporting || isImported || isArchived || extractedItems.length === 0 || Boolean(importValidationError)} className="rounded-full border border-primary px-4 py-2 font-bold text-primary disabled:opacity-50">{isImporting ? 'Working…' : isImported ? 'Ingredients Imported' : 'Approve Ingredient Import'}</button>
         {!isImported && importValidationError && <p className="text-xs text-on-surface-variant">Ingredient import: {importValidationError} Expense recording does not require these fields.</p>}
         <button type="button" disabled={!canManageInvoices || isImported || isImporting || isProcessing || isArchived || ingredientMatches.every(match => match.decision === 'Remove')} onClick={async () => { setIsImporting(true); try { if (await confirm({ title: 'Remove All Ingredients', invoice, confirmLabel: 'Remove All Ingredients', message: 'Exclude every ingredient from this import draft. The original OCR rows, attachment and full invoice amount are preserved. You can still record the purchase expense without ingredients.' })) setIngredientMatches(current => current.map(match => ({ ...match, matchedIngredientId: undefined, decision: 'Remove', status: 'Remove' }))); } finally { finish(); setIsImporting(false); } }} className="rounded-full border border-error/30 px-4 py-2 text-sm font-bold text-error disabled:opacity-50">Remove All Ingredients</button>
         <div className="overflow-x-auto rounded-2xl border border-surface-container-high bg-surface shadow-sm">
@@ -824,22 +874,3 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
     </div>
   );
 }
-
-const invoiceDetailStyles = `
-.invoice-detail-workspace{max-width:1440px;margin:auto;line-height:1.45}.invoice-detail-workspace :is(button,input,select,summary){border-radius:6px}.invoice-detail-workspace .rounded-2xl{border-radius:8px}.invoice-detail-workspace :is(.shadow-sm,.shadow-lg){box-shadow:none}.invoice-detail-workspace .font-extrabold{font-weight:600}.invoice-detail-columns{display:grid;grid-template-columns:minmax(0,var(--invoice-left)) 12px minmax(0,1fr);align-items:start}.invoice-detail-columns>section,.invoice-detail-columns>aside{padding:12px;border:0;background:transparent;min-width:0}.invoice-divider{align-self:stretch;cursor:col-resize;touch-action:none;position:relative}.invoice-divider:after{content:"";position:absolute;left:5px;top:0;bottom:0;width:2px;background:var(--color-surface-container-high,#dce3ec)}.invoice-divider:hover:after,.invoice-divider:focus:after{background:#273f2b}.invoice-more{position:relative}.invoice-more>summary{cursor:pointer;list-style:none;padding:8px 12px;border:1px solid var(--color-surface-container-high,#dce3ec)}.invoice-more-content{position:absolute;right:0;top:100%;z-index:30;width:280px;max-width:85vw;background:var(--color-surface,#fff);border:1px solid var(--color-surface-container-high,#dce3ec);border-radius:8px;padding:6px;box-shadow:0 6px 20px #0002}.invoice-more-content>button,.invoice-more-content>details>summary{display:block;width:100%;text-align:left;padding:10px;border:0}.invoice-more-content>button:hover{background:#eaf0ea}.invoice-more-content>button:disabled{opacity:.5}.invoice-more-content .invoice-detail-tools{padding:0;border:0}.invoice-more-content .invoice-detail-tools>div>div:first-child{display:none}.invoice-more-content .invoice-detail-tools button{font-size:12px;padding:8px}.invoice-more-content .invoice-detail-tools>div{display:block}.invoice-detail-workspace .font-display{font-family:inherit}.invoice-detail-workspace h2{font-size:18px}.invoice-detail-workspace h3{font-size:16px}.invoice-original{padding:8px}.invoice-original img{width:100%;height:auto}.invoice-detail-tools[open]>div{margin-top:12px}.invoice-detail-workspace input[aria-invalid="true"]{outline:1px solid var(--color-error,#ba1a1a)}.invoice-detail-workspace input[readonly]{opacity:.8}.invoice-detail-workspace :is(button,summary):focus-visible{outline:2px solid var(--color-primary,#273f2b);outline-offset:2px}
-@media(max-width:850px){.invoice-detail-columns{display:flex;flex-direction:column}.invoice-detail-columns>section,.invoice-detail-columns>aside{width:100%}.invoice-divider{display:none}.invoice-detail-columns>section,.invoice-detail-columns>aside{padding:10px}.invoice-detail-workspace .invoice-original{max-height:none}.invoice-detail-workspace input{font-size:16px}}
-
-:is(.invoice-workspace,.invoice-detail-workspace) :is(button,summary,select,input){color:#213428;border-color:#adb8ae}
-:is(.invoice-workspace,.invoice-detail-workspace) :is(select,input){background:#fff}
-:is(.invoice-workspace,.invoice-detail-workspace) select option{color:#213428;background:#fff}
-:is(.invoice-workspace,.invoice-detail-workspace) button.bg-primary{background:#273f2b;color:#fff}
-:is(.invoice-workspace,.invoice-detail-workspace) button:not(:disabled):hover{background:#e1e9e2;color:#1b3020}
-:is(.invoice-workspace,.invoice-detail-workspace) button.bg-primary:not(:disabled):hover{background:#18321e;color:#fff}
-:is(.invoice-workspace,.invoice-detail-workspace) button:disabled{opacity:1;background:#e2e7e3;color:#48564c;border-color:#9eaaa1;cursor:not-allowed}
-:is(.invoice-workspace,.invoice-detail-workspace) :is(select,input):disabled{opacity:1;background:#e2e7e3;color:#48564c}
-:is(.invoice-workspace,.invoice-detail-workspace) summary:hover{background:#e1e9e2;color:#1b3020}
-.invoice-workspace .invoice-row-menu button{color:#213428;background:#fff}
-.invoice-workspace .invoice-row-menu button:not(:disabled):hover{color:#162c1c;background:#e1e9e2}
-.invoice-workspace .invoice-row-menu button:disabled{background:#e2e7e3;color:#48564c}
-.invoice-detail-workspace .invoice-more-content>button:disabled{opacity:1;background:#e2e7e3;color:#48564c}
-`;
