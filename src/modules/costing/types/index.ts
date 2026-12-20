@@ -58,6 +58,7 @@ export interface CostingInvoiceImportReview {
 }
 
 export interface CostingInvoiceExtractedData {
+  financialWarnings?: string[];
   supplier: string;
   invoiceNumber: string;
   invoiceDate: string;
@@ -73,6 +74,13 @@ export interface InvoiceExpenseRecord {
 }
 
 export interface CostingInvoice {
+  verificationActor?: string;
+  verificationTimestamp?: string;
+  verificationMethod?: string;
+  accountingLifecycleVersion?: number;
+  financialRevision?: number;
+  accountingState?: string;
+  reviewReasons?: string[];
   expenseRecord?: InvoiceExpenseRecord;
 
   id: string;

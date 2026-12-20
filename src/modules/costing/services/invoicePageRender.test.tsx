@@ -12,6 +12,8 @@ const code = ts.transpileModule(readFileSync(new URL('../pages/Invoices/index.ts
 const exports: Record<string, any> = {};
 // Only I/O is isolated: render the actual page with its real region provider, model and dialog hook.
 new Function('require', 'exports', code)((name: string) => {
+  if (name === '../../../../../functions/invoiceVerification.js') return require('../../../../functions/invoiceVerification.js');
+  if (name === '../../components/invoiceFinancialDraft') return require('../components/invoiceFinancialDraft');
   if (name === '../../services') return {};
   if (name === '../../../../regions') return { useWorkspaceRegion: require('../../../regions/WorkspaceRegionProvider').useWorkspaceRegion };
   if (name === '../../services/invoicePresentation') return presentation;
@@ -28,7 +30,10 @@ test('actual Invoice page renders with the real Malaysia and Singapore region pr
       const html = renderToStaticMarkup(<WorkspaceRegionProvider workspace={{country}}><Page onOpenInvoice={() => {}} /></WorkspaceRegionProvider>);
       assert.ok(html.includes('Invoices &amp; purchases'));
       assert.ok(html.includes('Invoice dashboard'));
-      assert.ok(html.includes('Accounting status'));
+      assert.ok(html.includes('Needs Review'));
+      assert.ok(html.includes('Recorded'));
+      assert.ok(!html.includes('OCR status'));
+      assert.ok(!html.includes('Record Expense Only'));
       assert.ok(html.includes('No invoices match this view.'));
     }
   } finally { if (previous) globalThis.window = previous; else delete (globalThis as any).window; }
