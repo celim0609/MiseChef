@@ -42,3 +42,11 @@ test('standalone trusted checkout stays unchanged when no set id is supplied', (
   assert.equal(items[0].lineTotal, 7);
   assert.equal(items[0].setSnapshot, undefined);
 });
+
+test('shared-link checkout rejects deactivated, deleted and newly unavailable sets even with a previously valid selection', () => {
+  const selection = [{ productId: set.id, setId: set.id, quantity: 1, selectedOptions: [], selectedSetItems: [{ groupId: 'main', productId: 'nasi' }, { groupId: 'drink', productId: 'kopi' }] }];
+  assert.equal(buildOrderItems(selection, products, [], [set])[0].unitPrice, 7.9);
+  assert.throws(() => buildOrderItems(selection, products, [], [{ ...set, available: false }]), /available/i);
+  assert.throws(() => buildOrderItems(selection, products, [], []), /available/i);
+  assert.throws(() => buildOrderItems(selection, products.map(product => ({ ...product, available: false })), [], [set]), /available/i);
+});
