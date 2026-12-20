@@ -1,3 +1,4 @@
+import {productionTripPricingWritesEnabled} from './posTripPricingRelease.js';
 import {resolveTripCharges,assertAcceptedTripPricing,tripChargeBinding,isolatedTripChargeDevelopment} from './posTripCharges.js';
 import { normalizePromotionCode } from './promotionCodePricing.js';
 import { pricePromotionCodeForCallable as pricePromotionCode } from './storePromotionCodes.js';
@@ -313,8 +314,8 @@ export async function saveManualPosOrder({
       "unauthenticated",
       "Sign in to create a manual order.",
     );
-  if (input?.tripCharges !== undefined && !(isolatedTripCharges && process.env.FIRESTORE_EMULATOR_HOST && String(db.projectId || '').startsWith('demo-')))
-    fail('Trip pricing persistence is restricted to isolated synthetic development.');
+  if (input?.tripCharges !== undefined && !((isolatedTripCharges && process.env.FIRESTORE_EMULATOR_HOST && String(db.projectId || '').startsWith('demo-')) || productionTripPricingWritesEnabled(db,input)))
+    fail('Trip pricing persistence is restricted to the approved Production Store or isolated synthetic development.');
   input = { ...input, source: normalizeManualOrderSource(input?.source) };
   const checkoutStore = await loadCheckout(db, input?.slug);
   const workspaceId = readString(checkoutStore.store.workspaceId);

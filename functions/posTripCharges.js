@@ -5,7 +5,7 @@ import {posScheduleTime} from './posWeeklyDay.js';
 const fail=message=>{throw new HttpsError('failed-precondition',message);};
 const minor=value=>Number.isSafeInteger(value)&&value>=0&&value<=10000000;
 export const TRIP_CHARGE_VERSION=2;
-// Deployed environments never enable V2 persistence. Local synthetic opt-in is separate.
+// Global writes remain disabled. The separate reviewed Production Store allowlist and local synthetic opt-in are scoped independently.
 export const TRIP_CHARGE_WRITES_ENABLED=false;
 // Local callable opt-in requires Functions + Firestore emulators and a synthetic project.
 export const isolatedTripChargeDevelopment=(db,env=process.env)=>env.FUNCTIONS_EMULATOR==='true'&&env.POS_TRIP_CHARGES_DEV==='true'&&Boolean(env.FIRESTORE_EMULATOR_HOST)&&String(db.projectId||'').startsWith('demo-');

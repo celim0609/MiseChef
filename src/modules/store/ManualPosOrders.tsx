@@ -1,3 +1,4 @@
+import {productionTripPricingUiEnabled} from '../../../functions/posTripPricingRelease.js';
 import ManualPosWorkspace from './ManualPosWorkspace';
 import ManualPosProductPicker,{ManualPosThumbnail} from './ManualPosProductPicker';
 import {manualDisplayDays} from './manualPosLayoutModel';
@@ -159,7 +160,7 @@ export default function ManualPosOrders({
   const codeState=usePosPromotionCode(workspaceId,{storeId,workspaceId,slug,source:draft.source,lines:draft.lines,...(draft.manualDiscount?{manualDiscount:draft.manualDiscount}:{}),...editingFlags},draft.promotionCode || '');
   const appliedCode=retainSavedPricing?editing?.promotionCodeSnapshot || codeState.snapshot:codeState.snapshot;
   const legacyDeliveryFee = retainSavedPricing ? savedManualDeliveryFee(editing!) : hasStoreDelivery ? feeMode === 'manual' ? draft.deliveryFeeOverride?.amount : usableQuote?.customerDeliveryFee : 0;
-  const tripPricing = import.meta.env.DEV && import.meta.env.VITE_USE_FIREBASE_EMULATORS==='true' && import.meta.env.VITE_POS_TRIP_CHARGES_DEV==='true' && (!editing || (editing.deliveryPricingSnapshot as unknown as {version?:number})?.version===2);
+  const tripPricing = ((import.meta.env.DEV && import.meta.env.VITE_USE_FIREBASE_EMULATORS==='true' && import.meta.env.VITE_POS_TRIP_CHARGES_DEV==='true') || (posFullAccess && productionTripPricingUiEnabled({productionBuild:import.meta.env.PROD,projectId:import.meta.env.VITE_FIREBASE_PROJECT_ID,workspaceId,storeId}))) && (!editing || (editing.deliveryPricingSnapshot as unknown as {version?:number})?.version===2);
   const [tripRows,setTripRows]=useState<Array<{tripId:string;binding:string;date:string;time:string;address:string}>>([]);
   const [tripError,setTripError]=useState('');
   useEffect(()=>{if(!tripPricing)return;let cancelled=false;setTripError('Reviewing delivery trips…');
