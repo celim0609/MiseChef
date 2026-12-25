@@ -1,5 +1,6 @@
 import PosPromotionCodeControl,{usePosPromotionCode} from './PosPromotionCodeControl';
 import './posRefinement.css';
+import {posCheckoutBlockers,posCheckoutMerchandiseMinor,posCartScheduleNotice} from './posCheckoutPresentation';
 import {usePosPromotions} from './usePosPromotions';
 import ManualDiscountControl, {previewPosDiscount, type ManualDiscount} from './ManualDiscountControl';
 import UpcomingDateSelector from './UpcomingDateSelector';
@@ -708,12 +709,12 @@ export default function StorePosPage({ storeId, workspaceId, workspaceName, onBa
       return !group?.required || item.selection.selectedOptions.filter(choice => choice.groupId === groupId).length >= Math.max(1, group.minimumSelections || 1);
     });
   });
-  const weeklyCartFeedback = (product:StoreProduct) => {
+  const weeklyCartFeedback = (product:StoreProduct, selected?:{serviceDate:string;menuDate:string}) => {
     const lines=externalCart.filter(line=>line.key.startsWith(`menu:${product.id}:`));
     const last=lines.at(-1);
     if(!last)return null;
     const quantity=lines.reduce((sum,line)=>sum+line.quantity,0);
-    return <div className="mt-3 border-t pt-3"><p className="mb-1 text-xs text-slate-500">In cart across selected dates · controls adjust the last selection</p><PosProductAdd name={product.name} quantity={quantity} max={quantity+(externalPosFullAccess?10000:20)-last.quantity} disabled={creatingExternal} onAdd={()=>updateExternalCartQuantity(last.key,1)} onDecrease={()=>updateExternalCartQuantity(last.key,-1)}/></div>;
+    return <div className="mt-3 border-t pt-3"><p className="mb-1 text-xs text-slate-500">In cart across selected dates · controls adjust the last selection</p>{selected?.serviceDate && last.date!==selected.serviceDate && <p role="status" className="mb-2 text-xs text-amber-800">Selected service date {selected.serviceDate} is for the next Add. Last cart selection: {last.date} · {last.time}. Existing cart dates stay unchanged; edit the cart fulfilment date to reschedule.</p>}<PosProductAdd name={product.name} quantity={quantity} max={quantity+(externalPosFullAccess?10000:20)-last.quantity} disabled={creatingExternal} onAdd={()=>updateExternalCartQuantity(last.key,1)} onDecrease={()=>updateExternalCartQuantity(last.key,-1)}/></div>;
   };
 
   const externalCartLines = externalCart.map(item => {
@@ -736,6 +737,9 @@ export default function StorePosPage({ storeId, workspaceId, workspaceName, onBa
 
   const externalDiscountItems = externalCartLines.map(item=>({...item.pricingItem,productId:item.selection.productId || item.selection.setId || item.pricingItem?.productId,quantity:item.quantity,lineTotal:item.lineTotal,...(item.selection.setId?{itemType:'set'}:{})}));
   const externalDiscountPreview = previewPosDiscount(externalDiscountItems,externalDiscount,externalPosFullAccess,promotionState.promotions,promotionState.now);
+
+  const externalMerchandiseMinor=posCheckoutMerchandiseMinor(externalSubtotal,externalDiscountPreview.amountMinor,externalAppliedCode);
+  const externalCheckoutReasons=posCheckoutBlockers({creating:creatingExternal,loading:externalLoading,hasItems:Boolean(externalCart.length),promotionReady:promotionState.ready,promotionError:promotionState.error,priceError:externalDiscountPreview.error,code:externalCode,codeApplied:Boolean(externalAppliedCode),codeBusy:externalCodeState.busy,codeError:externalCodeState.error,fullWeekPaymentConflict:fullWeekCart && ordinaryPending && !weeklyCart,feeReady:externalFeeReady,feeError:externalQuoteError,hasRequiredOptions:hasRequiredExternalOptions,lineErrors:externalCartLines.map(item=>item.previewError||'')});
 
   const catalogPromotion=(product:StoreProduct)=>previewPosDiscount([{productId:product.id,productName:product.name,basePrice:product.price,lineTotal:product.price,quantity:1}],undefined,false,promotionState.promotions,promotionState.now).automaticPricing;
   const advanceGroup = async (entry: Extract<GroupKitchenEntry, { kind: 'group' }>) => {
@@ -846,7 +850,7 @@ export default function StorePosPage({ storeId, workspaceId, workspaceName, onBa
         </div>
         <div className="pos-header-actions">
           {audioBlocked && <p role="status" className="pos-audio-warning">Tap Sound to enable alerts.</p>}
-          {posSection === 'orders' && <div ref={newOrderMenuRef} className="pos-new-order-dropdown" onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node))setNewOrderOpen(false);}}>
+          {posSection === 'orders' && <div ref={newOrderMenuRef} className="pos-new-order-dropdown" onBlur={event=>{if(event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node))setNewOrderOpen(false);}}>
             <button data-new-order-trigger type="button" disabled={manualPanelOpen} aria-haspopup="menu" aria-expanded={newOrderOpen} onClick={()=>setNewOrderOpen(value=>!value)} className="pos-new-order-trigger">New Order <span aria-hidden="true">▾</span></button>
             {newOrderOpen && <div role="menu" aria-label="New Order" className="pos-header-menu" onKeyDown={event=>{
               if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;event.preventDefault();
@@ -1017,7 +1021,7 @@ export default function StorePosPage({ storeId, workspaceId, workspaceName, onBa
                 </label>
 
               <label className="text-xs font-bold text-slate-600">Source
-                <select value={externalSource} onChange={event => setExternalSource(event.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950">
+                <select value={externalSource} onChange={event => {setExternalSource(event.target.value);if(event.target.value==='shopeefood'){externalCodeState.clear();setExternalCode('');}}} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950">
                   <option value="shopeefood">ShopeeFood</option><option value="whatsapp">WhatsApp</option><option value="walk_in">Walk-in</option><option value="other">Other</option>
                 </select>
               </label>
@@ -1066,7 +1070,7 @@ export default function StorePosPage({ storeId, workspaceId, workspaceName, onBa
                     </div>
                   </article>
                 ))}
-                {externalStore && externalOrderableProducts.filter(product => product.productType === 'weekly_meal_plan').map(product => <div key={product.id} hidden={externalCategory === 'sets'} className="col-span-full min-w-0"><PosWeeklyMenu defaultDate={externalDate} defaultTime={externalTime} cartFeedback={weeklyCartFeedback(product)} unrestricted={externalPosFullAccess} exactTime disabled={creatingExternal || externalLoading} product={product} products={externalOrderableProducts} store={externalStore} onAdd={(choice,time) => addExternalMenu(product,choice,time)}/></div>)}
+                {externalStore && externalOrderableProducts.filter(product => product.productType === 'weekly_meal_plan').map(product => <div key={product.id} hidden={externalCategory === 'sets'} className="col-span-full min-w-0"><PosWeeklyMenu defaultDate={externalDate} defaultTime={externalTime} cartFeedback={selection=>weeklyCartFeedback(product,selection)} unrestricted={externalPosFullAccess} exactTime disabled={creatingExternal || externalLoading} product={product} products={externalOrderableProducts} store={externalStore} onAdd={(choice,time) => addExternalMenu(product,choice,time)}/></div>)}
               </div>
             </div>
 
@@ -1088,8 +1092,9 @@ export default function StorePosPage({ storeId, workspaceId, workspaceName, onBa
                     <span className="min-w-20 text-right text-sm font-black">{(externalDiscountPreview.automaticPricing.promotionSnapshot.lineAdjustments[index]?.discountAmount || 0)>0 ? <><del className="block text-xs font-normal">MYR {item.lineTotal.toFixed(2)}</del><span>MYR {externalDiscountPreview.automaticPricing.promotionSnapshot.lineAdjustments[index].finalLineTotal.toFixed(2)}</span><small className="block">Automatic promotion{externalDiscount?.application==='replace'?' · replaced':''}</small></> : <>MYR {item.lineTotal.toFixed(2)}</>}</span>
                   </div>
                   {item.selection.healthyLunchDate && <p className="mt-2 text-xs font-bold">Menu source: {item.selection.healthyLunchDate}</p>}
+                  {posCartScheduleNotice(externalDate,item.date) && <p role="status" className="mt-2 text-xs text-amber-800">{posCartScheduleNotice(externalDate,item.date)}</p>}
                   {item.weeklyDayPos && externalPosFullAccess && <div className="mt-2 flex flex-wrap gap-2 text-xs"><label>Fulfilment date<input type="date" value={item.date || ''} onChange={event=>setExternalCart(cart=>cart.map(line=>line.key===item.key?{...line,date:event.target.value}:line))} /></label></div>}
-                  {item.date && <p className="mt-2 text-xs font-bold">{item.selection.healthyLunchDate ? item.date : externalProducts.find(product=>product.id===item.selection.productId)?.productType==='weekly_meal_plan' ? getWeeklyDates(item.date).join(' · ') : item.date} · {item.time}</p>}
+                  {item.date && <p className="mt-2 text-xs font-bold">Fulfilment: {item.selection.healthyLunchDate ? item.date : externalProducts.find(product=>product.id===item.selection.productId)?.productType==='weekly_meal_plan' ? getWeeklyDates(item.date).join(' · ') : item.date} · {item.time}</p>}
                   {item.previewError && <p role="alert" className="text-sm text-red-700">{item.previewError}</p>}
                   {!item.selection.healthyLunchPlanId && externalProducts.find(product=>product.id===item.selection.productId)?.productType!=='weekly_meal_plan' && <label className="mt-2 block text-xs font-bold"><input type="checkbox" checked={Boolean(item.scheduleOverride || item.date)} disabled={creatingExternal} onChange={event=>setExternalCart(current=>current.map(line=>line.key===item.key?{...line,scheduleOverride:event.target.checked,date:event.target.checked?externalDate:'',time:event.target.checked?externalTime:''}:line))}/> Override fulfilment schedule for this item</label>}
                   {(item.scheduleOverride || item.date || (item.weeklyDayPos && externalPosFullAccess)) && <div className="mt-2 flex flex-wrap gap-2 text-xs">{!item.selection.healthyLunchPlanId && externalProducts.find(product=>product.id===item.selection.productId)?.productType!=='weekly_meal_plan'&&<label>Item date<input type="date" disabled={creatingExternal} aria-label={`${item.label} fulfilment date`} value={item.date || ''} onChange={event=>setExternalCart(current=>current.map(line=>line.key===item.key?{...line,date:event.target.value}:line))} className="block rounded border p-2"/></label>}<label>Fulfilment time<input type="time" disabled={creatingExternal} aria-label={`${item.label} fulfilment time`} value={item.time || ''} onChange={event=>setExternalCart(current=>current.map(line=>line.key===item.key?{...line,time:event.target.value}:line))} className="block rounded border p-2"/></label></div>}
@@ -1116,7 +1121,7 @@ export default function StorePosPage({ storeId, workspaceId, workspaceName, onBa
               <ManualDiscountControl value={externalDiscount} onChange={setExternalDiscount} items={externalDiscountItems} authorized={externalPosFullAccess && externalStore?.currency==='MYR'} promotions={promotionState.promotions} now={promotionState.now} disabled={creatingExternal || !promotionState.ready || !externalCart.length} />
               {!promotionState.ready && <p role="status">{promotionState.error || "Loading automatic promotion pricing…"}</p>}
               {externalDiscountPreview.error && <p role="alert" className="mb-2 text-sm text-red-700">{externalDiscountPreview.error}</p>}
-              <dl className="mb-3 space-y-1 text-sm"><div className="flex justify-between"><dt>Product subtotal</dt><dd>MYR {externalSubtotal.toFixed(2)}</dd></div><div className="flex justify-between"><dt>Automatic promotions</dt><dd>−MYR {(externalDiscountPreview.automaticAmountMinor/100).toFixed(2)}</dd></div><div className="flex justify-between"><dt>Manual discount</dt><dd>−MYR {(externalDiscountPreview.manualAmountMinor/100).toFixed(2)}</dd></div><div className="flex justify-between"><dt>Delivery fee</dt><dd>{externalFeeReady?`MYR ${Number(externalFee).toFixed(2)}`:'Pending estimate'}</dd></div><div className="flex justify-between border-t pt-2 text-base font-black"><dt>Grand total</dt><dd>{externalFeeReady?`MYR ${(Math.round((externalSubtotal-externalDiscountPreview.amountMinor/100+Number(externalFee))*100)/100).toFixed(2)}`:'Pending delivery fee'}</dd></div></dl>
+              <dl className="mb-3 space-y-1 text-sm"><div className="flex justify-between"><dt>Product subtotal</dt><dd>MYR {externalSubtotal.toFixed(2)}</dd></div><div className="flex justify-between"><dt>Automatic promotions</dt><dd>−MYR {(externalDiscountPreview.automaticAmountMinor/100).toFixed(2)}</dd></div><div className="flex justify-between"><dt>Manual discount</dt><dd>−MYR {(externalDiscountPreview.manualAmountMinor/100).toFixed(2)}</dd></div>{externalAppliedCode && <div className="flex justify-between"><dt>Promotion code {externalAppliedCode.code}</dt><dd>−MYR {(externalAppliedCode.discountMinor/100).toFixed(2)}</dd></div>}<div className="flex justify-between"><dt>Delivery fee</dt><dd>{externalFeeReady?`MYR ${Number(externalFee).toFixed(2)}`:'Pending estimate'}</dd></div><div className="flex justify-between border-t pt-2 text-base font-black"><dt>Grand total</dt><dd>{externalFeeReady?`MYR ${(Math.round((externalMerchandiseMinor/100+Number(externalFee))*100)/100).toFixed(2)}`:'Pending delivery fee'}</dd></div></dl>
               {canChoosePayment && <label className="mb-2 block text-sm font-bold">Payment workflow
                 <select value={!weeklyCart && !ordinaryPending ? 'external' : weeklyPaymentWorkflow} onChange={event=>{
                   setOrdinaryPending(event.target.value !== 'external');
@@ -1131,7 +1136,8 @@ export default function StorePosPage({ storeId, workspaceId, workspaceName, onBa
               {fullWeekCart && ordinaryPending && !weeklyCart && <p role="status">5-Day Plans retain the existing externally-paid workflow. <button type="button" className="underline" onClick={()=>setOrdinaryPending(false)}>Choose existing externally-paid workflow</button></p>}
               {!hasRequiredExternalOptions && <p className="mb-2 text-sm text-amber-800">Choose the required product options to continue.</p>}
               {externalError && <p id="pos-order-entry-error" role="alert" className="mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-bold text-red-800">{externalError}</p>}
-              <button type="button" onClick={() => void createExternalOrder()} disabled={creatingExternal || (Boolean(externalCode.trim())&&!externalAppliedCode) || !promotionState.ready || Boolean(externalDiscountPreview.error) || (fullWeekCart && ordinaryPending && !weeklyCart) || !externalFeeReady || !externalCart.length || !hasRequiredExternalOptions || externalLoading || externalCartLines.some(item=>Boolean(item.previewError))} aria-busy={creatingExternal} aria-describedby={externalError ? 'pos-order-entry-error' : undefined} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-3 text-base font-black text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500">
+              {externalCheckoutReasons.length>0 && <ul id="pos-checkout-blockers" role="status" aria-live="polite" className="mb-2 list-inside list-disc text-sm text-amber-900">{externalCheckoutReasons.map(reason=><li key={reason}>{reason}</li>)}</ul>}
+              <button type="button" onClick={() => void createExternalOrder()} disabled={creatingExternal || (Boolean(externalCode.trim())&&!externalAppliedCode) || !promotionState.ready || Boolean(externalDiscountPreview.error) || (fullWeekCart && ordinaryPending && !weeklyCart) || !externalFeeReady || !externalCart.length || !hasRequiredExternalOptions || externalLoading || externalCartLines.some(item=>Boolean(item.previewError))} aria-busy={creatingExternal} aria-describedby={[externalError?'pos-order-entry-error':'',externalCheckoutReasons.length?'pos-checkout-blockers':''].filter(Boolean).join(' ') || undefined} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-3 text-base font-black text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500">
                 {creatingExternal && <LoaderCircle aria-hidden="true" className="h-5 w-5 animate-spin" />}{creatingExternal ? 'Creating…' : pendingCart ? (weeklyPaymentWorkflow === 'pending' ? 'Save as Pending Payment' : 'Save and continue to payment') : 'Confirm Order'}
               </button>
             </footer>

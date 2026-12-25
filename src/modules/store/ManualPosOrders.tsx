@@ -1,5 +1,6 @@
 import {productionTripPricingUiEnabled} from '../../../functions/posTripPricingRelease.js';
 import ManualPosWorkspace from './ManualPosWorkspace';
+import ManualPosCartIdentity from './ManualPosCartIdentity';
 import ManualPosProductPicker,{ManualPosThumbnail} from './ManualPosProductPicker';
 import {manualDisplayDays} from './manualPosLayoutModel';
 import {draftDeliveryTrips,retainBoundCharges,manualDraftCharge,draftChargeTotal} from '../../../functions/posTripChargeDraft.js';
@@ -677,9 +678,7 @@ export default function ManualPosOrders({
                   className={`manual-section manual-fields manual-cart-line${line.custom ? ' manual-cart-custom' : ''}`}
                 >
                   <legend className="font-bold">
-                    <ManualPosThumbnail src={product?.photoUrl||set?.photoUrl}/>{line.custom
-                      ? "Custom Item"
-                      : product?.name || set?.name || "Item"}
+                    <ManualPosCartIdentity line={line} products={posProducts} sets={sets}/>
                   </legend>
                   <p className="manual-muted manual-line-price">
                     Unit: {displayMoney(preview.rows[i].unitMinor)} · Subtotal:{" "}
@@ -903,9 +902,10 @@ export default function ManualPosOrders({
                     const product=posProducts.find(p=>p.id===line.selection?.productId),set=sets.find(s=>s.id===line.selection?.setId);
                     const plan=posProducts.find(p=>p.id===(line.selection?.healthyLunchPlanId||line.selection?.productId));
                     const meal=plan?.productType==='weekly_meal_plan'?(entry.package?resolvePlanMeal(plan,posProducts,line.date,WEEKLY_DAYS[getWeeklyDates(line.date).indexOf(day.date)]):resolveHealthyLunchDay(plan,posProducts,day.date)):undefined;
+                    const displayMeal=plan?.productType==='weekly_meal_plan' && line.selection?.healthyLunchDate ? resolveHealthyLunchDay(plan,posProducts,line.selection.healthyLunchDate) : meal;
                     const mealDays=meal?[{date:day.date,meal}]:[];
                     return <details className="manual-day-meal" key={entry.index} open={preview.rows[i].error?true:undefined}>
-                      <summary><ManualPosThumbnail src={meal?.photoUrl||product?.photoUrl||set?.photoUrl}/><span><b>{entry.quantity} × {meal?.name||entry.name}</b><small>{entry.time} · {entry.method==='pickup'?'Pickup':line.deliveryArrangement==='store'?'Store delivery':'Customer-arranged'}{entry.package?' · 5-Day Plan':''}</small></span><strong>{entry.amountMinor===null?'Incomplete':displayMoney(entry.amountMinor)}</strong><span className="manual-options-hint">Options</span></summary>
+                      <summary><ManualPosThumbnail src={displayMeal?.photoUrl||product?.photoUrl||set?.photoUrl}/><span><b>{entry.quantity} × {displayMeal?.name||entry.name}</b><small>{entry.time} · {entry.method==='pickup'?'Pickup':line.deliveryArrangement==='store'?'Store delivery':'Customer-arranged'}{entry.package?' · 5-Day Plan':''}</small></span><strong>{entry.amountMinor===null?'Incomplete':displayMoney(entry.amountMinor)}</strong><span className="manual-options-hint">Options</span></summary>
                   {mealDays.map(({ date, meal }) => (
                     <div key={date} className="w-full">
                       <b>

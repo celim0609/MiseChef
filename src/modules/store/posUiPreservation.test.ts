@@ -52,6 +52,7 @@ const invoiceV4Updates: Record<string,string> = {"functions/index.js": "46aea502
 test('POS UI refinement preserves accepted financial, delivery, permissions, date and history code bytes',()=>{
  for(const [file,hash] of Object.entries(pins)){
  let bytes=readFileSync(new URL('../../../'+file,import.meta.url),'utf8');
+ if(file==='src/modules/store/PosWeeklyMenu.tsx')bytes=bytes.replace("cartFeedback?:ReactNode|((selection:{serviceDate:string;menuDate:string})=>ReactNode);",'cartFeedback?:ReactNode;').replace("{typeof cartFeedback==='function'?cartFeedback({serviceDate:choice.mode==='day'?selectedDay:monday,menuDate:choice.mode==='day'?selectedMenuDate:monday}):cartFeedback}",'{cartFeedback}');
  if(file==='functions/index.js'){
   assert.equal(bytes.split(setSharingPublicLoader).length,2,'exactly one public Set Sharing loader');
   bytes=bytes.replace(setSharingPublicLoader,'');

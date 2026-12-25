@@ -315,7 +315,9 @@ test('POS Add Order uses document flow with catalog before cart and no modal scr
   assert.match(modal, /item\.lineTotal\.toFixed\(2\)/);
   assert.match(modal, /externalSubtotal\.toFixed\(2\)/);
   assert.match(modal, /<footer className="border-t/);
-  assert.match(modal, /\{externalError && <p[^>]*role="alert"[^>]*>\{externalError\}<\/p>\}\s*<button[^>]*onClick=\{\(\) => void createExternalOrder\(\)\}/);
+  assert.match(modal, /\{externalError && <p[^>]*role="alert"[^>]*>\{externalError\}<\/p>\}/);
+  assert.ok(modal.indexOf('id="pos-checkout-blockers"') < modal.indexOf('onClick={() => void createExternalOrder()}'));
+  assert.match(modal, /<button[^>]*onClick=\{\(\) => void createExternalOrder\(\)\}/);
   assert.match(modal, /aria-busy=\{creatingExternal\}/);
   assert.match(modal, /className="[^"]*w-full[^"]*bg-blue-700[^"]*disabled:cursor-not-allowed[^"]*disabled:bg-slate-200/);
   assert.match(modal, /creatingExternal \? 'Creating…' : pendingCart/);

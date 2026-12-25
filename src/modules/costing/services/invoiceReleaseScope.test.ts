@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
+import {posBusinessSource,posEventContracts} from '../../store/posUiScopeTestSupport';
 const baseline='7687068601e57a8f50a783de97e6a33bdefcbc77';
 const root=new URL('../../../../',import.meta.url);
 const previous=(file:string)=>execFileSync('git',['show',`${baseline}:${file}`],{cwd:root,encoding:'utf8'});
@@ -32,6 +33,8 @@ test('Invoice release retains every non-Invoice Functions declaration, including
 test('Invoice rule hardening leaves all non-Invoice authorization rules unchanged',()=>{
  assert.equal(withoutInvoiceRules(current('firestore.rules')),withoutInvoiceRules(previous('firestore.rules')));
 });
-test('POS, Set Sharing, accounting projections, indexes and Storage rules remain identical to live Production',()=>{
- for(const file of ['src/modules/store/StorePosPage.tsx','src/modules/store/customerEntry.ts','src/modules/store/storeSetModel.ts','src/modules/business/accounting.ts','src/modules/business/purchaseKpi.ts','src/modules/business/dailySalesProjection.ts','functions/storeSocialPreview.js','functions/storePaymentsCore.js','functions/manualPosOrders.js','functions/storePayments.js','firestore.indexes.json','storage.rules'])assert.equal(current(file),previous(file),file);
+// Authorized POS presentation changes keep every financial/permission/delivery statement and checkout guard unchanged.
+test('POS business logic, Set Sharing, accounting projections, indexes and Storage rules remain identical to live Production',()=>{
+ for(const file of ['src/modules/store/StorePosPage.tsx','src/modules/store/customerEntry.ts','src/modules/store/storeSetModel.ts','src/modules/business/accounting.ts','src/modules/business/purchaseKpi.ts','src/modules/business/dailySalesProjection.ts','functions/storeSocialPreview.js','functions/storePaymentsCore.js','functions/manualPosOrders.js','functions/storePayments.js','firestore.indexes.json','storage.rules'])assert.equal(file==='src/modules/store/StorePosPage.tsx'?posBusinessSource(current(file)):current(file),file==='src/modules/store/StorePosPage.tsx'?posBusinessSource(previous(file)):previous(file),file);
+ assert.deepEqual(posEventContracts(current('src/modules/store/StorePosPage.tsx')),posEventContracts(previous('src/modules/store/StorePosPage.tsx')));
 });

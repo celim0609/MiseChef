@@ -453,3 +453,25 @@
 .pos-screen .pos-header-actions .pos-new-order-trigger:hover { background:#1d4ed8; }
 .pos-screen .pos-browser-filter-panel button[aria-pressed="true"]:hover { background:#1d4ed8; color:#fff; }
 .pos-screen .pos-browser-view-row nav > button:not([aria-pressed="true"]):hover,.pos-screen [aria-label="POS sections"] > button:not([aria-current="page"]):not([aria-pressed="true"]):hover { background:var(--pos-line); }
+
+/* Cart layout correction: intrinsic cards and controls, independent of neighbouring content. */
+.pos-screen .manual-cart-items { align-items:start; }
+.pos-screen .manual-order-workspace .manual-cart-line { align-content:start; min-width:0; }
+.pos-screen .pos-manual-refined .manual-cart-line > button.manual-secondary {
+ align-self:start; justify-self:end; width:auto; height:auto; min-height:34px;
+ padding:6px 8px; font-size:12px; line-height:20px;
+}
+.pos-screen .manual-product-cards,.pos-screen .manual-weekly-meals { align-items:start; }
+.pos-screen .manual-cart-line > legend { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+.pos-screen .manual-cart-identity { display:inline-flex; align-items:center; gap:6px; max-width:100%; }
+.pos-screen .manual-cart-identity > span:last-child { min-width:0; }
+.pos-screen .manual-cart-identity .manual-product-image { margin:0; }
+.pos-screen .manual-cart-identity small { display:block; margin-top:2px; color:var(--pos-muted); font-size:11px; font-weight:400; }
+@media(max-width:700px) {
+ .pos-screen .pos-manual-refined .manual-cart-line > button.manual-secondary { min-height:44px; }
+}
+/* Keep the touch menu inside the header actions rather than extending past the phone viewport. */
+@media(max-width:700px) {
+ .pos-screen .pos-new-order-dropdown { position:static; }
+ .pos-screen .pos-new-order-dropdown .pos-header-menu { left:auto; right:0; }
+}

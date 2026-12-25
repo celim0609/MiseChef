@@ -10,7 +10,7 @@ test('actual Manual POS gate activates only authorized Production scope, keeps l
  for(const patch of [{storeId:'other'},{workspaceId:'other'},{env:{...context.env,VITE_FIREBASE_PROJECT_ID:'misechef-beta-fa4bf'}},{env:{...context.env,PROD:false}}])assert.equal(gate({...context,...patch}),false);
  assert.equal(gate({...context,env:{DEV:true,PROD:false,VITE_FIREBASE_PROJECT_ID:'demo-misechef-preview',VITE_USE_FIREBASE_EMULATORS:'true',VITE_POS_TRIP_CHARGES_DEV:'true'}}),true);
 });
-test('all personally accepted Manual POS JSX stays byte-identical during activation',()=>{
+test('Manual POS JSX stays pinned after the authorized cart presentation correction',()=>{
  const jsx=source.slice(source.indexOf('  return (\n    <section'));
- assert.equal(createHash('sha256').update(jsx).digest('hex'),'4bff54347cacf029c0ad7fb28b6c4ec2769dbd8f0449dac13933a9e49218613b');
+ assert.equal(createHash('sha256').update(jsx).digest('hex'),'cae5cfb3262dfaf59450b7d59d97df44a967bf0756488db1d749ebe4b8a4f3a2');
 });

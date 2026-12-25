@@ -20,15 +20,15 @@ export function renderHeaderBrowserPreview(overrides:Record<string,any>={}){
  return renderToStaticMarkup(<><Header/><nav aria-label="POS sections"><button>POS Live</button><button aria-current="page">View Orders</button><button>Print Tickets</button><button>Pending payments (5)</button></nav><main><Browser/></main></>);
 }
 function handlers(text:string){const file=ts.createSourceFile('view.tsx',text,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),printer=ts.createPrinter(),values:string[]=[];function visit(n:ts.Node){if(ts.isJsxAttribute(n)&&['onChange','onClick'].includes(n.name.getText(file))){const value=printer.printNode(ts.EmitHint.Unspecified,n,file);if(!value.includes('showPicker'))values.push(value);}ts.forEachChild(n,visit);}visit(file);return values.sort().join('\n');}
-// Authorized removal of audit UI and delivery-fee reason updates these broad fingerprints; payment/delivery pins below remain unchanged.
+// Reviewed checkout explanations, source-date feedback and code-total display update presentation fingerprints; business/handler preservation is independently compared with Production.
 test('header/browser refinement preserves all existing query, pricing, payment and delivery functions',()=>{
- assert.equal(hash(source.slice(source.indexOf('  const [manualCreateRequest'),source.indexOf('  const paymentClass'))),'da741633bbec5dc0f86b3c8c5375accdbfa4602894a46e2f7915942c7f0fd87b');
- assert.equal(hash(source.slice(source.indexOf('      <div hidden={!externalOpen}>'))),'72d7602887275f5d843ae9010a6194657946b926aabf9a10b760c2b111232d89');
+ assert.equal(hash(source.slice(source.indexOf('  const [manualCreateRequest'),source.indexOf('  const paymentClass'))),'015be7173c9230bce56c4b80ac12901e66a11dad90b7da2da5d7b29f05e46f09');
+ assert.equal(hash(source.slice(source.indexOf('      <div hidden={!externalOpen}>'))),'be9ba67c0ad7aeb49fa8cf9abefffd1b0677d75654b11caa4861a5c5208b890e');
 });
 test('browser date, period, search and filter handlers remain unchanged',()=>assert.equal(hash(handlers(browser)),'276bf09a4c086f25e81d004a3fa34b1ae1512ff64053b129cd8ebebb31f2f7bd'));
 // Reviewed address-validation UI pin; payment action, date, history and CSS pins remain unchanged.
 test('payment recovery UI and unchanged date logic and CSS remain pinned',()=>{
- for(const [file,expected] of Object.entries({"./ManualPosOrders.tsx":"82193f6f35a033f7261ec6de8671cb0f01da7dfba9c4df05a46d59187ac5bfa3","./WeeklyPosPaymentActions.tsx":"a47627816a0765146bf923fa9c16d6f0a70867a62dfdadb16e66bb92a958201e","./UpcomingDateSelector.tsx":"d97f1546b0455f5da1b05b8d1147963a9f6d92f7fe243eeaf9a62d41330dfc30","./orderBrowserModel.ts":"d9b090ed7da88648c57bc58a793203b84116ed951d1ce31badcec2041bb0a614","./services/posHistorySearchService.ts":"45f7586021bdfea78af6fcc800a7539b50ffa7656207f6c68741836b8375a7b3"}))assert.equal(hash(readFileSync(new URL(file,import.meta.url),'utf8')),expected,file);
+ for(const [file,expected] of Object.entries({"./ManualPosOrders.tsx":"a2723ec57aafd95746771525bb3ad74ed7526cd201d80438a3b851e02cb0de64","./WeeklyPosPaymentActions.tsx":"a47627816a0765146bf923fa9c16d6f0a70867a62dfdadb16e66bb92a958201e","./UpcomingDateSelector.tsx":"d97f1546b0455f5da1b05b8d1147963a9f6d92f7fe243eeaf9a62d41330dfc30","./orderBrowserModel.ts":"d9b090ed7da88648c57bc58a793203b84116ed951d1ce31badcec2041bb0a614","./services/posHistorySearchService.ts":"45f7586021bdfea78af6fcc800a7539b50ffa7656207f6c68741836b8375a7b3"}))assert.equal(hash(readFileSync(new URL(file,import.meta.url),'utf8')),expected,file);
  const css=readFileSync(new URL('./posRefinement.css',import.meta.url),'utf8');assert.equal(hash(css.slice(0,css.indexOf('\n/* Shared POS header and order-browser presentation only.'))),'1d39161948f36cb87490b4270d67ee29918adf10cf3d6dd30e11eeb38433d2be');
 });
 test('header has a single POS heading, accessible icon controls and a contained New Order menu',()=>{
