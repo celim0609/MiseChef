@@ -49,6 +49,8 @@ const lateEntryUpdates: Record<string,string> = {"functions/manualPosOrders.js":
 const tripChargeUpdates: Record<string,string> = {"functions/manualPosOrders.js": "3d467962239b27bcbd635bbb8e487c4a9e591845166b79c5852dd6246ec86f44", "functions/storePayments.js": "68915992d3ed57911073f25ed66a5500c780197d0ce23d265f102cca1b3b7e70", "functions/posDeliveryQuotes.js": "9ef4872217be1598f3b07c2edcd4c309272a65f9c8651d495f474211d1065ec0", "src/modules/business/dailySalesProjection.ts": "9ab1b7f40d9c798d1a63e952f36748fb1cfbd10ad8d631084aefb6d1d61d1042"};
 // Invoice V4 changes only reviewed Invoice declarations/rules; invoiceReleaseScope proves all other code matches Production.
 const invoiceV4Updates: Record<string,string> = {"functions/index.js": "46aea5024fc5521c2c3dec8fcc440700ea720cdab8119997ecd1feaef95a562b", "firestore.rules": "c7d98c73cb46e1f2d9e18c6763a35dad6e144bb506f91aaa5e0d44677258212a"};
+// Approved Invoice extraction stabilization; invoiceReleaseScope pins all non-Invoice declarations to 86e31df.
+const invoiceExtractionUpdates: Record<string,string> = {"functions/index.js": "68cf2ac61421e7363182fe2e252fa0314e6bf81ba3146be213758c871c8145da"};
 test('POS UI refinement preserves accepted financial, delivery, permissions, date and history code bytes',()=>{
  for(const [file,hash] of Object.entries(pins)){
  let bytes=readFileSync(new URL('../../../'+file,import.meta.url),'utf8');
@@ -62,6 +64,6 @@ test('POS UI refinement preserves accepted financial, delivery, permissions, dat
   .replace("import {productionTripPricingWritesEnabled} from './posTripPricingRelease.js';\n",'')
   .replace("!((isolatedTripCharges && process.env.FIRESTORE_EMULATOR_HOST && String(db.projectId || '').startsWith('demo-')) || productionTripPricingWritesEnabled(db,input))","!(isolatedTripCharges && process.env.FIRESTORE_EMULATOR_HOST && String(db.projectId || '').startsWith('demo-'))")
   .replace('Trip pricing persistence is restricted to the approved Production Store or isolated synthetic development.','Trip pricing persistence is restricted to isolated synthetic development.');
- assert.equal(createHash('sha256').update(bytes).digest('hex'),invoiceV4Updates[file] || tripChargeUpdates[file] || lateEntryUpdates[file] || internalStabilizationUpdates[file] || callableValidationUpdates[file] || invoiceV2Updates[file] || promotionV2Updates[file] || stabilizationProjectionUpdates[file] || paymentRecoveryUpdates[file] || pendingEditUpdates[file] || curlecSecretScopeUpdates[file] || approvedTripHotfixUpdates[file] || hash,file);
+ assert.equal(createHash('sha256').update(bytes).digest('hex'),invoiceExtractionUpdates[file] || invoiceV4Updates[file] || tripChargeUpdates[file] || lateEntryUpdates[file] || internalStabilizationUpdates[file] || callableValidationUpdates[file] || invoiceV2Updates[file] || promotionV2Updates[file] || stabilizationProjectionUpdates[file] || paymentRecoveryUpdates[file] || pendingEditUpdates[file] || curlecSecretScopeUpdates[file] || approvedTripHotfixUpdates[file] || hash,file);
  }
 });

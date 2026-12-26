@@ -1,4 +1,5 @@
 import {requiresInvoiceVerification} from './invoiceVerification.js';
+import {reconciliationProblems} from './invoiceFinancialEvidence.js';
 import {createHash} from 'node:crypto';
 import {HttpsError} from 'firebase-functions/v2/https';
 import {hasActiveBusinessEntitlement} from './subscriptionFoundation.js';
@@ -13,6 +14,7 @@ export function financialProblems(invoice,{requireInvoiceNumber=true}={}){
  for(const key of Object.keys(valid).filter(k=>requireInvoiceNumber||k!=='invoiceNumber')) {
   try { invoiceExpenseSnapshot({...valid,[key]:invoice[key] ?? invoice.extractedData?.[key]},{requireInvoiceNumber}); } catch(e) {if(!messages.includes(e.message))messages.push(e.message);}
  }
+ messages.push(...reconciliationProblems({...invoice.extractedData,...Object.fromEntries(fields.filter(k=>invoice[k]!==undefined).map(k=>[k,invoice[k]]))}));
  if(invoice.extractedData?.financialWarnings?.length)messages.push(...invoice.extractedData.financialWarnings);
  return messages;
 }
@@ -52,6 +54,7 @@ export async function saveInvoiceAccounting({db,uid,input,extraction,recoveryCon
   }
   let merged={...invoice,...updates};
   if(!extraction)merged.extractedData={...(invoice.extractedData || {}),...Object.fromEntries(fields.filter(k=>Object.hasOwn(updates,k)).map(k=>[k,updates[k]])),financialWarnings:[]};
+  if(!extraction&&input.verified===true&&Object.hasOwn(input.financial,'currency'))merged.extractedData.currencyEvidence={...(merged.extractedData.currencyEvidence||{}),status:'user-confirmed',confirmedBy:uid,confirmedAt:now.toISOString()};
   if(!extraction){updates.extractedData=merged.extractedData;updates.originalExtractionSnapshot=invoice.originalExtractionSnapshot??invoice.extractedData??null;}
   const requireInvoiceNumber=!recoveryContext&&invoice.expenseRecord?.invoiceNumber!=='';
   let snapshot,problems=financialProblems(merged,{requireInvoiceNumber});
