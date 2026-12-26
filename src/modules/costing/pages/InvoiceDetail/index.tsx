@@ -2,7 +2,7 @@ import InvoiceAuditHistory from '../../components/InvoiceAuditHistory';
 import InvoiceFinancialEditor from '../../components/InvoiceFinancialEditor';
 import { useEffect, useState, type CSSProperties, type ChangeEvent } from 'react';
 import { Archive, ArrowLeft, CheckCircle2, Download, FileJson, FileSpreadsheet, Loader2, RotateCcw, RotateCw, Sparkles, Trash2, XCircle, ZoomIn, ZoomOut } from 'lucide-react';
-import { createInvoiceReviewItems, getInvoiceDisplayName, getInvoiceSecondaryLabel, getInvoiceSupplierName, ingredientService, invoiceImportService, invoiceLifecycleService, invoiceOcrService, invoiceProcessor, invoiceService, matchInvoiceItemsToIngredients, validateInvoiceImportMatches } from '../../services';
+import { createInvoiceReviewItems, getInvoiceDisplayName, getInvoiceSecondaryLabel, getInvoiceSupplierName, ingredientService, invoiceImportService, invoiceLifecycleService, invoiceProcessor, invoiceService, matchInvoiceItemsToIngredients, validateInvoiceImportMatches } from '../../services';
 import { getCustomerFriendlyErrorMessage } from '../../../../utils/customerErrorMessages';
 import type { InvoiceImportMatch } from '../../services';
 import type { CostingIngredient, CostingInvoice, CostingInvoiceReviewedItem, CostingInvoiceStatus } from '../../types';
@@ -83,7 +83,6 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
   const [ingredientReviewOpen, setIngredientReviewOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
-  const [isExtractingItems, setIsExtractingItems] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [zoom, setZoom] = useState(1);
   const [processingAction, setProcessingAction] = useState<'process' | 'reprocess' | null>(null);
@@ -140,7 +139,7 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
     if (!invoice || !canManageInvoices || processingAction || isFinancialBusy) return;
     if (invoice.approvedAt && !invoice.expenseRecord) {setReviewMessage('Historical approved invoice: reconcile its existing accounting treatment before reprocessing. Recovery preview is read only.');return invoice;}
 
-    if (action === 'reprocess' && !await confirm({ title: 'Reprocess invoice', invoice, message: 'Extract the invoice details again from the original attachment. Existing ingredient review choices are preserved. Verified financial information and recorded expenses are preserved.', confirmLabel: 'Reprocess' })) return;
+    if (action === 'reprocess' && !await confirm({ title: 'Reprocess invoice', invoice, message: 'Extract the invoice details again from the original attachment. Unsaved ingredient review choices will be reset. Verified financial information and recorded expenses are preserved.', confirmLabel: 'Reprocess' })) return;
     const processingStartedAt = new Date().toISOString();
     setProcessingAction(action);
     setErrorMessage('');
@@ -192,7 +191,7 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
       const processedInvoice = { ...invoice, ...processedUpdates };
       setInvoice(current => current ? { ...current, ...processedUpdates } : current);
       if (!invoice.displayName) setDisplayNameDraft(getInvoiceDisplayName(processedInvoice));
-      const reviewDrafts = persisted.importReview?.items || createInvoiceReviewItems(persisted.extractedData?.items || []);
+      const reviewDrafts = createInvoiceReviewItems(extractedData?.items || []);
       setReviewItems(reviewDrafts);
       setIngredientMatches(matchInvoiceItemsToIngredients(reviewDrafts, ingredients, workspaceId || userId || ''));
       setReviewMessage(persisted.expenseRecord ? 'Purchase recorded in Accounting. Ingredient import remains optional.' : 'Needs Review: ' + (persisted.reviewReasons?.join(' ') || 'Review financial information.'));
@@ -214,26 +213,6 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
       finish();
       setProcessingAction(null);
     }
-  };
-
-  const extractOptionalItems = async () => {
-    if (!invoice || !canManageInvoices || isExtractingItems || invoice.approvedAt || invoice.importReview) return;
-    setIsExtractingItems(true);
-    setErrorMessage('');
-    try {
-      await invoiceOcrService.extractInvoice(invoice, 'items');
-      const saved = await invoiceService.getInvoice(invoice.id);
-      if (!saved) throw new Error('Unable to reload invoice.');
-      setInvoice(saved);
-      const drafts = createInvoiceReviewItems(saved.extractedData?.items || []);
-      setReviewItems(drafts);
-      setIngredientMatches(matchInvoiceItemsToIngredients(drafts, ingredients, workspaceId || userId || ''));
-      setReviewMessage(saved.extractedData?.itemExtraction?.status === 'complete'
-        ? 'Ingredient items are ready for review. Importing them is optional.'
-        : 'Some ingredient items could not be read. Review the available rows or enter them manually. Financial details are preserved.');
-    } catch (err) {
-      setErrorMessage(getCustomerFriendlyErrorMessage(err, 'Unable to extract optional items. Financial details are preserved.'));
-    } finally { setIsExtractingItems(false); }
   };
 
   const handleReviewItemChange = (
@@ -495,7 +474,7 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
   }
 
   const extractedItems = reviewItems;
-  const isProcessing = isExtractingItems || processingAction !== null || unifiedInvoiceStatus(invoice) === 'Processing';
+  const isProcessing = processingAction !== null || unifiedInvoiceStatus(invoice) === 'Processing';
   const currency = region.currency;
   const invoiceCurrency = invoice.expenseRecord?.currency || invoice.currency || invoice.extractedData?.currency;
   const subtotal = invoice.subtotal ?? invoice.extractedData?.subtotal;
@@ -614,7 +593,7 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
                 <Loader2 className="h-10 w-10 animate-spin text-primary" />
                 <div>
                   <p className="font-display text-xl font-bold text-primary">AI is reading this invoice</p>
-                  <p className="mt-1 font-sans text-sm font-bold text-on-surface-variant">{isExtractingItems ? 'Extracting optional ingredient items.' : 'Extracting supplier and financial totals.'}</p>
+                  <p className="mt-1 font-sans text-sm font-bold text-on-surface-variant">Extracting supplier, totals, and line items for review.</p>
                 </div>
               </div>
             )}
@@ -637,11 +616,6 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
         <div role="separator" aria-label="Resize invoice panels" aria-orientation="vertical" aria-valuemin={35} aria-valuemax={70} aria-valuenow={Math.round(panelWidth)} tabIndex={0} className="invoice-divider" onKeyDown={event=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(event.key)){event.preventDefault();rememberWidth(event.key==='Home'?35:event.key==='End'?70:panelWidth+(event.key==='ArrowLeft'?-2:2));}}} onPointerDown={event=>{event.currentTarget.setPointerCapture(event.pointerId);}} onPointerMove={event=>{if(!event.currentTarget.hasPointerCapture(event.pointerId))return;const rect=event.currentTarget.parentElement!.getBoundingClientRect();rememberWidth((event.clientX-rect.left)/rect.width*100);}} onPointerUp={event=>{if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId);}} />
         <aside className="rounded-2xl border border-surface-container-high bg-surface p-4 shadow-sm space-y-4">
           <InvoiceFinancialEditor key={`${invoice.id}:${invoice.financialRevision || 0}`} invoice={invoice} disabled={!canManageInvoices || isProcessing || isImporting || isArchived || lifecycleAction !== null} disabledReason={!canManageInvoices ? 'Your workspace role cannot record or correct invoices.' : isArchived ? 'Restore this invoice before recording or correcting financial details.' : isProcessing ? 'Wait for invoice extraction to finish.' : 'Wait for the current invoice action to finish.'} onBusyChange={setIsFinancialBusy} onSaved={updated=>{setInvoice(updated);notifyInvoiceLifecycleChanged();setReviewMessage(updated.expenseRecord?'Recorded to Accounting.':'Purchase not recorded. Review the financial issues below.');}} />
-          {invoice.extractedData?.financialNotes?.map(note=><p key={note} className="text-xs text-on-surface-variant">{note}</p>)}
-          {invoice.extractedData?.currencyEvidence?.status==='needs-confirmation'&&<p role="status" className="text-sm text-error">Currency needs confirmation. Review the financial details against the receipt.</p>}
-          {invoice.extractedData&&(!(invoice.extractedData.items?.length)||(invoice.extractedData.itemExtraction?.status==='partial'&&invoice.extractedData.itemExtraction.nextRow))&&!invoice.approvedAt&&!invoice.importReview&&<button type="button" onClick={extractOptionalItems} disabled={!canManageInvoices||isProcessing||isImporting||isArchived} className="rounded-full border px-4 py-2 text-sm disabled:opacity-50">{isExtractingItems?'Extracting items…':invoice.extractedData.items?.length?'Continue item extraction (optional)':'Extract ingredient items (optional)'}</button>}
-          {invoice.extractedData?.itemExtraction?.status==='partial'&&<p role="status" className="text-xs">Some ingredient items need manual review. Financial details are preserved.</p>}
-
         </aside>
       </div>
 

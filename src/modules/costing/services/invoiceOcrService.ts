@@ -36,10 +36,6 @@ const normalizeExtractedData = (value: unknown): CostingInvoiceExtractedData => 
   const rawItems = Array.isArray(source.items) ? source.items : [];
 
   return {
-    ...source,
-    financialWarnings: Array.isArray(source.financialWarnings) ? source.financialWarnings.filter((v): v is string => typeof v === 'string') : [],
-    roundingAdjustment: readNumber(source.roundingAdjustment),
-    paymentMethod: readString(source.paymentMethod),
     supplier: readString(source.supplier),
     invoiceNumber: readString(source.invoiceNumber),
     invoiceDate: readString(source.invoiceDate),
@@ -61,20 +57,19 @@ const normalizeExtractedData = (value: unknown): CostingInvoiceExtractedData => 
 };
 
 export const invoiceOcrService = {
-  async extractInvoice(invoice: CostingInvoice, extractionMode: 'financial' | 'items' = 'financial'): Promise<CostingInvoiceExtractedData> {
+  async extractInvoice(invoice: CostingInvoice): Promise<CostingInvoiceExtractedData> {
     if (!functions) {
       throw new Error('AI is temporarily unavailable. Please try again shortly.');
     }
 
     const parseInvoice = httpsCallable<
-      { invoiceId: string; debug?: boolean; extractionMode: 'financial' | 'items' },
+      { invoiceId: string; debug?: boolean },
       { invoice: CostingInvoiceExtractedData }
     >(functions, 'parseInvoiceToJson');
 
     try {
       const result = await parseInvoice({
         invoiceId: invoice.id,
-        extractionMode,
         debug: import.meta.env.DEV
       });
 

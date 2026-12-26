@@ -58,16 +58,6 @@ export interface CostingInvoiceImportReview {
 }
 
 export interface CostingInvoiceExtractedData {
-  extractionVersion?: number;
-  subtotalSource?: 'printed' | 'calculated' | 'missing';
-  preRoundingTotal?: number;
-  preRoundingSource?: 'printed' | 'calculated' | 'missing';
-  financialNotes?: string[];
-  currencyEvidence?: {source: string; text: string; verificationText: string; status: 'verified' | 'needs-confirmation' | 'user-confirmed'};
-  modelDiagnostics?: {requestedModel: string; returnedModel: string; attempts: number};
-  itemExtraction?: {status: 'not-requested' | 'complete' | 'partial' | 'failed'; message: string; pages: number; attempts: number; nextRow?: number | null};
-  roundingAdjustment?: number;
-  paymentMethod?: string;
   financialWarnings?: string[];
   supplier: string;
   invoiceNumber: string;

@@ -1,7 +1,3 @@
-import {INVOICE_OCR_MODEL} from './invoiceOcrRequest.js';
-import {reconcileOptionalItems} from './invoiceItemReconciliation.js';
-import {runInvoiceExtraction} from './invoiceExtractionPipeline.js';
-import {saveOptionalInvoiceItems} from './invoiceItemExtraction.js';
 import {runInvoiceRecoveryBatch} from './invoiceRecoveryBatch.js';
 import {createHash} from 'node:crypto';
 import {invoiceRecoveryPreview} from './invoiceRecoveryPreview.js';
@@ -1364,6 +1360,33 @@ const portfolioResumeResponseSchema = {
   }
 };
 
+const invoiceOcrResponseSchema = {
+  type: Type.OBJECT,
+  required: ['supplier','invoiceNumber','invoiceDate','currency','subtotal','gst','total','financialWarnings','items'],
+  properties: {
+    supplier: { type: Type.STRING },
+    invoiceNumber: { type: Type.STRING },
+    invoiceDate: { type: Type.STRING },
+    currency: { type: Type.STRING },
+    subtotal: { type: Type.NUMBER },
+    gst: { type: Type.NUMBER },
+    total: { type: Type.NUMBER },
+    financialWarnings: { type: Type.ARRAY, items: { type: Type.STRING } },
+    items: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          name: { type: Type.STRING },
+          quantity: { type: Type.NUMBER },
+          unit: { type: Type.STRING },
+          unitPrice: { type: Type.NUMBER },
+          total: { type: Type.NUMBER }
+        }
+      }
+    }
+  }
+};
 
 const personalExpenseOcrResponseSchema = {
   type: Type.OBJECT,
@@ -1741,6 +1764,31 @@ const sanitizeResumePortfolio = value => {
   };
 };
 
+const sanitizeInvoiceOcr = value => {
+  const source = value && typeof value === 'object' ? value : {};
+  const items = Array.isArray(source.items) ? source.items : [];
+
+  return {
+    financialWarnings: Array.isArray(source.financialWarnings) ? source.financialWarnings.filter(v=>typeof v==='string').slice(0,20) : ['OCR financial reliability was not supplied. Verify against the attachment.'],
+    supplier: readString(source.supplier),
+    invoiceNumber: readString(source.invoiceNumber),
+    invoiceDate: readString(source.invoiceDate),
+    currency: readString(source.currency),
+    subtotal: readNumber(source.subtotal),
+    gst: readNumber(source.gst),
+    total: readNumber(source.total),
+    items: items.map(item => {
+      const invoiceItem = item && typeof item === 'object' ? item : {};
+      return {
+        name: readString(invoiceItem.name),
+        quantity: readNumber(invoiceItem.quantity),
+        unit: readString(invoiceItem.unit),
+        unitPrice: readNumber(invoiceItem.unitPrice),
+        total: readNumber(invoiceItem.total)
+      };
+    }).filter(item => item.name || item.quantity || item.unit || item.unitPrice || item.total)
+  };
+};
 
 const logRequest = async ({ requesterId, companyId, action, status, attempts, errorCode, response, responseTime, model = MODEL }) => {
   const legacyLog = db.collection('aiRequestLogs').add({
@@ -2060,7 +2108,6 @@ async function processInvoiceRequest(request,recoveryContext=null) {
   let companyId = requesterId;
   let attempts = 0;
   let usageReservation;
-  const itemsOnly=!recoveryContext&&request.data?.extractionMode==='items';
 
   try {
     const invoiceId = readString(request.data?.invoiceId);
@@ -2086,10 +2133,6 @@ async function processInvoiceRequest(request,recoveryContext=null) {
     companyId = entitlements.workspaceId;
     if(invoiceRecord.approvedAt && !invoiceRecord.expenseRecord)return {invoice:invoiceRecord.extractedData || null,persistedInvoice:invoiceRecord,requiresHistoricalReview:true};
 
-    if(invoiceRecord.expenseRecord&&!itemsOnly)return {invoice:invoiceRecord.extractedData||null,persistedInvoice:invoiceRecord,alreadyRecorded:true};
-    if(itemsOnly&&(invoiceRecord.processingStatus==='Archived'||invoiceRecord.importReview))throw new HttpsError('failed-precondition','Existing ingredient review or archived invoice is preserved.');
-    if(itemsOnly&&!invoiceRecord.extractedData)throw new HttpsError('failed-precondition','Process financial details before extracting optional items.');
-    if(itemsOnly&&invoiceRecord.extractedData.items?.length&&(invoiceRecord.extractedData.itemExtraction?.status!=='partial'||!invoiceRecord.extractedData.itemExtraction.nextRow))return {invoice:invoiceRecord.extractedData,persistedInvoice:invoiceRecord,alreadyExtracted:true};
     const fileUrl = readString(invoiceRecord.fileUrl);
     if (!recoveryContext && (!fileUrl || !isFirebaseStorageUrl(fileUrl))) {
       throw new HttpsError('failed-precondition', 'Invoice file is not available for OCR.');
@@ -2119,17 +2162,42 @@ async function processInvoiceRequest(request,recoveryContext=null) {
 
     logger.info('AI invoice OCR requested', { requesterId, action, invoiceId, mimeType, fileBytes: fileBuffer.length });
     const ai = getAi();
-    const result = await runInvoiceExtraction({fileBuffer,mimeType,mode:itemsOnly?'items':'financial',existingItems:itemsOnly?invoiceRecord.extractedData.items||[]:[],generate:args=>ai.models.generateContent(args),onAttempt:async({request:aiRequest,response,stage,startIndex,attempt,error})=>{
-      attempts++;
-      logger.info('AI invoice extraction stage', {requesterId,invoiceId,stage,startIndex,attempt,requestedModel:aiRequest.model,returnedModel:response?.modelVersion||null,finishReason:response?.candidates?.[0]?.finishReason||null,status:error?'failed':'success'});
-      await logRequest({requesterId,companyId,action,status:error?'failed':'success',attempts:attempt,errorCode:error?'invalid-extraction':'',response,responseTime:Date.now()-startedAt,model:response?.modelVersion||aiRequest.model}).catch(err=>logger.warn('Invoice usage log failed',{message:err.message}));
-    }});
-    if(itemsOnly){
-      const saved=await saveOptionalInvoiceItems({db,invoiceId,workspaceId:companyId,expectedRevision:invoiceRecord.financialRevision||0,attachmentUrl:fileUrl,expectedItemCount:invoiceRecord.extractedData.items?.length||0,result:reconcileOptionalItems(result,invoiceRecord.extractedData)});
-      return {invoice:saved.invoice.extractedData,persistedInvoice:saved.invoice};
-    }
-    const invoice={...result.invoice,items:invoiceRecord.extractedData?.items||[],itemExtraction:invoiceRecord.extractedData?.itemExtraction||result.invoice.itemExtraction};
-    logger.info('AI invoice OCR parsed', {requesterId,action,attempts,supplierPresent:Boolean(invoice.supplier),invoiceNumberPresent:Boolean(invoice.invoiceNumber),invoiceDatePresent:Boolean(invoice.invoiceDate),currencyPresent:Boolean(invoice.currency),totalPresent:invoice.total>0,financialWarningCount:invoice.financialWarnings.length,itemCount:invoice.items.length});
+    const { response, attempts: usedAttempts } = await callGeminiWithRetry(() => ai.models.generateContent({
+      model: MODEL,
+      contents: [
+        {
+          inlineData: {
+            mimeType,
+            data: fileBuffer.toString('base64')
+          }
+        },
+        {
+          text: recoveryContext ? 'Extract only invoice-level supplier, invoiceNumber when visible, invoiceDate, currency, subtotal, gst, total and financialWarnings from this original attachment. Do not extract ingredients or line items. Use the actual invoice date in YYYY-MM-DD only when unambiguous. Use the complete final invoice total and explicit currency code only when clearly visible. Do not invent missing values or use upload dates or workspace currency. Return empty strings or 0 for missing values, and explain every ambiguous, unreadable or conflicting required supplier, invoiceDate, total or currency in financialWarnings. Invoice number is optional. Return an empty financialWarnings array only when all four required financial fields are reliably readable. Return JSON only.' : [
+            'Extract structured data from this supplier invoice for chef costing review.',
+            'Return ONLY valid JSON with this exact shape:',
+            '{"supplier":"","invoiceNumber":"","invoiceDate":"","currency":"","subtotal":0,"gst":0,"total":0,"financialWarnings":[],"items":[{"name":"","quantity":0,"unit":"","unitPrice":0,"total":0}]}',
+            'Rules:',
+            '- Do not invent values that are not visible in the invoice.',
+            '- Return financialWarnings as an array: list every missing, unreadable, ambiguous, conflicting or uncertain supplier, invoice date, final total or currency. Use an empty array only when all are clearly readable.',
+            '- Return dates as YYYY-MM-DD only when the actual invoice date is unambiguous. Otherwise leave invoiceDate empty and explain in financialWarnings.',
+            '- Keep item names as written on the invoice, cleaned only for obvious OCR spacing issues.',
+            '- Use numbers only for quantity, unitPrice, subtotal, gst, and total.',
+            '- Use the invoice currency code or visible symbol text when clear.',
+            '- If a field is missing or unreadable, return an empty string or 0.',
+            '- Do not create ingredients, match recipes, calculate costs, add notes, markdown, or commentary.'
+          ].join(' ')
+        }
+      ],
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: recoveryContext ? {...invoiceOcrResponseSchema,required:invoiceOcrResponseSchema.required.filter(key=>key!=='items'),properties:Object.fromEntries(Object.entries(invoiceOcrResponseSchema.properties).filter(([key])=>key!=='items'))} : invoiceOcrResponseSchema
+      }
+    }));
+    attempts = usedAttempts;
+
+    const invoice = sanitizeInvoiceOcr(parseJsonResponse(response.text, {}, includeDiagnostics));
+    logger.info('AI invoice OCR parsed', { requesterId, action, attempts, supplierPresent: Boolean(invoice.supplier), itemCount: invoice.items.length });
+    await logRequest({ requesterId, companyId, action, status: 'success', attempts, response, responseTime: Date.now() - startedAt });
     let persisted;
     try {
       persisted = await saveInvoiceAccounting({db,uid:requesterId,input:{workspaceId:companyId,invoiceId,expectedRevision:invoiceRecord.financialRevision||0},extraction:invoice,recoveryContext:recoveryContext?{...recoveryContext,attachmentHash:createHash('sha256').update(fileBuffer).digest('hex')}:null});
@@ -2142,7 +2210,7 @@ async function processInvoiceRequest(request,recoveryContext=null) {
         tx.update(ref,updates);return {invoice:{...current,...updates}};
       });
     }
-    return { invoice:persisted.invoice.extractedData||invoice, persistedInvoice: persisted.invoice };
+    return { invoice, persistedInvoice: persisted.invoice };
   } catch (err) {
     await releaseMonthlySubscriptionUsage({ db, reservation: usageReservation }).catch(releaseError => {
       logger.warn('Unable to release invoice OCR subscription usage', { requesterId, ...getErrorDiagnostics(releaseError) });
@@ -2150,7 +2218,7 @@ async function processInvoiceRequest(request,recoveryContext=null) {
     attempts = attempts || 1;
     const errorCode = err instanceof HttpsError ? err.code : 'internal';
     logger.error('AI invoice OCR failed', { requesterId, action, attempts, errorCode, ...getErrorDiagnostics(err) });
-    await logRequest({ requesterId, companyId, action, status: 'failed', attempts, errorCode, responseTime: Date.now() - startedAt, model:INVOICE_OCR_MODEL }).catch(() => undefined);
+    await logRequest({ requesterId, companyId, action, status: 'failed', attempts, errorCode, responseTime: Date.now() - startedAt }).catch(() => undefined);
 
     if (err instanceof HttpsError) throw err;
     throw wrapInternalError('AI invoice OCR failed. Please try again.', err, includeDiagnostics);

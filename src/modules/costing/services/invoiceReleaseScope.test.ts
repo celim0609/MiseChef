@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import {posBusinessSource,posEventContracts} from '../../store/posUiScopeTestSupport';
-const baseline='86e31dfcb3def8df42162e60eb463029e602ffeb';
+const baseline='7687068601e57a8f50a783de97e6a33bdefcbc77';
 const root=new URL('../../../../',import.meta.url);
 const previous=(file:string)=>execFileSync('git',['show',`${baseline}:${file}`],{cwd:root,encoding:'utf8'});
 const current=(file:string)=>readFileSync(new URL(file,root),'utf8');
@@ -12,7 +12,7 @@ const invoiceNames=new Set(['invoiceOcrResponseSchema','sanitizeInvoiceOcr','rec
 function unrelatedStatements(source:string){
  const tree=ts.createSourceFile('index.js',source,ts.ScriptTarget.ES2022,true,ts.ScriptKind.JS);
  return tree.statements.filter(statement=>{
-  if(ts.isImportDeclaration(statement))return !['./invoiceExtractionPipeline.js','./invoiceItemExtraction.js','./invoiceItemReconciliation.js','./invoiceOcrRequest.js','./invoiceExpense.js','./invoiceExpenseCompatibility.js','./invoiceV4.js','./invoiceRecoveryPreview.js','./invoiceRecoveryBatch.js','node:crypto'].includes((statement.moduleSpecifier as ts.StringLiteral).text);
+  if(ts.isImportDeclaration(statement))return !['./invoiceExpense.js','./invoiceExpenseCompatibility.js','./invoiceV4.js','./invoiceRecoveryPreview.js','./invoiceRecoveryBatch.js','node:crypto'].includes((statement.moduleSpecifier as ts.StringLiteral).text);
   if(ts.isFunctionDeclaration(statement))return !invoiceNames.has(statement.name?.text||'');
   if(ts.isVariableStatement(statement))return !statement.declarationList.declarations.some(value=>invoiceNames.has(value.name.getText(tree)));
   return true;
