@@ -15,7 +15,7 @@ function editor(invoice:CostingInvoice,saveResult?:CostingInvoice,disabled=false
  const render=()=>{cursor=0;view=exports.default({invoice,disabled,onSaved:(updated:CostingInvoice)=>saved.push(updated)});return view;};
  const nodes=(node:any):any[]=>Array.isArray(node)?node.flatMap(nodes):node&&typeof node==='object'&&node.props?[node,...nodes(node.props.children)]:[];
  const find=(predicate:(node:any)=>boolean)=>nodes(view).find(predicate);
- const checkbox=()=>find(n=>n.type==='input'&&n.props.type==='checkbox');
+ const checkbox=()=>find(n=>n.type==='input'&&n.props.type==='checkbox'&&!n.props['aria-label']);
  const button=(value:string)=>find(n=>n.type==='button'&&n.props.value===value);
  const change=(label:string,value:string)=>{const input=find(n=>n.type==='input'&&n.props['aria-label']===label);assert.ok(input,label);assert.equal(Boolean(input.props.readOnly),false);input.props.onChange({target:{value}});render();};
  const check=(value=true)=>{const input=checkbox();assert.ok(input);assert.equal(Boolean(input.props.disabled),false);input.props.onChange({target:{checked:value}});render();};
@@ -48,4 +48,17 @@ test('accepted-accounting evidence exceptions retain a reason field; imported hi
  const inconsistentNew=editor({...base,accountingState:'Recorded'});assert.ok(inconsistentNew.checkbox());assert.ok(inconsistentNew.find(n=>n.props['aria-label']==='Audit reason'));
  const imported=editor({...base,accountingLifecycleVersion:3,approvedAt:'2026-12-01',processingStatus:'Imported'});assert.ok(!imported.button('historical-review'));assert.equal(imported.checkbox().props.disabled,true);await imported.submit();assert.equal(imported.calls.length,0);
  const denied=editor({...base,accountingLifecycleVersion:3},undefined,true);assert.equal(denied.checkbox().props.disabled,true);await denied.submit('historical-review');assert.equal(denied.calls.length,0);
+});
+test('missing-field warnings appear once and disappear from the actual editor as each local draft field is resolved',async()=>{
+ const invoice={...base,accountingLifecycleVersion:3,invoiceNumber:'',invoiceDate:'',currency:'',reviewReasons:['Review the invoice currency before recording the expense.','Invoice date is missing','Invoice number is missing','Historical invoice: financial verification and approved recovery are required.'],extractedData:{...base.extractedData,currency:'',invoiceDate:'',invoiceNumber:'',financialWarnings:['Missing or invalid currency. Verify against the attachment.','Currency is unresolved: confirm the currency against the receipt before recording.','Missing or invalid invoiceDate. Verify against the attachment.']}} as CostingInvoice;
+ const ui=editor(invoice);const fieldErrors=()=>ui.nodes(ui.render()).filter(n=>n.type==='span'&&String(n.props.id||'').startsWith('financial-'));
+ assert.equal(fieldErrors().length,3);assert.equal(ui.nodes(ui.render()).filter(n=>n.type==='li').length,0,'historical hold is shown once by the disabled action explanation');assert.ok(ui.find(n=>n.props.id==='invoice-record-explanation'));
+ ui.change('Currency','MYR');assert.equal(fieldErrors().length,2);assert.ok(!ui.find(n=>n.props.id==='financial-currency-error'));
+ ui.change('Invoice date',base.invoiceDate!);assert.equal(fieldErrors().length,1);ui.change('Invoice number','QA-1');assert.equal(fieldErrors().length,0);assert.equal(ui.button('historical-review').props.disabled,true);ui.check();assert.equal(ui.button('historical-review').props.disabled,false);assert.equal(ui.find(n=>n.type==='button'&&n.props.type==='submit'&&!n.props.value).props.disabled,true);
+});
+
+test('explicit no printed number clears only the original number and requires verification and a valid date',async()=>{
+ const ui=editor({...base,invoiceNumber:''});const toggle=()=>ui.find(n=>n.props['aria-label']==='No printed receipt number');
+ toggle().props.onChange({target:{checked:true}});ui.render();assert.equal(ui.find(n=>n.props['aria-label']==='Invoice number').props.readOnly,true);assert.ok(!ui.find(n=>n.props.id==='financial-invoiceNumber-error'));await ui.submit();assert.equal(ui.calls.length,0);ui.check();await ui.submit();assert.equal(ui.calls[0][1].invoiceNumber,'');assert.equal(ui.calls[0][4],true);
+ const missing=editor({...base,invoiceNumber:'',invoiceDate:''});missing.find(n=>n.props['aria-label']==='No printed receipt number').props.onChange({target:{checked:true}});missing.render();missing.check();await missing.submit();assert.equal(missing.calls.length,0);assert.ok(missing.find(n=>n.props.id==='financial-invoiceDate-error'));
 });

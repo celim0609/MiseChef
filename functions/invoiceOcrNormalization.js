@@ -1,3 +1,4 @@
+import {consolidateInvoiceWarnings} from './invoiceReviewIssues.js';
 // Normalize only explicit AI fields; never infer missing finances from supplier or workspace.
 export const invoiceFormatRules = [
   'Recognize Invoice No., Receipt No., Document No., Doc No. and No. Dokumen as invoiceNumber; preserve punctuation.',
@@ -42,7 +43,7 @@ export function normalizeInvoiceOcr(value) {
     invoiceNumber: pick('invoice number',['invoicenumber','invoiceno','documentnumber','documentno','docno','receiptnumber','receiptno','nodokumen'],string,''),
     invoiceDate: pick('invoice date',['invoicedate','documentdate','receiptdate','date'],normalizeInvoiceDate,''),
     currency: pick('currency',['currency'],v=>{const s=string(v).toUpperCase();return s==='RM'?'MYR':s;},''),
-    subtotal: pick('subtotal',['subtotal'],money,0),
+    subtotal: source.subtotalSource==='missing'?null:pick('subtotal',['subtotal'],money,null),
     gst: pick('tax',['gst'],money,0),
     total: pick('final total',['roundedtotal','jumlahdibundarkan'],money,null),
     roundingAdjustment: pick('rounding adjustment',['roundingadjustment','rounding','pelarasanpembundaran'],money,0),
@@ -53,5 +54,5 @@ export function normalizeInvoiceOcr(value) {
   if(invoice.total===null) invoice.total=total??0;
   else if(total!==null && total!==invoice.total && Math.abs(total+invoice.roundingAdjustment-invoice.total)>1e-8) warnings.push('Conflicting total and rounded total. Verify against the attachment.');
   for(const key of ['supplier','invoiceDate','currency','total']) if(!invoice[key]) warnings.push(`Missing or invalid ${key}. Verify against the attachment.`);
-  return {...invoice,financialWarnings:[...new Set(warnings)]};
+  return {...invoice,financialWarnings:consolidateInvoiceWarnings(warnings)};
 }

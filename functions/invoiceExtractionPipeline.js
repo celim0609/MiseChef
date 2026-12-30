@@ -22,7 +22,7 @@ export async function runInvoiceExtraction({generate,fileBuffer,mimeType,mode='f
    const request=invoiceOcrRequest({fileBuffer,mimeType,stage,startIndex,pageSize:effectivePageSize,attempt});
    request.config.httpOptions.timeout=Math.min(20000,remaining);
    let response,error;
-   try {response=await generate(request);lastResponse=response;const value=parseInvoiceOcrResponse(response);if(stage==='items')validateItemPage(value,startIndex,effectivePageSize);events.push({stage,startIndex,attempt,status:'success',requestedModel:request.model,returnedModel:response.modelVersion||'',finishReason:response.candidates?.[0]?.finishReason});await onAttempt({request,response,stage,startIndex,attempt});return {value,response};}
+   try {response=await generate(request);lastResponse=response;const value=parseInvoiceOcrResponse(response);if(stage==='items')validateItemPage(value,startIndex,effectivePageSize);if(stage==='currency'&&['grossTotalEvidence','paymentEvidence','roundingEvidence','finalTotalEvidence'].some(key=>typeof value[key]==='string'&&/^[+−-]?\s*(?:(?:RM|MYR)\s*)?\d+\.\d{2}$/.test(value[key].trim())))throw new Error('Settlement evidence must retain its printed line label, not an isolated amount.');events.push({stage,startIndex,attempt,status:'success',requestedModel:request.model,returnedModel:response.modelVersion||'',finishReason:response.candidates?.[0]?.finishReason});await onAttempt({request,response,stage,startIndex,attempt});return {value,response};}
    catch(e){last=e;error=e.message;events.push({stage,startIndex,attempt,status:'failed',requestedModel:request.model,returnedModel:response?.modelVersion||'',error});await onAttempt({request,response,stage,startIndex,attempt,error});}
   }
   throw last;
@@ -43,12 +43,14 @@ export async function runInvoiceExtraction({generate,fileBuffer,mimeType,mode='f
   return {items,itemExtraction:{status:complete?'complete':items.length?'partial':'failed',message:complete?'':error||'Item page limit reached; remaining rows need manual review.',pages:events.filter(e=>e.status==='success').length,attempts:events.length,nextRow:complete?null:items.length+1},events,lastResponse};
  }
  const {value:raw,response}=await invoke('financial');
- let verification=null;
- try{verification=(await invoke('currency')).value;}catch{}
+ let verification=null,currencyResponse=null;
+ try{const read=await invoke('currency');verification=read.value;currencyResponse=read.response;}catch{}
  const invoice=applyFinancialEvidence(normalizeInvoiceOcr(raw),raw,verification);
  const returnedModel=response.modelVersion||'';
  if(returnedModel!==INVOICE_OCR_MODEL&&!returnedModel.startsWith(INVOICE_OCR_MODEL+'-'))invoice.financialWarnings.push('AI model version could not be verified. Review the financial extraction.');
  invoice.modelDiagnostics={requestedModel:INVOICE_OCR_MODEL,returnedModel,attempts:events.length};
+ const evidence=response=>response?{text:typeof response.text==='string'?response.text.slice(0,32000):'',requestedModel:INVOICE_OCR_MODEL,returnedModel:response.modelVersion||'',finishReason:response.candidates?.[0]?.finishReason||''}:null;
+ invoice.processingEvidence={financial:evidence(response),currency:evidence(currencyResponse),attempts:events};
  invoice.itemExtraction={status:'not-requested',message:'Ingredient extraction is optional.',pages:0,attempts:0};
  invoice.items=[];
  return {invoice,raw,currencyVerification:verification,events,lastResponse};

@@ -24,3 +24,10 @@ test('client cannot forge automatic historical verification evidence or clear ac
  await assertFails(setDoc(doc(db,'invoiceAuditLogs/forged-historical-verification'),{id:'forged-historical-verification',workspaceId:'s',invoiceId:'i',createdBy:'owner',action:'FinancialReviewSaved',reason:'Historical invoice verification',verificationActor:'owner',verificationTimestamp:'2026-12-26T14:00:00Z',verificationMethod:'manual',verificationEvidence:{attestation:'Verified against the original invoice; discrepancies resolved.',reviewedFinancialRevision:0,attachment:{fileName:'fake.pdf',storageFileName:'fake.pdf'}}}));
  await assertFails(updateDoc(doc(db,'invoices/i'),{originalFinancialSnapshot:null,accountingState:'Needs Review'}));
 });
+
+test('no-number status, internal references and receipt verification evidence are server controlled',async()=>{
+ const db=env.authenticatedContext('owner').firestore();
+ for(const changes of [{receiptNumberStatus:'not-printed'},{receiptNumberVerification:{actor:'owner',transactionDate:'2026-12-03'}},{internalReference:'INV-forged'}])await assertFails(updateDoc(doc(db,'invoices/i'),changes));
+ await env.withSecurityRulesDisabled(async context=>{await updateDoc(doc(context.firestore(),'invoices/i'),{receiptNumberStatus:'not-printed',internalReference:'INV-i',receiptNumberVerification:{actor:'owner'}});});
+ for(const changes of [{receiptNumberStatus:null},{receiptNumberVerification:null},{internalReference:null}])await assertFails(updateDoc(doc(db,'invoices/i'),changes));
+});

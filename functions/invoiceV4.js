@@ -1,3 +1,4 @@
+import {consolidateInvoiceWarnings} from './invoiceReviewIssues.js';
 import {requiresInvoiceVerification,invoiceCorrectionReasonRequirement} from './invoiceVerification.js';
 import {reconciliationProblems} from './invoiceFinancialEvidence.js';
 import {createHash} from 'node:crypto';
@@ -16,7 +17,7 @@ export function financialProblems(invoice,{requireInvoiceNumber=true}={}){
  }
  messages.push(...reconciliationProblems({...invoice.extractedData,...Object.fromEntries(fields.filter(k=>invoice[k]!==undefined).map(k=>[k,invoice[k]]))}));
  if(invoice.extractedData?.financialWarnings?.length)messages.push(...invoice.extractedData.financialWarnings);
- return messages;
+ return consolidateInvoiceWarnings(messages);
 }
 // Only the OCR backend may supply extraction. Public callers can save explicit financial corrections.
 export async function saveInvoiceAccounting({db,uid,input,extraction,recoveryContext=null,now=new Date()}) {
@@ -42,9 +43,13 @@ export async function saveInvoiceAccounting({db,uid,input,extraction,recoveryCon
   if(!extraction && input.expectedRevision!==revision)failure('Invoice changed. Reload before saving financial corrections.');
   const needsReason=Boolean(invoiceCorrectionReasonRequirement(invoice));
   if(!extraction && needsReason && (typeof input.reason!=='string'||!input.reason.trim()))failure('Provide a correction reason for accepted financial records or an audit exception.');
-  if(!extraction && requiresInvoiceVerification(invoice,input.financial||{}) && input.verified!==true)failure('Verify the financial details against the original invoice.');
+  if(!extraction && (input.receiptNumberAbsent===true || requiresInvoiceVerification(invoice,input.financial||{})) && input.verified!==true)failure('Verify the financial details against the original invoice.');
   if(!extraction && (!input.financial||typeof input.financial!=='object'||Array.isArray(input.financial)))failure('Financial details are required.');
   if(!extraction)for(const key of fields){if(Object.hasOwn(input.financial,key)&&!((['total','subtotal','gst'].includes(key)&&typeof input.financial[key]==='number'&&Number.isFinite(input.financial[key]))||(!['total','subtotal','gst'].includes(key)&&typeof input.financial[key]==='string')))failure(`Review a valid ${key}.`);}
+  if(!extraction && input.receiptNumberAbsent!==undefined && typeof input.receiptNumberAbsent!=='boolean')failure('Review the no receipt number confirmation.');
+  const noNumber=!extraction && input.receiptNumberAbsent===true;
+  if(noNumber && String(input.financial.invoiceNumber??'').trim())failure('Keep the original receipt number blank when confirming no printed receipt number.');
+  if(noNumber) {try {invoiceExpenseSnapshot({supplier:'Validation',invoiceNumber:'Validation',currency:'MYR',total:1,invoiceDate:input.financial.invoiceDate});}catch{failure('Verify a valid transaction date against the original receipt before confirming no receipt number.');}}
   const updates=extraction ? {extractedData:extraction,processingStatus:'Processed',status:'Processed',processingCompletedAt:now.toISOString(),errorMessage:null} : {};
   // Reprocessing recorded invoices preserves every verified field and its original snapshot.
   if(extraction && invoice.expenseRecord)return {invoice,alreadyRecorded:true};
@@ -56,7 +61,14 @@ export async function saveInvoiceAccounting({db,uid,input,extraction,recoveryCon
   if(!extraction)merged.extractedData={...(invoice.extractedData || {}),...Object.fromEntries(fields.filter(k=>Object.hasOwn(updates,k)).map(k=>[k,updates[k]])),financialWarnings:[]};
   if(!extraction&&input.verified===true&&Object.hasOwn(input.financial,'currency'))merged.extractedData.currencyEvidence={...(merged.extractedData.currencyEvidence||{}),status:'user-confirmed',confirmedBy:uid,confirmedAt:now.toISOString()};
   if(!extraction){updates.extractedData=merged.extractedData;updates.originalExtractionSnapshot=invoice.originalExtractionSnapshot??invoice.extractedData??null;}
-  const requireInvoiceNumber=!recoveryContext&&invoice.expenseRecord?.invoiceNumber!=='';
+  // Existing recovery-era blank identifiers remain compatible; new waivers require explicit attestation.
+  const legacyBlank=invoice.expenseRecord?.invoiceNumber==='' && !invoice.receiptNumberStatus;
+  const requireInvoiceNumber=!recoveryContext&&!noNumber&&!legacyBlank;
+  if(noNumber){
+   updates.receiptNumberStatus='not-printed';
+   updates.internalReference=invoice.internalReference||`INV-${invoiceId}`;
+   updates.receiptNumberVerification={actor:uid,timestamp:now.toISOString(),transactionDate:invoiceExpenseSnapshot({supplier:'Validation',invoiceNumber:'Validation',currency:'MYR',total:1,invoiceDate:input.financial.invoiceDate}).invoiceDate,reviewedFinancialRevision:revision,attachment:{fileName:invoice.fileName||null,storageFileName:invoice.storageFileName||null},attestation:'No printed receipt number; transaction date verified against the original receipt.'};
+  }else if(invoice.receiptNumberStatus){updates.receiptNumberStatus=String(merged.invoiceNumber||'').trim()?'printed':'needs-verification';updates.receiptNumberVerification=null;}
   let snapshot,problems=financialProblems(merged,{requireInvoiceNumber});
   try {snapshot=invoiceExpenseSnapshot(merged,{requireInvoiceNumber});}catch(e){problems=[e.message,...problems.filter(p=>p!==e.message)];}
   if(invoice.accountingLifecycleVersion!==4&&!invoice.expenseRecord&&!recoveryContext)problems.push('Historical invoice: financial verification and approved recovery are required. Recovery preview only; no expense has been created.');
@@ -72,26 +84,28 @@ export async function saveInvoiceAccounting({db,uid,input,extraction,recoveryCon
    for(const other of results[1].docs){
     if(other.id===invoiceId)continue;
     const v=other.data();
-    try {const otherSnapshot=invoiceExpenseSnapshot(v.expenseRecord?{...v,...v.expenseRecord,total:v.expenseRecord.totalMinor/100}:v,{requireInvoiceNumber});if(identity(workspaceId,otherSnapshot)===identity(workspaceId,snapshot)||!requireInvoiceNumber&&(!snapshot.invoiceNumber||!otherSnapshot.invoiceNumber)&&otherSnapshot.supplier.toLowerCase()===snapshot.supplier.toLowerCase()&&otherSnapshot.invoiceDate===snapshot.invoiceDate&&otherSnapshot.totalMinor===snapshot.totalMinor&&otherSnapshot.currency===snapshot.currency)problems.push(`Potential duplicate invoice: ${other.id}. Review before recording.`);}catch{}
+    try {const otherSnapshot=invoiceExpenseSnapshot(v.expenseRecord?{...v,...v.expenseRecord,total:v.expenseRecord.totalMinor/100}:v,{requireInvoiceNumber:false});if(identity(workspaceId,otherSnapshot)===identity(workspaceId,snapshot)||(!snapshot.invoiceNumber||!otherSnapshot.invoiceNumber)&&otherSnapshot.supplier.toLowerCase()===snapshot.supplier.toLowerCase()&&otherSnapshot.invoiceDate===snapshot.invoiceDate&&otherSnapshot.totalMinor===snapshot.totalMinor&&otherSnapshot.currency===snapshot.currency)problems.push(`Potential duplicate invoice: ${other.id}. Review before recording.`);}catch{}
    }
   }
   if(previous&&problems.length)failure(problems.join(' '));
   // A configured closure must protect both the original and corrected accounting date.
   const closed=workspace.accountingClosedThrough || workspace.accountingLockedThrough;
   if(!problems.length&&closed&&[previous?.invoiceDate,snapshot.invoiceDate].filter(Boolean).some(d=>d<=closed))failure('The accounting period is closed. Ask the Workspace Owner to review the period restriction.');
-  if(previous && !same(Object.fromEntries(Object.keys(snapshot).map(k=>[k,previous[k]])),snapshot) && !(workspace.ownerId===uid||membership?.status==='Active'&&['Owner','Manager'].includes(membership.role)))throw new HttpsError('permission-denied','Only an Owner or Manager can correct recorded financial information.');
+  const receiptStatusChanged=!extraction&&updates.receiptNumberStatus!==undefined&&updates.receiptNumberStatus!==invoice.receiptNumberStatus;
+  if(previous && (receiptStatusChanged||!same(Object.fromEntries(Object.keys(snapshot).map(k=>[k,previous[k]])),snapshot)) && !(workspace.ownerId===uid||membership?.status==='Active'&&['Owner','Manager'].includes(membership.role)))throw new HttpsError('permission-denied','Only an Owner or Manager can correct recorded financial information.');
   const timestamp=now.toISOString();
   const defaultAuditReason=invoice.accountingLifecycleVersion!==4&&!invoice.expenseRecord?'Historical invoice verification':problems.length?'Invoice financial verification':'Initial purchase recording';
   const auditReason=extraction?'Validated invoice processing':typeof input.reason==='string'&&input.reason.trim()?input.reason.trim():defaultAuditReason;
   const verification={verificationActor:uid,verificationTimestamp:timestamp,verificationMethod:extraction?'extraction':input.verified===true?'manual':'validated-fields'};
-  const verificationEvidence=!extraction&&input.verified===true?{attestation:'Verified against the original invoice; discrepancies resolved.',reviewedFinancialRevision:revision,attachment:{fileName:typeof invoice.fileName==='string'?invoice.fileName:null,storageFileName:typeof invoice.storageFileName==='string'?invoice.storageFileName:null}}:null;
+  const receiptIdentityEvidence=noNumber||invoice.receiptNumberStatus?{previous:{invoiceNumber:invoice.invoiceNumber||'',status:invoice.receiptNumberStatus||null,internalReference:invoice.internalReference||null},corrected:{invoiceNumber:merged.invoiceNumber||'',status:updates.receiptNumberStatus||null,internalReference:updates.internalReference||invoice.internalReference||null},attestation:updates.receiptNumberVerification||null}:null;
+  const verificationEvidence=!extraction&&input.verified===true?{...(receiptIdentityEvidence?{receiptNumber:receiptIdentityEvidence}:{}),attestation:'Verified against the original invoice; discrepancies resolved.',reviewedFinancialRevision:revision,attachment:{fileName:typeof invoice.fileName==='string'?invoice.fileName:null,storageFileName:typeof invoice.storageFileName==='string'?invoice.storageFileName:null}}:null;
   if(!extraction || !invoice.expenseRecord)Object.assign(updates,verification);
   if(recoveryContext){updates.originalExtractionSnapshot=invoice.originalExtractionSnapshot??invoice.extractedData??null;updates.recoveryBatchId=recoveryContext.batchId;}
   if(extraction)updates.financialRevision=revision+1;
-  updates.reviewReasons=[...new Set(problems)];
+  updates.reviewReasons=consolidateInvoiceWarnings(problems);
   updates.accountingState=problems.length?'Needs Review':'Recorded';
   if(!problems.length){
-   const changed=!previous||!same(Object.fromEntries(Object.keys(snapshot).map(k=>[k,previous[k]])),snapshot);
+   const changed=!previous||receiptStatusChanged||!same(Object.fromEntries(Object.keys(snapshot).map(k=>[k,previous[k]])),snapshot);
    if(changed){
     updates.expenseRecord={...snapshot,recordedAt:previous?.recordedAt||timestamp,recordedBy:previous?.recordedBy||uid,accountingId:previous?.accountingId||invoiceId,revision:revision+1,correctedAt:previous?timestamp:null};
     updates.originalFinancialSnapshot=invoice.originalFinancialSnapshot||previous||updates.expenseRecord;

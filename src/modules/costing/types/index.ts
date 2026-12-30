@@ -59,21 +59,28 @@ export interface CostingInvoiceImportReview {
 
 export interface CostingInvoiceExtractedData {
   extractionVersion?: number;
+  invoiceDateEvidence?: string;
+  processingEvidence?: {financial: {text:string;requestedModel:string;returnedModel:string;finishReason:string}|null;currency:{text:string;requestedModel:string;returnedModel:string;finishReason:string}|null;attempts:Array<Record<string,unknown>>};
+  subtotalEvidence?: string; subtotalTerms?: number[]; preRoundingEvidence?: string; preRoundingTerms?: number[]; roundingPresent?: boolean; roundingEvidence?: string;
   subtotalSource?: 'printed' | 'calculated' | 'missing';
-  preRoundingTotal?: number;
+  preRoundingTotal?: number | null;
   preRoundingSource?: 'printed' | 'calculated' | 'missing';
   financialNotes?: string[];
-  currencyEvidence?: {source: string; text: string; verificationText: string; status: 'verified' | 'needs-confirmation' | 'user-confirmed'};
+  currencyEvidence?: {source: string; text: string; verificationText: string; status: 'verified' | 'needs-confirmation' | 'user-confirmed'; verifiedBy?: 'agreement' | 'independent-printed-evidence' | null};
   modelDiagnostics?: {requestedModel: string; returnedModel: string; attempts: number};
   itemExtraction?: {status: 'not-requested' | 'complete' | 'partial' | 'failed'; message: string; pages: number; attempts: number; nextRow?: number | null};
   roundingAdjustment?: number;
+  printedRoundingAdjustment?: number;
+  roundingConvention?: 'payable-adjustment' | 'payment-balance' | 'unknown';
+  roundingContextEvidence?: string;
+  finalTotalEvidence?: string;
   paymentMethod?: string;
   financialWarnings?: string[];
   supplier: string;
   invoiceNumber: string;
   invoiceDate: string;
   currency: string;
-  subtotal: number;
+  subtotal: number | null;
   gst: number;
   total: number;
   items: CostingInvoiceExtractedItem[];
@@ -84,6 +91,9 @@ export interface InvoiceExpenseRecord {
 }
 
 export interface CostingInvoice {
+  receiptNumberStatus?: 'not-printed' | 'printed' | 'needs-verification';
+  internalReference?: string;
+  receiptNumberVerification?: {actor:string;timestamp:string;transactionDate:string;reviewedFinancialRevision:number;attachment:{fileName:string|null;storageFileName:string|null};attestation:string} | null;
   verificationActor?: string;
   verificationTimestamp?: string;
   verificationMethod?: string;
@@ -106,7 +116,7 @@ export interface CostingInvoice {
   invoiceNumber?: string;
   invoiceDate?: string;
   currency?: string;
-  subtotal?: number;
+  subtotal?: number | null;
   gst?: number;
   total?: number;
   processingStatus: CostingInvoiceStatus;

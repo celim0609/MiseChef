@@ -55,6 +55,12 @@ test('POS UI refinement preserves accepted financial, delivery, permissions, dat
  for(const [file,hash] of Object.entries(pins)){
  let bytes=readFileSync(new URL('../../../'+file,import.meta.url),'utf8');
  if(file==='src/modules/store/PosWeeklyMenu.tsx')bytes=bytes.replace("cartFeedback?:ReactNode|((selection:{serviceDate:string;menuDate:string})=>ReactNode);",'cartFeedback?:ReactNode;').replace("{typeof cartFeedback==='function'?cartFeedback({serviceDate:choice.mode==='day'?selectedDay:monday,menuDate:choice.mode==='day'?selectedMenuDate:monday}):cartFeedback}",'{cartFeedback}');
+ // Approved no-number metadata adds only invoice client-write denials; retain the prior complete Rules hash.
+ if(file==='firestore.rules'){
+  const protection="'verificationActor','verificationTimestamp','verificationMethod','receiptNumberStatus','receiptNumberVerification','internalReference'";
+  assert.equal(bytes.split(protection).length,2,'exactly one Invoice metadata protection extension');
+  bytes=bytes.replace(protection,"'verificationActor','verificationTimestamp','verificationMethod'");
+ }
  if(file==='functions/index.js'){
   assert.equal(bytes.split(setSharingPublicLoader).length,2,'exactly one public Set Sharing loader');
   bytes=bytes.replace(setSharingPublicLoader,'');

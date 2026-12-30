@@ -44,7 +44,7 @@ const normalizeExtractedData = (value: unknown): CostingInvoiceExtractedData => 
     invoiceNumber: readString(source.invoiceNumber),
     invoiceDate: readString(source.invoiceDate),
     currency: readString(source.currency),
-    subtotal: readNumber(source.subtotal),
+    subtotal: source.subtotalSource==='missing'||source.subtotal===null||source.subtotal===undefined?null:readNumber(source.subtotal),
     gst: readNumber(source.gst),
     total: readNumber(source.total),
     items: rawItems.map(item => {
