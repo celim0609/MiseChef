@@ -43,7 +43,7 @@ export async function saveInvoiceAccounting({db,uid,input,extraction,recoveryCon
   if(!extraction && input.expectedRevision!==revision)failure('Invoice changed. Reload before saving financial corrections.');
   const needsReason=Boolean(invoiceCorrectionReasonRequirement(invoice));
   if(!extraction && needsReason && (typeof input.reason!=='string'||!input.reason.trim()))failure('Provide a correction reason for accepted financial records or an audit exception.');
-  if(!extraction && (input.receiptNumberAbsent===true || requiresInvoiceVerification(invoice,input.financial||{})) && input.verified!==true)failure('Verify the financial details against the original invoice.');
+  if(!extraction && (!invoice.expenseRecord || input.receiptNumberAbsent===true || requiresInvoiceVerification(invoice,input.financial||{})) && input.verified!==true)failure('Verify the financial details against the original invoice.');
   if(!extraction && (!input.financial||typeof input.financial!=='object'||Array.isArray(input.financial)))failure('Financial details are required.');
   if(!extraction)for(const key of fields){if(Object.hasOwn(input.financial,key)&&!((['total','subtotal','gst'].includes(key)&&typeof input.financial[key]==='number'&&Number.isFinite(input.financial[key]))||(!['total','subtotal','gst'].includes(key)&&typeof input.financial[key]==='string')))failure(`Review a valid ${key}.`);}
   if(!extraction && input.receiptNumberAbsent!==undefined && typeof input.receiptNumberAbsent!=='boolean')failure('Review the no receipt number confirmation.');
@@ -103,8 +103,11 @@ export async function saveInvoiceAccounting({db,uid,input,extraction,recoveryCon
   if(recoveryContext){updates.originalExtractionSnapshot=invoice.originalExtractionSnapshot??invoice.extractedData??null;updates.recoveryBatchId=recoveryContext.batchId;}
   if(extraction)updates.financialRevision=revision+1;
   updates.reviewReasons=consolidateInvoiceWarnings(problems);
-  updates.accountingState=problems.length?'Needs Review':'Recorded';
-  if(!problems.length){
+  // Ordinary extraction only prepares a draft. Posting requires the explicit
+  // manual confirmation above, or an already-authorized recovery batch.
+  const post=!extraction||Boolean(recoveryContext);
+  updates.accountingState=problems.length?'Needs Review':post?'Recorded':'Ready to Record';
+  if(!problems.length&&post){
    const changed=!previous||receiptStatusChanged||!same(Object.fromEntries(Object.keys(snapshot).map(k=>[k,previous[k]])),snapshot);
    if(changed){
     updates.expenseRecord={...snapshot,recordedAt:previous?.recordedAt||timestamp,recordedBy:previous?.recordedBy||uid,accountingId:previous?.accountingId||invoiceId,revision:revision+1,correctedAt:previous?timestamp:null};

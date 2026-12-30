@@ -6,7 +6,7 @@ import {invoiceCorrectionReasonRequirement} from './invoiceVerification.js';
 const financial={supplier:'QA Supplier',invoiceNumber:'QA-V4',invoiceDate:'2026-12-06',currency:'MYR',total:12.34};
 const request=(docs,extra={})=>({workspaceId:'s',invoiceId:'i',expectedRevision:docs['invoices/i'].financialRevision||0,financial:{...financial},...extra});
 const audits=docs=>Object.entries(docs).filter(([path])=>path.startsWith('invoiceAuditLogs/')).map(([,value])=>value);
-test('historical verification needs a checkbox, not a reason, and retains automatic server audit evidence without posting',async()=>{
+test('historical verification needs explicit confirmation, not a reason, and retains automatic server audit evidence without posting',async()=>{
  const {db,docs}=fixture();delete docs['invoices/i'].accountingLifecycleVersion;Object.assign(docs['invoices/i'],{fileName:'QA original.pdf',storageFileName:'qa-original.pdf'});
  const original=structuredClone(docs['invoices/i'].extractedData),now=new Date('2026-12-26T14:00:00Z'),input=request(docs);
  for(const verified of [undefined,false,'true'])await assert.rejects(saveInvoiceAccounting({db,uid:'owner',input:{...input,verified},now}),/Verify/);
@@ -30,7 +30,7 @@ test('age and ordinary review/duplicate warnings do not create a reason requirem
  assert.equal(invoiceCorrectionReasonRequirement({originalFinancialSnapshot:{totalMinor:1234}}),'accounting-evidence-exception');assert.equal(invoiceCorrectionReasonRequirement({accountingState:'Recorded'}),'accounting-evidence-exception');
 });
 test('accepted-record amendments require a typed reason and verification, even with forged client reason-policy flags',async()=>{
- const {db,docs}=fixture();await saveInvoiceAccounting({db,uid:'owner',input:request(docs)});const original=structuredClone(docs['invoices/i'].originalFinancialSnapshot);
+ const {db,docs}=fixture();await saveInvoiceAccounting({db,uid:'owner',input:request(docs,{verified:true})});const original=structuredClone(docs['invoices/i'].originalFinancialSnapshot);
  const input=request(docs,{verified:true,financial:{...financial,total:20},needsReason:false,originalFinancialSnapshot:null,expenseRecord:null});
  for(const reason of [undefined,'','   '])await assert.rejects(saveInvoiceAccounting({db,uid:'owner',input:{...input,reason}}),/correction reason/);
  await assert.rejects(saveInvoiceAccounting({db,uid:'owner',input:{...input,reason:'Corrected from original',verified:false}}),/Verify/);
@@ -46,7 +46,7 @@ test('genuine accepted-accounting evidence exceptions retain typed reasons and d
   await saveInvoiceAccounting({db,uid:'owner',input:request(docs,{verified:true,reason:'Review missing accepted-accounting reference'})});assert.ok(!docs['invoices/i'].expenseRecord);assert.deepEqual(docs['invoices/i'].originalFinancialSnapshot,original);assert.equal(audits(docs)[0].reason,'Review missing accepted-accounting reference');assert.match(docs['invoices/i'].reviewReasons.join(' '),/Historical/);
  }
 });
-test('checkbox-only saves cannot bypass imported-history reconciliation, workspace permissions or Production recovery approval',async()=>{
+test('confirmation-only saves cannot bypass imported-history reconciliation, workspace permissions or Production recovery approval',async()=>{
  const {db,docs}=fixture();delete docs['invoices/i'].accountingLifecycleVersion;
  await assert.rejects(saveInvoiceAccounting({db,uid:'outsider',input:request(docs,{verified:true})}),/role/);await assert.rejects(saveInvoiceAccounting({db,uid:'chef',input:request(docs,{verified:true})}),/role/);
  await assert.rejects(saveInvoiceAccounting({db,uid:'owner',input:{...request(docs,{verified:true}),workspaceId:'another'}}),/workspace|role/);
@@ -54,7 +54,7 @@ test('checkbox-only saves cannot bypass imported-history reconciliation, workspa
  for(const reason of [undefined,'Checked original'])await assert.rejects(saveInvoiceAccounting({db,uid:'owner',input:request(docs,{verified:true,reason})}),/Historical accounting/);assert.deepEqual(docs['invoices/i'],original);assert.equal(audits(docs).length,0);
  delete docs['invoices/i'].approvedAt;await assert.rejects(saveInvoiceAccounting({db,uid:'owner',input:request(docs,{verified:true}),extraction:{...financial,financialWarnings:[]},recoveryContext:{projectId:'misechef-fa4bf',attachmentHash:'hash',batchId:'not-authorized'}}),/not authorized/);
 });
-test('new invoices retain simple initial recording, checkbox-only uncertainty review and duplicate protection',async()=>{
+test('new invoices retain simple initial recording, confirmation-only uncertainty review and duplicate protection',async()=>{
  const {db,docs}=fixture();docs['invoices/i'].extractedData.financialWarnings=['Verify the final total'];await assert.rejects(saveInvoiceAccounting({db,uid:'owner',input:request(docs)}),/Verify/);
  await saveInvoiceAccounting({db,uid:'owner',input:request(docs,{verified:true})});assert.equal(docs['invoices/i'].expenseRecord.totalMinor,1234);assert.equal(audits(docs)[0].reason,'Initial purchase recording');assert.ok(audits(docs)[0].verificationEvidence);
  docs['invoices/new']={workspaceId:'s',accountingLifecycleVersion:4};await saveInvoiceAccounting({db,uid:'owner',input:{workspaceId:'s',invoiceId:'new',expectedRevision:0,financial,verified:true}});assert.ok(!docs['invoices/new'].expenseRecord);assert.match(docs['invoices/new'].reviewReasons.join(' '),/duplicate/i);

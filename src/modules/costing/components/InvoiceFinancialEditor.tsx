@@ -1,10 +1,9 @@
 import {invoiceWarningField} from '../../../../functions/invoiceReviewIssues.js';
 import {invoiceFinancialReviewMessages} from './invoiceFinancialReview';
 import {invoiceCorrectionReasonRequirement} from '../../../../functions/invoiceVerification.js';
-import {useEffect,useRef,useState} from 'react';
+import {useRef,useState} from 'react';
 import type {CostingInvoice} from '../types';
 import {invoiceService} from '../services/invoiceService';
-import {canAutomaticallyRecordInvoice} from './invoiceAutomaticRecording';
 import {financialFields,financialDraftErrors,initialFinancialDraft,type FinancialDraft} from './invoiceFinancialDraft';
 const labels={supplier:'Supplier',invoiceNumber:'Invoice number',invoiceDate:'Invoice date',currency:'Currency',total:'Total amount'};
 export default function InvoiceFinancialEditor({invoice,onSaved,disabled,disabledReason,onBusyChange}:{key?:string;invoice:CostingInvoice;onSaved:(invoice:CostingInvoice)=>void;disabled:boolean;disabledReason?:string;onBusyChange?:(busy:boolean)=>void}) {
@@ -12,7 +11,7 @@ export default function InvoiceFinancialEditor({invoice,onSaved,disabled,disable
  const [values,setValues]=useState<FinancialDraft>(()=>initialFinancialDraft(invoice));
  const [correcting,setCorrecting]=useState(false);
  const [receiptNumberAbsent,setReceiptNumberAbsent]=useState(invoice.receiptNumberStatus==='not-printed');
- const submitting=useRef(false),automaticAttempt=useRef('');
+ const submitting=useRef(false);
  const recorded=Boolean(invoice.expenseRecord),historical=!recorded&&(invoice.accountingLifecycleVersion!==4||Boolean(invoice.approvedAt));
  const historicalReview=historical&&!invoice.approvedAt;
  const changed=receiptNumberAbsent!==(invoice.receiptNumberStatus==='not-printed')||JSON.stringify(values)!==JSON.stringify(initialFinancialDraft(invoice));
@@ -24,26 +23,21 @@ export default function InvoiceFinancialEditor({invoice,onSaved,disabled,disable
  const duplicateError=/potential duplicate|supplier invoice.*accounting reference/i.test(error);
  const duplicateHold=issues.some(message=>invoiceWarningField(message)==='duplicate')&&!changed;
  const alreadyVerified=historicalReview&&invoice.verificationMethod==='manual'&&!changed;
- const automatic=!changed&&!disabled&&canAutomaticallyRecordInvoice(invoice);
  const blocked=busy?'Saving…':disabled?disabledReason||'Your workspace role cannot record or correct invoices.':historical&&!historicalReview?'Historical accounting requires reconciliation through the approved recovery workflow.':alreadyVerified?'Verified. Historical reconciliation and approved recovery are still required.':recorded&&!changed?'Change a field before confirming a correction.':Object.keys(errors).length?'Complete the highlighted fields.':needsReason&&!reason.trim()?reasonRequirement==='accepted-financial-record'?'Enter a correction reason.':'Enter an audit exception reason.':!historical&&reconciliationHold?'Resolve the reconciliation issue before recording.':duplicateError?'Resolve the duplicate before confirming.':!historical&&duplicateHold?'Resolve the potential duplicate before recording.':'';
  const explanation=blocked&&(!Object.keys(errors).length||disabled)&&!(!historical&&(reconciliationHold||duplicateHold))&&!duplicateError?blocked:'';
- const revisionKey=`${invoice.id}:${invoice.financialRevision||0}`;
- async function save(confirmed:boolean){
+ const ready=!recorded&&!historical&&!needsReason&&!busy&&!Object.keys(errors).length&&!issues.length&&!duplicateError;
+ async function save(){
   if(submitting.current)return;
   submitting.current=true;setBusy(true);onBusyChange?.(true);setError('');
   try{
-   const updated=await invoiceService.saveFinancials(invoice,{...Object.fromEntries(financialFields.map(field=>[field,values[field].trim()])),total:Number(values.total)},reason.trim(),confirmed,receiptNumberAbsent);
+   const updated=await invoiceService.saveFinancials(invoice,{...Object.fromEntries(financialFields.map(field=>[field,values[field].trim()])),total:Number(values.total)},reason.trim(),true,receiptNumberAbsent);
    onSaved(updated);setCorrecting(false);setReason('');setValues(initialFinancialDraft(updated));setReceiptNumberAbsent(updated.receiptNumberStatus==='not-printed');
   }catch(error){setError(error instanceof Error?error.message:'Unable to save. Reload and try again.');}
   finally{submitting.current=false;setBusy(false);onBusyChange?.(false);}
  }
- useEffect(()=>{
-  if(!automatic||automaticAttempt.current===revisionKey||submitting.current)return;
-  automaticAttempt.current=revisionKey;void save(false);
- });
- const primaryLabel=busy?'Saving…':recorded?'Confirm correction':historical&&!historicalReview?'Accounting review required':alreadyVerified?'Awaiting accounting review':historicalReview?'Confirm historical details':automatic&&!error?'Recording…':automatic?'Retry recording':'Confirm and record';
+ const primaryLabel=busy?'Saving…':recorded?'Confirm correction':historical&&!historicalReview?'Accounting review required':alreadyVerified?'Awaiting accounting review':historicalReview?'Confirm historical details':'Record to Accounting';
  return <form aria-label="Invoice financial details" className="space-y-3" noValidate onSubmit={async event=>{
-  event.preventDefault();if(blocked||recorded&&!correcting||automatic&&!error||submitting.current)return;await save(!automatic);
+  event.preventDefault();if(blocked||recorded&&!correcting||submitting.current)return;await save();
  }}>
   <div className="grid grid-cols-2 gap-3">
    {financialFields.map(field=><div key={field} className={`block text-xs ${field==='supplier'||field==='invoiceNumber'&&(!values.invoiceNumber.trim()||receiptNumberAbsent)?'col-span-2':''}`}>
@@ -56,9 +50,10 @@ export default function InvoiceFinancialEditor({invoice,onSaved,disabled,disable
    </div>)}
   </div>
   {issues.length>0&&(!recorded||correcting)&&<ul id="invoice-current-issues" aria-label="Invoice issues" className="list-disc pl-4 text-xs text-amber-950">{issues.map(issue=><li key={issue}>{issue}</li>)}</ul>}
-  {recorded&&!correcting?<div className="flex items-center justify-between gap-3"><span role="status" className="text-sm font-semibold text-green-800">Recorded</span><button type="button" disabled={disabled||busy} onClick={()=>setCorrecting(true)} className="rounded bg-primary px-4 py-2 text-sm font-semibold text-on-primary disabled:opacity-50">Edit details</button></div>:<>
+  {recorded&&!correcting?<div className="flex items-center justify-between gap-3"><span role="status" className="text-sm font-semibold text-green-800">Recorded</span><button type="button" disabled={disabled||busy} onClick={()=>setCorrecting(true)} className="rounded bg-primary px-4 py-2 text-sm font-semibold text-on-primary disabled:opacity-50">Edit Details</button></div>:<>
    {needsReason&&<label className="block text-xs">{reasonRequirement==='accepted-financial-record'?'Reason for correction':'Reason for audit exception'}<input aria-label="Audit reason" readOnly={readOnly} value={reason} onChange={event=>setReason(event.target.value)} className="mt-1 w-full rounded border border-surface-container-high bg-surface px-3 py-2 text-sm" /></label>}
-   <button type="submit" disabled={Boolean(blocked)||automatic&&!error} aria-describedby={explanation?'invoice-record-explanation':duplicateError?'invoice-save-error':issues.length?'invoice-current-issues':Object.keys(errors).map(field=>`financial-${field}-error`).join(' ')||undefined} title={receiptNumberAbsent?'Confirm the transaction date and that the original receipt has no printed number.':'Confirm the financial details against the original receipt.'} className="w-full rounded bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary disabled:cursor-not-allowed disabled:opacity-50">{primaryLabel}</button>
+   {ready&&<span role="status" className="text-sm font-semibold text-green-800">Ready to Record</span>}
+   <button type="submit" disabled={Boolean(blocked)} aria-describedby={explanation?'invoice-record-explanation':duplicateError?'invoice-save-error':issues.length?'invoice-current-issues':Object.keys(errors).map(field=>`financial-${field}-error`).join(' ')||undefined} title={receiptNumberAbsent?'Confirm the transaction date and that the original receipt has no printed number.':'Confirm the financial details against the original receipt.'} className="w-full rounded bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary disabled:cursor-not-allowed disabled:opacity-50">{primaryLabel}</button>
    {recorded&&<button type="button" disabled={busy} onClick={()=>{setCorrecting(false);setReceiptNumberAbsent(invoice.receiptNumberStatus==='not-printed');setValues(initialFinancialDraft(invoice));setReason('');setError('');}} className="text-xs underline">Cancel</button>}
    {explanation&&!busy&&<p id="invoice-record-explanation" className="text-xs text-on-surface-variant">{explanation}</p>}
   </>}

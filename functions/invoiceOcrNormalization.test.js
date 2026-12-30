@@ -32,7 +32,7 @@ test('conflicting identities/totals and AI uncertainty require review',async()=>
 test('normalization feeds posting, duplicate detection, verified preservation and historical review',async()=>{
   const {db,docs}=fixture(), extraction=normalizeInvoiceOcr(cases[0]);
   const run=id=>saveInvoiceAccounting({db,uid:'owner',input:{workspaceId:'s',invoiceId:id},extraction});
-  await run('i');assert.equal(docs['invoices/i'].expenseRecord.totalMinor,860);
+  await run('i');assert.equal(docs['invoices/i'].accountingState,'Ready to Record');assert.ok(!docs['invoices/i'].expenseRecord);await saveInvoiceAccounting({db,uid:'owner',input:{workspaceId:'s',invoiceId:'i',financial:extraction,verified:true,expectedRevision:1}});assert.equal(docs['invoices/i'].expenseRecord.totalMinor,860);
   const saved=structuredClone(docs['invoices/i']);await run('i');assert.deepEqual(docs['invoices/i'],saved);
   docs['invoices/duplicate']={workspaceId:'s',accountingLifecycleVersion:4};await run('duplicate');assert.match(docs['invoices/duplicate'].reviewReasons.join(' '),/duplicate/i);assert.ok(!docs['invoices/duplicate'].expenseRecord);
   docs['invoices/legacy']={workspaceId:'s',approvedAt:'2026-11-26'};assert.equal((await run('legacy')).requiresHistoricalReview,true);assert.deepEqual(docs['invoices/legacy'],{workspaceId:'s',approvedAt:'2026-11-26'});

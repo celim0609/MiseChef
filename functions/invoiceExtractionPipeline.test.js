@@ -42,7 +42,7 @@ test('signed rounding, component sums and circular reconciliation cannot be bypa
 });
 test('actual financial shape feeds duplicate protection, immutable snapshots and historical holds',async()=>{
  const extraction=(await runInvoiceExtraction({...args,generate:async q=>good(q)})).invoice;
- const {db,docs}=fixture(),input={workspaceId:'s',invoiceId:'i'};await saveInvoiceAccounting({db,uid:'owner',input,extraction});assert.equal(docs['invoices/i'].expenseRecord.totalMinor,860);
+ const {db,docs}=fixture(),input={workspaceId:'s',invoiceId:'i'};await saveInvoiceAccounting({db,uid:'owner',input,extraction});assert.equal(docs['invoices/i'].accountingState,'Ready to Record');assert.ok(!docs['invoices/i'].expenseRecord);await saveInvoiceAccounting({db,uid:'owner',input:{...input,financial:extraction,verified:true,expectedRevision:1}});assert.equal(docs['invoices/i'].expenseRecord.totalMinor,860);
  const before=structuredClone(docs['invoices/i']);await saveInvoiceAccounting({db,uid:'owner',input,extraction:{...extraction,total:999}});assert.deepEqual(docs['invoices/i'],before);
  docs['invoices/duplicate']={workspaceId:'s',accountingLifecycleVersion:4};await saveInvoiceAccounting({db,uid:'owner',input:{workspaceId:'s',invoiceId:'duplicate'},extraction});assert.ok(!docs['invoices/duplicate'].expenseRecord);
  docs['invoices/old']={workspaceId:'s',approvedAt:'yes'};const historical=structuredClone(docs['invoices/old']);await saveInvoiceAccounting({db,uid:'owner',input:{workspaceId:'s',invoiceId:'old'},extraction});assert.deepEqual(docs['invoices/old'],historical);

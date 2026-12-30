@@ -42,3 +42,6 @@ test('recording refresh excludes invoices from pending counters without changing
  const result=invoiceDashboard([recorded,invoice({id:'processing',processingStatus:'Processing'})],new Date('2026-12-20T00:00:00Z'),'Asia/Kuala_Lumpur');
  assert.equal(result.pending,1);assert.equal(result.recorded,1);assert.equal(result.totals.MYR,1358);assert.equal(recorded.processingStatus,'Pending');
 });
+test('Ready to Record is visible in history without being counted as an accepted purchase',()=>{
+ const ready=invoice({accountingLifecycleVersion:4,accountingState:'Ready to Record'});assert.equal(unifiedInvoiceStatus(ready),'Ready to Record');assert.equal(invoiceAccounting(ready).recorded,false);const dashboard=invoiceDashboard([ready],new Date('2026-12-20'),'Asia/Kuala_Lumpur');assert.equal(dashboard.recorded,0);assert.equal(dashboard.unrecorded,1);assert.deepEqual(dashboard.totals,{});assert.equal(unifiedInvoiceStatus({...ready,expenseRecord:expense}),'Recorded');assert.equal(unifiedInvoiceStatus({...ready,reviewReasons:['Currency unresolved']}),'Needs Review');
+});

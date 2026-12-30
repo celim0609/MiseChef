@@ -43,7 +43,7 @@ const getFileType = (file: File): CostingInvoiceFileType => (
 );
 
 const isDirectDeleteStatus = (status: CostingInvoiceStatus) => ['Pending', 'Processed', 'Failed'].includes(status);
-const invoiceStatuses: UnifiedInvoiceStatus[] = ['Pending', 'Processing', 'Recorded', 'Needs Review', 'Failed'];
+const invoiceStatuses: UnifiedInvoiceStatus[] = ['Pending', 'Processing', 'Ready to Record', 'Recorded', 'Needs Review', 'Failed'];
 
 const getInitialStatusFilter = (): UnifiedInvoiceStatus | null => {
   const requestedStatus = new URLSearchParams(window.location.search).get('status');

@@ -46,17 +46,18 @@ export const filterInvoiceHistory = (invoices: CostingInvoice[], filters: Invoic
   return !search || [invoice.fileName, invoice.displayName, info.supplier, info.number].some(value => value?.toLowerCase().includes(search));
 });
 
-export type UnifiedInvoiceStatus = 'Pending' | 'Processing' | 'Recorded' | 'Needs Review' | 'Failed';
+export type UnifiedInvoiceStatus = 'Pending' | 'Processing' | 'Recorded' | 'Ready to Record' | 'Needs Review' | 'Failed';
 export const unifiedInvoiceStatus = (invoice: CostingInvoice): UnifiedInvoiceStatus => {
  if (invoice.expenseRecord || isPurchaseKpiEligible(invoice) && !invoiceFinancials(invoice, 'UTC').incomplete) return 'Recorded';
  if (invoice.processingStatus === 'Processing') return invoice.processingStartedAt && Date.now()-Date.parse(invoice.processingStartedAt)<10*60*1000 ? 'Processing' : 'Needs Review';
  if (invoice.processingStatus === 'Failed') return 'Failed';
  if (invoice.accountingState === 'Needs Review' || invoice.reviewReasons?.length) return 'Needs Review';
+ if (invoice.accountingState === 'Ready to Record' && invoice.accountingLifecycleVersion===4 && !invoice.approvedAt && !invoice.originalFinancialSnapshot) return 'Ready to Record';
  if (invoice.processingStatus === 'Pending') return 'Pending';
  return 'Needs Review';
 };
 
 export const unifiedInvoiceStatusClass = (invoice: CostingInvoice) => ({
  Pending: 'bg-yellow-100 text-yellow-800', Processing: 'bg-blue-100 text-blue-800',
- Recorded: 'bg-green-100 text-green-800', 'Needs Review': 'bg-amber-100 text-amber-900', Failed: 'bg-red-100 text-red-800'
+ Recorded: 'bg-green-100 text-green-800', 'Ready to Record':'bg-green-100 text-green-800', 'Needs Review': 'bg-amber-100 text-amber-900', Failed: 'bg-red-100 text-red-800'
 }[unifiedInvoiceStatus(invoice)]);
