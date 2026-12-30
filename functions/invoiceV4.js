@@ -1,4 +1,4 @@
-import {requiresInvoiceVerification} from './invoiceVerification.js';
+import {requiresInvoiceVerification,invoiceCorrectionReasonRequirement} from './invoiceVerification.js';
 import {reconciliationProblems} from './invoiceFinancialEvidence.js';
 import {createHash} from 'node:crypto';
 import {HttpsError} from 'firebase-functions/v2/https';
@@ -40,8 +40,8 @@ export async function saveInvoiceAccounting({db,uid,input,extraction,recoveryCon
   const revision=invoice.financialRevision || 0;
   if(extraction && input.expectedRevision!==undefined && input.expectedRevision!==revision) {if(invoice.expenseRecord)return {invoice,alreadyRecorded:true};failure('Invoice changed during processing. Reload and retry.');}
   if(!extraction && input.expectedRevision!==revision)failure('Invoice changed. Reload before saving financial corrections.');
-  const needsReason=Boolean(invoice.expenseRecord)||invoice.accountingLifecycleVersion!==4;
-  if(!extraction && needsReason && (typeof input.reason!=='string'||!input.reason.trim()))failure('Provide a correction reason for recorded or historical financial details.');
+  const needsReason=Boolean(invoiceCorrectionReasonRequirement(invoice));
+  if(!extraction && needsReason && (typeof input.reason!=='string'||!input.reason.trim()))failure('Provide a correction reason for accepted financial records or an audit exception.');
   if(!extraction && requiresInvoiceVerification(invoice,input.financial||{}) && input.verified!==true)failure('Verify the financial details against the original invoice.');
   if(!extraction && (!input.financial||typeof input.financial!=='object'||Array.isArray(input.financial)))failure('Financial details are required.');
   if(!extraction)for(const key of fields){if(Object.hasOwn(input.financial,key)&&!((['total','subtotal','gst'].includes(key)&&typeof input.financial[key]==='number'&&Number.isFinite(input.financial[key]))||(!['total','subtotal','gst'].includes(key)&&typeof input.financial[key]==='string')))failure(`Review a valid ${key}.`);}
@@ -81,8 +81,10 @@ export async function saveInvoiceAccounting({db,uid,input,extraction,recoveryCon
   if(!problems.length&&closed&&[previous?.invoiceDate,snapshot.invoiceDate].filter(Boolean).some(d=>d<=closed))failure('The accounting period is closed. Ask the Workspace Owner to review the period restriction.');
   if(previous && !same(Object.fromEntries(Object.keys(snapshot).map(k=>[k,previous[k]])),snapshot) && !(workspace.ownerId===uid||membership?.status==='Active'&&['Owner','Manager'].includes(membership.role)))throw new HttpsError('permission-denied','Only an Owner or Manager can correct recorded financial information.');
   const timestamp=now.toISOString();
-  const auditReason=extraction?'Validated invoice processing':typeof input.reason==='string'&&input.reason.trim()?input.reason.trim():'Initial purchase recording';
+  const defaultAuditReason=invoice.accountingLifecycleVersion!==4&&!invoice.expenseRecord?'Historical invoice verification':problems.length?'Invoice financial verification':'Initial purchase recording';
+  const auditReason=extraction?'Validated invoice processing':typeof input.reason==='string'&&input.reason.trim()?input.reason.trim():defaultAuditReason;
   const verification={verificationActor:uid,verificationTimestamp:timestamp,verificationMethod:extraction?'extraction':input.verified===true?'manual':'validated-fields'};
+  const verificationEvidence=!extraction&&input.verified===true?{attestation:'Verified against the original invoice; discrepancies resolved.',reviewedFinancialRevision:revision,attachment:{fileName:typeof invoice.fileName==='string'?invoice.fileName:null,storageFileName:typeof invoice.storageFileName==='string'?invoice.storageFileName:null}}:null;
   if(!extraction || !invoice.expenseRecord)Object.assign(updates,verification);
   if(recoveryContext){updates.originalExtractionSnapshot=invoice.originalExtractionSnapshot??invoice.extractedData??null;updates.recoveryBatchId=recoveryContext.batchId;}
   if(extraction)updates.financialRevision=revision+1;
@@ -95,12 +97,12 @@ export async function saveInvoiceAccounting({db,uid,input,extraction,recoveryCon
     updates.originalFinancialSnapshot=invoice.originalFinancialSnapshot||previous||updates.expenseRecord;
     updates.financialRevision=revision+1;
     const audit=db.collection('invoiceAuditLogs').doc();
-    tx.create(audit,{id:audit.id,workspaceId,invoiceId,action:previous?'FinancialCorrection':'ExpenseRecorded',previousValues:previous||null,correctedValues:updates.expenseRecord,createdBy:uid,createdAt:timestamp,...verification,sourceProof:recoveryContext?{batchId:recoveryContext.batchId,attachmentSha256:recoveryContext.attachmentHash}:null,reason:recoveryContext?'Confirmed batch re-extraction from original attachment':auditReason});
+    tx.create(audit,{id:audit.id,workspaceId,invoiceId,action:previous?'FinancialCorrection':'ExpenseRecorded',previousValues:previous||null,correctedValues:updates.expenseRecord,createdBy:uid,createdAt:timestamp,...verification,verificationEvidence,sourceProof:recoveryContext?{batchId:recoveryContext.batchId,attachmentSha256:recoveryContext.attachmentHash}:null,reason:recoveryContext?'Confirmed batch re-extraction from original attachment':auditReason});
    }
    tx.set(indexRef,{workspaceId,invoiceId,createdAt:index.exists?index.data().createdAt:timestamp});
   }
   // Corrections without a posting are also retained in the audit history.
-  if(!extraction&&problems.length){const audit=db.collection('invoiceAuditLogs').doc();tx.create(audit,{id:audit.id,workspaceId,invoiceId,action:'FinancialReviewSaved',previousValues:Object.fromEntries(fields.map(k=>[k,invoice[k]??null])),correctedValues:Object.fromEntries(fields.map(k=>[k,merged[k]??null])),createdBy:uid,createdAt:timestamp,...verification,reason:auditReason});updates.financialRevision=revision+1;}
+  if(!extraction&&problems.length){const audit=db.collection('invoiceAuditLogs').doc();tx.create(audit,{id:audit.id,workspaceId,invoiceId,action:'FinancialReviewSaved',previousValues:Object.fromEntries(fields.map(k=>[k,invoice[k]??invoice.extractedData?.[k]??null])),correctedValues:Object.fromEntries(fields.map(k=>[k,merged[k]??null])),createdBy:uid,createdAt:timestamp,...verification,verificationEvidence,reason:auditReason});updates.financialRevision=revision+1;}
   tx.update(ref,updates);
   return {invoice:{...invoice,...updates}};
  });
