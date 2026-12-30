@@ -256,7 +256,7 @@ export default function CostingInvoicesPage({ userId, workspaceId, canManageInvo
     }
     if(invoice.processingStatus==='Processed'){onOpenInvoice(invoice.id);return;}
     if (invoice.processingStatus === 'Failed') {
-      if (!await confirm({ title: 'Retry invoice extraction', invoice, message: 'Read the original attachment again. Validated financial details may record the purchase in Accounting. Ingredient import is optional.', confirmLabel: 'Retry OCR' })) return;
+      if (!await confirm({ title: 'Retry invoice extraction', invoice, message: 'Read the original attachment again. Review the details, then select Record to Accounting when Ready to Record. Ingredient import is optional.', confirmLabel: 'Retry OCR' })) return;
     }
     const processingStartedAt = new Date().toISOString();
     setProcessingInvoiceId(invoice.id);
@@ -285,7 +285,7 @@ export default function CostingInvoicesPage({ userId, workspaceId, canManageInvo
       processedUpdates = persisted;
       updateInvoiceInHistory(invoice.id, processedUpdates);
       notifyInvoiceLifecycleChanged();
-      setMessage(persisted.expenseRecord ? 'Invoice OCR completed. Purchase recorded in Accounting.' : 'Invoice OCR completed. Needs Review: ' + (persisted.reviewReasons?.join(' ') || 'Review financial information.'));
+      setMessage(persisted.expenseRecord ? 'Invoice OCR completed. This purchase is already Recorded in Accounting.' : 'Invoice OCR completed. Review before selecting Record to Accounting: ' + (persisted.reviewReasons?.join(' ') || 'Open the invoice to review its recording status.'));
     } catch (err) {
       const processingCompletedAt = new Date().toISOString();
       const errorText = getCustomerFriendlyErrorMessage(err, 'Unable to process invoice.');
@@ -320,11 +320,11 @@ export default function CostingInvoicesPage({ userId, workspaceId, canManageInvo
         {[['Purchases · ' + dashboard.month, Object.entries(dashboard.totals).map(([currency, minor]) => currency + ' ' + (minor / 100).toFixed(2)).join(' · ') || '—'], ['Recorded invoices', dashboard.recorded], ['Unrecorded invoices', dashboard.unrecorded], ['Pending processing', dashboard.pending]].map(([label, value]) => <div key={label} className="rounded-lg border border-surface-container-high bg-surface p-3"><p className="text-xs text-on-surface-variant">{label}</p><p className="mt-1 break-words text-lg font-bold text-primary">{isLoading ? '…' : value}</p></div>)}
       </section>
       <section aria-label="Invoice upload" className="invoice-upload">
-        <p className="text-xs text-on-surface-variant">Upload PDF, JPG, PNG or WEBP (up to 10 MB). Process automatically records validated purchases in Accounting. No ingredient fields are required.</p>
+        <p className="text-xs text-on-surface-variant">Upload PDF, JPG, PNG or WEBP (up to 10 MB). AI Extraction → Ready to Record → Record to Accounting → Recorded. Ingredient import is optional.</p>
         <input aria-label="Upload invoice file" ref={singleUploadInputRef} type="file" accept={INVOICE_FILE_ACCEPT} onChange={handleInvoiceUpload} className="hidden" />
         <input aria-label="Upload multiple invoice files" ref={multipleUploadInputRef} type="file" accept={INVOICE_FILE_ACCEPT} multiple onChange={handleInvoiceUpload} className="hidden" />
         {isUploading && <div role="status" className="mt-3"><p>Uploading… {uploadProgress || 0}%</p><progress aria-label="Invoice upload progress" value={uploadProgress || 0} max={100} className="mt-1 w-full accent-primary" /></div>}
-        {processingInvoiceId && <p role="status" className="mt-2 text-primary">Processing invoice… Validated purchases are recorded automatically.</p>}
+        {processingInvoiceId && <p role="status" className="mt-2 text-primary">AI extraction in progress… Review the details before selecting Record to Accounting.</p>}
       </section>
       <InvoiceNotice message={message} /><InvoiceNotice message={errorMessage} error />
       {errorMessage && <button type="button" onClick={() => { setErrorMessage(''); invoiceService.listInvoices(userId, { includeArchived: true, workspaceId: workspaceId || userId }).then(setInvoiceHistory).catch(error => setErrorMessage(getCustomerFriendlyErrorMessage(error, 'Unable to reload invoices.'))); }} className="rounded-full border border-surface-container-high px-4 py-2 text-primary">Reload invoices</button>}
