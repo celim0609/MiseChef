@@ -92,7 +92,6 @@ export interface CostingInvoice {
   accountingState?: string;
   reviewReasons?: string[];
   expenseRecord?: InvoiceExpenseRecord;
-  originalFinancialSnapshot?: InvoiceExpenseRecord | null;
 
   id: string;
   fileName: string;
