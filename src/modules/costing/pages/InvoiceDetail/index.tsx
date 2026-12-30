@@ -197,7 +197,7 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
       const reviewDrafts = persisted.importReview?.items || createInvoiceReviewItems(persisted.extractedData?.items || []);
       setReviewItems(reviewDrafts);
       setIngredientMatches(matchInvoiceItemsToIngredients(reviewDrafts, ingredients, workspaceId || userId || ''));
-      setReviewMessage(persisted.expenseRecord ? 'Purchase recorded in Accounting. Ingredient import remains optional.' : 'Extraction complete.');
+      setReviewMessage('');
       return processedInvoice;
     } catch (err) {
       const processingCompletedAt = new Date().toISOString();
@@ -633,7 +633,7 @@ export default function InvoiceDetailPage({ invoiceId, userId, workspaceId, canM
 
         <div role="separator" aria-label="Resize invoice panels" aria-orientation="vertical" aria-valuemin={35} aria-valuemax={70} aria-valuenow={Math.round(panelWidth)} tabIndex={0} className="invoice-divider" onKeyDown={event=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(event.key)){event.preventDefault();rememberWidth(event.key==='Home'?35:event.key==='End'?70:panelWidth+(event.key==='ArrowLeft'?-2:2));}}} onPointerDown={event=>{event.currentTarget.setPointerCapture(event.pointerId);}} onPointerMove={event=>{if(!event.currentTarget.hasPointerCapture(event.pointerId))return;const rect=event.currentTarget.parentElement!.getBoundingClientRect();rememberWidth((event.clientX-rect.left)/rect.width*100);}} onPointerUp={event=>{if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId);}} />
         <aside className="rounded-2xl border border-surface-container-high bg-surface p-4 shadow-sm space-y-4">
-          <InvoiceFinancialEditor key={`${invoice.id}:${invoice.financialRevision || 0}`} invoice={invoice} disabled={!canManageInvoices || isProcessing || isImporting || isArchived || lifecycleAction !== null} disabledReason={!canManageInvoices ? 'Your workspace role cannot record or correct invoices.' : isArchived ? 'Restore this invoice before recording or correcting financial details.' : isProcessing ? 'Wait for invoice extraction to finish.' : 'Wait for the current invoice action to finish.'} onBusyChange={setIsFinancialBusy} onSaved={updated=>{setInvoice(updated);notifyInvoiceLifecycleChanged();setReviewMessage(updated.expenseRecord?'Recorded.':updated.verificationMethod==='manual'&&updated.accountingLifecycleVersion!==4?'Verification saved.':'Review the highlighted issues.');}} />
+          <InvoiceFinancialEditor key={`${invoice.id}:${invoice.financialRevision || 0}`} invoice={invoice} disabled={!canManageInvoices || isProcessing || isImporting || isArchived || lifecycleAction !== null} disabledReason={!canManageInvoices ? 'Your workspace role cannot record or correct invoices.' : isArchived ? 'Restore this invoice before recording or correcting financial details.' : isProcessing ? 'Wait for invoice extraction to finish.' : 'Wait for the current invoice action to finish.'} onBusyChange={setIsFinancialBusy} onSaved={updated=>{setInvoice(updated);notifyInvoiceLifecycleChanged();setReviewMessage('');}} />
 
 
         </aside>

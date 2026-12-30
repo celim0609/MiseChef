@@ -13,13 +13,13 @@ const Editor=exports.default;
 const invoice={id:'i',workspaceId:'s',accountingLifecycleVersion:4,supplier:'Supplier',invoiceNumber:'INV1',invoiceDate:'2026-12-20',currency:'MYR',total:13.58,extractedData:{items:[]}} as CostingInvoice;
 const render=(data=invoice,disabled=false)=>renderToStaticMarkup(<Editor invoice={data} disabled={disabled} onSaved={()=>{}}/>);
 test('valid first invoice renders enabled direct recording without reason or mandatory checkbox',()=>{
- const html=render();assert.ok(!html.includes('Audit reason'));assert.ok(!html.includes('type="checkbox"'));assert.ok(!/<button[^>]*\sdisabled=""/.test(html));assert.ok(html.includes('Record to Accounting'));
+ const html=render();assert.ok(!html.includes('Audit reason'));assert.ok(!html.includes('type="checkbox"'));assert.ok(!/<button[^>]*\sdisabled=""/.test(html));assert.ok(html.includes('Confirm and record'));
 });
-test('review invoice shows checkbox only with a clear disabled-record explanation',()=>{
- const html=render({...invoice,reviewReasons:['Confirm invoice total']});assert.ok(!html.includes('Audit reason'));assert.ok(html.includes('type="checkbox"'));assert.ok(/<button[^>]*\sdisabled=""/.test(html));assert.ok(html.includes('Verify the financial details against the original invoice.'));
+test('review invoice has a single confirmation action and no verification checkbox',()=>{
+ const html=render({...invoice,reviewReasons:['Confirm invoice total']});assert.ok(!html.includes('Audit reason'));assert.ok(!html.includes('type="checkbox"'));assert.ok(html.includes('Confirm and record'));assert.equal((html.match(/type="submit"/g)||[]).length,1);
 });
 test('recorded invoice presents Edit Details and cannot create another record',()=>{
- const html=render({...invoice,expenseRecord:{version:1,totalMinor:1358,currency:'MYR',supplier:'Supplier',invoiceNumber:'INV1',invoiceDate:'2026-12-20',recordedAt:'',recordedBy:'owner'}});assert.ok(html.includes('Edit Details'));assert.ok(html.includes('Recorded'));assert.ok(!html.includes('Record to Accounting'));
+ const html=render({...invoice,expenseRecord:{version:1,totalMinor:1358,currency:'MYR',supplier:'Supplier',invoiceNumber:'INV1',invoiceDate:'2026-12-20',recordedAt:'',recordedBy:'owner'}});assert.ok(html.includes('Edit details'));assert.ok(html.includes('Recorded'));assert.ok(!html.includes('Record to Accounting'));
 });
 test('permission-disabled valid invoice cannot submit and explains the restriction',()=>{
  const html=render(invoice,true);assert.ok(/<button[^>]*\sdisabled=""/.test(html));assert.ok(html.includes('Your workspace role cannot record or correct invoices.'));assert.ok(html.includes('readOnly=""'));
