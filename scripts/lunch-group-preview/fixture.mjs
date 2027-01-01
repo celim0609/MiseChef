@@ -271,6 +271,14 @@ export const seedFixture = async (db) => {
     batch.set(db.collection("storeProducts").doc(product.id), product);
   for (const option of data.optionGroups)
     batch.set(db.collection("storeOptionGroups").doc(option.id), option);
+  batch.set(db.collection("groupDeliveryConfigs").doc(fixtureStoreId), {
+    enabled: true,
+    eligibleProducts: {
+      "lunch-chicken": 1,
+      "lunch-veggie": 1,
+      "weekly-lunch": 1,
+    },
+  });
   await batch.commit();
   return data;
 };

@@ -1,0 +1,15 @@
+{
+  "result": "passed",
+  "environment": "demo-misechef-lunch-refinement",
+  "servicesRestarted": [
+    "preview application",
+    "Firebase Auth Emulator",
+    "Firebase Storage Emulator"
+  ],
+  "restoreMethod": "Firebase Emulator export/import",
+  "verifiedThrough": "Owner/Manager-authorized receipt preview API after OTP-backed authentication",
+  "beforeSha256": "21e2c92ac251c111979355cc75cda8678a10c764df7ce3cc745745a0520908eb",
+  "afterSha256": "21e2c92ac251c111979355cc75cda8678a10c764df7ce3cc745745a0520908eb",
+  "byteLength": 1313,
+  "checkedAt": "2027-01-01T10:30:52.099Z"
+}

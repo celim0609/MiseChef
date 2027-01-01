@@ -6,6 +6,13 @@ const require = createRequire(
 );
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore } = require("firebase-admin/firestore");
+const { getAuth } = require("firebase-admin/auth");
+const { getStorage } = require("firebase-admin/storage");
+import {
+  phoneEmulatorSession,
+  requireLoopbackEmulator,
+} from "./emulatorSession.mjs";
+import { emulatorReceiptBucket } from "./receiptBucket.mjs";
 import {
   createLunchGroup,
   getLunchGroup,
@@ -24,12 +31,17 @@ import {
 } from "./fixture.mjs";
 import { getWeeklyDates } from "../../functions/storeWeeklyMealPlan.js";
 import QRCode from "qrcode";
-const projectId = "demo-misechef-lunch-acceptance";
+const projectId = "demo-misechef-lunch-refinement";
 if (!/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST || ""))
   throw new Error(
     "Start a loopback-only Firestore emulator first. No live connection is permitted.",
   );
-initializeApp({ projectId });
+process.env.FIREBASE_AUTH_EMULATOR_HOST ||= "127.0.0.1:9097";
+process.env.FIREBASE_STORAGE_EMULATOR_HOST ||= "127.0.0.1:9297";
+requireLoopbackEmulator(process.env.FIREBASE_AUTH_EMULATOR_HOST);
+requireLoopbackEmulator(process.env.FIREBASE_STORAGE_EMULATOR_HOST);
+initializeApp({ projectId, storageBucket: `${projectId}.appspot.com` });
+const auth = getAuth();
 const db = getFirestore();
 process.env.VITE_LUNCH_GROUP_LOCAL = "true";
 const data = await seedFixture(db);
@@ -54,22 +66,7 @@ const places = {
   },
 };
 const provider = fakeProvider();
-const files = new Map();
-const bucket = {
-  file(path) {
-    return {
-      async save(bytes, options) {
-        files.set(path, { bytes, type: options.metadata.contentType });
-      },
-      async getSignedUrl() {
-        const token = crypto.randomUUID();
-        links.set(token, { path, expires: Date.now() + 60000 });
-        return [`/__lunch/receipt/${token}`];
-      },
-    };
-  },
-};
-const links = new Map();
+const bucket = emulatorReceiptBucket(getStorage().bucket());
 const groups = [];
 const existingGroups = await db
   .collection("deliveryGroups")
@@ -123,23 +120,51 @@ app.get("/__lunch/store", (_req, res) => res.json(data));
 app.get("/__lunch/info", (_req, res) =>
   res.json({ storeId: fixtureStoreId, groups }),
 );
-app.get("/__lunch/receipt/:token", (req, res) => {
-  const link = links.get(req.params.token);
-  if (!link || link.expires < Date.now()) return res.sendStatus(403);
-  const file = files.get(link.path);
-  if (!file) return res.sendStatus(404);
+app.get("/__lunch/receipt/:token", async (req, res) => {
+  const file = await bucket.readLink(req.params.token);
+  if (!file) return res.sendStatus(403);
   res.type(file.type).set("Cache-Control", "private,no-store").send(file.bytes);
 });
+const sessions = new Map();
+for (const fixture of Object.values(identities)) {
+  try {
+    await auth.getUser(fixture.uid);
+  } catch (error) {
+    if (error.code !== "auth/user-not-found") throw error;
+    await auth.createUser({
+      uid: fixture.uid,
+      phoneNumber: fixture.token.phone_number,
+    });
+  }
+}
+const fixtureIdentity = async (key) => {
+  const fixture = identities[key];
+  if (!fixture) throw new Error("Choose a synthetic fixture identity.");
+  let session = sessions.get(key);
+  if (!session || session.expiresAt < Date.now() + 60000) {
+    session = await phoneEmulatorSession({
+      auth,
+      projectId,
+      phone: fixture.token.phone_number,
+    });
+    sessions.set(key, session);
+  }
+  const decoded = await auth.verifyIdToken(session.idToken, true);
+  return { uid: decoded.uid, token: decoded };
+};
 app.post("/__lunch/api", async (req, res) => {
   try {
-    const auth = identities[req.headers["x-lunch-fixture-identity"]];
-    if (!auth)
-      return res
-        .status(401)
-        .json({ error: "Choose a synthetic fixture identity." });
+    let identity;
+    if (req.headers.authorization) {
+      const match = req.headers.authorization.match(/^Bearer (.+)$/);
+      if (!match) return res.sendStatus(401);
+      const decoded = await auth.verifyIdToken(match[1], true);
+      identity = { uid: decoded.uid, token: decoded };
+    } else
+      identity = await fixtureIdentity(req.headers["x-lunch-fixture-identity"]);
     const result = await lunchGroupOperation({
       db,
-      request: { auth, data: req.body },
+      request: { auth: identity, data: req.body },
       provider,
       places,
       bucket,

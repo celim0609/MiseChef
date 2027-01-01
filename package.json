@@ -42,7 +42,9 @@
     "test:group-delivery:integration": "firebase emulators:exec --config firebase.rules-test.json --only firestore --project demo-misechef-group-delivery \"node --test tests/groupDeliveryIntegration.test.mjs\"",
     "preview:lunch": "node scripts/lunch-group-preview/server.mjs",
     "test:lunch": "node --test functions/lunchGroupDelivery.test.js",
-    "test:lunch:integration": "node --test tests/lunchGroupDelivery.integration.test.mjs"
+    "test:lunch:integration": "node --test tests/lunchGroupDelivery.integration.test.mjs",
+    "test:lunch:refinement": "node --test tests/lunchGroupRefinement.ui.test.mjs",
+    "test:lunch:isolated": "node --test tests/lunchGroupRefinement.isolated.test.mjs"
   },
   "dependencies": {
     "@stripe/react-stripe-js": "^6.8.0",

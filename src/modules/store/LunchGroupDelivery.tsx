@@ -1,3 +1,6 @@
+import LunchReservationPayment from "./LunchReservationPayment";
+import LunchReceiptPreview from "./LunchReceiptPreview";
+import LunchCreateGroupForm from "./LunchCreateGroupForm";
 import React, { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import {
@@ -8,7 +11,6 @@ import {
   type LunchGroup,
   type LunchMember,
 } from "./services/lunchGroupService";
-import { downloadConfiguredPaymentQr } from "./paymentQrDownload";
 const field =
   "mt-1 block w-full rounded-xl border border-outline-variant bg-white px-3 py-2 text-on-surface";
 const button =
@@ -308,139 +310,25 @@ export function LunchGroupPage({ groupId }: { groupId: string }) {
             </span>
           </div>
           <p>{group.location.formattedAddress}</p>
-          <LunchProgress group={group} />
-          <p className="text-sm">
-            Reservation cutoff {localTime(group.cutoff)} MYT. Free delivery is
-            subject to final merchant approval.
-          </p>
-          {group.mine ? (
-            <section className="space-y-3 rounded-2xl border p-4">
-              <h2 className="font-bold">
-                Your reservation · {statusLabel(group.mine.status)}
-              </h2>
-              {group.mine.financial ? (
-                <>
-                  <dl className="grid grid-cols-2 gap-2">
-                    <dt>Meal subtotal</dt>
-                    <dd className="text-right">
-                      {money(group.mine.financial.mealMinor)}
-                    </dd>
-                    <dt>Final delivery charge</dt>
-                    <dd className="text-right">
-                      {money(group.mine.financial.deliveryMinor)}
-                    </dd>
-                    <dt className="font-bold">Total payable</dt>
-                    <dd className="text-right font-bold">
-                      {money(group.mine.financial.totalMinor)}
-                    </dd>
-                  </dl>
-                  <p className="text-sm">
-                    Payment deadline{" "}
-                    {localTime(
-                      group.mine.paymentDeadline ||
-                        group.mine.financial.paymentDeadline,
-                    )}{" "}
-                    MYT
-                  </p>
-                  {group.mine.status === "awaiting_payment" && (
-                    <>
-                      <h3 className="font-bold">
-                        Make Payment · {group.paymentMethod?.name}
-                      </h3>
-                      <p className="text-sm">
-                        {group.paymentMethod?.instructions}
-                      </p>
-                      {group.paymentMethod?.qrCodeUrl && (
-                        <>
-                          <img
-                            className="mx-auto w-56 rounded-xl border bg-white p-3"
-                            src={group.paymentMethod.qrCodeUrl}
-                            alt="Merchant payment QR"
-                          />
-                          <button
-                            className={secondary}
-                            disabled={busy}
-                            onClick={() =>
-                              void downloadConfiguredPaymentQr(
-                                group.paymentMethod!.qrCodeUrl,
-                              ).catch((e) => setError(errorText(e)))
-                            }
-                          >
-                            Save QR
-                          </button>
-                        </>
-                      )}
-                      <label className="block text-sm font-bold">
-                        Upload Payment Receipt
-                        <input
-                          disabled={busy}
-                          type="file"
-                          accept="image/png,image/jpeg,image/webp"
-                          className={field}
-                          onChange={async (e) => {
-                            const file = e.target.files?.[0];
-                            if (!file) return;
-                            if (file.size > 2 * 1024 * 1024) {
-                              setError("Choose a receipt smaller than 2 MB.");
-                              return;
-                            }
-                            const reader = new FileReader();
-                            reader.onload = () =>
-                              void act("receipt", {
-                                dataUrl: reader.result,
-                                fileName: file.name,
-                              });
-                            reader.readAsDataURL(file);
-                          }}
-                        />
-                      </label>
-                      <p className="text-xs">
-                        Payment is confirmed only after the merchant verifies
-                        actual receipt of funds.
-                      </p>
-                    </>
-                  )}
-                  {group.mine.status === "payment_review" && (
-                    <p>
-                      Receipt received. Your reservation remains protected while
-                      the merchant reviews payment.
-                    </p>
-                  )}
-                  {group.mine.status === "paid" && (
-                    <p className="font-bold text-emerald-800">
-                      Payment confirmed ·{" "}
-                      {group.status === "finalized"
-                        ? "Delivery finalized"
-                        : "Awaiting final delivery reconciliation"}
-                    </p>
-                  )}
-                </>
-              ) : (
-                <>
-                  <p>
-                    No payment has been collected. Your lunch is reserved
-                    pending group closure.
-                  </p>
-                  <button
-                    disabled={busy}
-                    className={secondary}
-                    onClick={() => void act("quote")}
-                  >
-                    Refresh provisional estimate
-                  </button>
-                  {group.status === "collecting" && (
-                    <button
-                      disabled={busy}
-                      className={secondary}
-                      onClick={() => void act("cancel")}
-                    >
-                      Cancel reservation
-                    </button>
-                  )}
-                </>
-              )}
-            </section>
-          ) : null}
+          {group.mine?.financial ? (
+            <details>
+              <summary className="cursor-pointer text-sm font-bold">
+                Delivery details and group progress
+              </summary>
+              <div className="mt-3">
+                <LunchProgress group={group} />
+              </div>
+            </details>
+          ) : (
+            <>
+              <LunchProgress group={group} />
+              <p className="text-sm">
+                Reservation cutoff {localTime(group.cutoff)} MYT. Free delivery
+                is subject to final merchant approval.
+              </p>
+            </>
+          )}
+          <LunchReservationPayment group={group} busy={busy} perform={act} />
           {(!group.mine ||
             ["expired", "cancelled"].includes(group.mine.status)) &&
             group.status !== "finalized" &&
@@ -491,17 +379,6 @@ export function LunchGroupPage({ groupId }: { groupId: string }) {
     </main>
   );
 }
-const localDeadline = (hours: number) =>
-  new Date(
-    Date.now() + hours * 3600000 - new Date().getTimezoneOffset() * 60000,
-  )
-    .toISOString()
-    .slice(0, 16);
-const nextMonday = () => {
-  const d = new Date();
-  d.setUTCDate(d.getUTCDate() + ((8 - d.getUTCDay()) % 7 || 7));
-  return d.toISOString().slice(0, 10);
-};
 export function LunchGroupPanel({ storeId }: { storeId: string }) {
   const [history, setHistory] = useState<
     Array<{
@@ -529,26 +406,7 @@ export function LunchGroupPanel({ storeId }: { storeId: string }) {
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [selected, setSelected] = useState<LunchMember>();
-  const [name, setName] = useState("Office lunch"),
-    [mode, setMode] = useState("same_address"),
-    [duration, setDuration] = useState("day"),
-    [date, setDate] = useState(nextMonday()),
-    [location, setLocation] = useState({ placeId: "", unit: "" }),
-    [radius, setRadius] = useState(2),
-    [capacity, setCapacity] = useState(20),
-    [free, setFree] = useState(true),
-    [threshold, setThreshold] = useState(10),
-    [countBy, setCountBy] = useState("meals"),
-    [subsidy, setSubsidy] = useState(30),
-    [fixed, setFixed] = useState(""),
-    [windowStart, setWindowStart] = useState("11:30"),
-    [windowEnd, setWindowEnd] = useState("13:00");
-  const [cutoff, setCutoff] = useState(() => localDeadline(2)),
-    [deadline, setDeadline] = useState(() => localDeadline(4)),
-    [replacement, setReplacement] = useState(() => localDeadline(6)),
-    [products, setProducts] = useState<{ id: string; name: string }[]>([]),
-    [eligible, setEligible] = useState<Record<string, number>>({}),
-    [reference, setReference] = useState(""),
+  const [reference, setReference] = useState(""),
     [funds, setFunds] = useState(false),
     [reason, setReason] = useState(""),
     [newLimit, setNewLimit] = useState(""),
@@ -562,9 +420,6 @@ export function LunchGroupPanel({ storeId }: { storeId: string }) {
   };
   useEffect(() => {
     void refresh().catch((e) => setError(errorText(e)));
-    void lunchCall<{ products: typeof products }>("catalog", { storeId })
-      .then((r) => setProducts(r.products))
-      .catch(() => {});
   }, [storeId]);
   useEffect(() => {
     if (!group?.groupId) return;
@@ -574,6 +429,13 @@ export function LunchGroupPanel({ storeId }: { storeId: string }) {
     );
     return () => clearInterval(timer);
   }, [group?.groupId]);
+  useEffect(() => {
+    setSelected((current) =>
+      current
+        ? group?.members?.find((member) => member.uid === current.uid)
+        : undefined,
+    );
+  }, [group?.members]);
   const act = async (action: string, extra: Record<string, unknown> = {}) => {
     setBusy(true);
     setError("");
@@ -584,54 +446,6 @@ export function LunchGroupPanel({ storeId }: { storeId: string }) {
       setSelected(undefined);
       setReference("");
       setFunds(false);
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-  const create = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      const dates =
-        duration === "week"
-          ? Array.from({ length: 5 }, (_, i) =>
-              new Date(Date.parse(`${date}T00:00:00Z`) + i * 86400000)
-                .toISOString()
-                .slice(0, 10),
-            )
-          : [date];
-      const result = await lunchCall<{ groupId: string }>("create", {
-        storeId,
-        input: {
-          name,
-          mode,
-          duration,
-          dates,
-          window: { start: windowStart, end: windowEnd },
-          cutoff: new Date(cutoff).toISOString(),
-          paymentDeadline: new Date(deadline).toISOString(),
-          replacementCutoff: new Date(replacement).toISOString(),
-          locationPlaceId: location.placeId,
-          locationUnit: location.unit,
-          radiusKm: radius,
-          capacity,
-          freeDelivery: {
-            enabled: free,
-            threshold,
-            countBy: mode === "same_address" ? "meals" : countBy,
-          },
-          maxSubsidyMinor: Math.round(subsidy * 100),
-          fixedChargeMinor:
-            fixed === "" ? null : Math.round(Number(fixed) * 100),
-          eligibleProducts: eligible,
-        },
-      });
-      setCreating(false);
-      await refresh();
-      await detail(result.groupId);
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -659,229 +473,14 @@ export function LunchGroupPanel({ storeId }: { storeId: string }) {
         </p>
       )}
       {creating && (
-        <form
-          className="space-y-4 rounded-2xl border bg-surface-container-low p-4"
-          onSubmit={create}
-        >
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label>
-              Group name
-              <input
-                required
-                className={field}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </label>
-            <label>
-              Delivery mode
-              <select
-                className={field}
-                value={mode}
-                onChange={(e) => setMode(e.target.value)}
-              >
-                <option value="same_address">Same Address</option>
-                <option value="nearby">Nearby Addresses</option>
-              </select>
-            </label>
-            <LunchAddress
-              label={
-                mode === "same_address"
-                  ? "Shared destination"
-                  : "Delivery center"
-              }
-              onChange={setLocation}
-            />
-            {mode === "nearby" && (
-              <label>
-                Radius (km)
-                <input
-                  className={field}
-                  type="number"
-                  min="0.1"
-                  max="50"
-                  step="0.1"
-                  value={radius}
-                  onChange={(e) => setRadius(Number(e.target.value))}
-                />
-              </label>
-            )}
-            <label>
-              Duration
-              <select
-                className={field}
-                value={duration}
-                onChange={(e) => setDuration(e.target.value)}
-              >
-                <option value="day">Single Day Group</option>
-                <option value="week">Weekly Lunch Group</option>
-              </select>
-            </label>
-            <label>
-              {duration === "week" ? "Service Monday" : "Delivery date"}
-              <input
-                required
-                className={field}
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-              />
-            </label>
-            <label>
-              Delivery from
-              <input
-                required
-                className={field}
-                type="time"
-                value={windowStart}
-                onChange={(e) => setWindowStart(e.target.value)}
-              />
-            </label>
-            <label>
-              Delivery until
-              <input
-                required
-                className={field}
-                type="time"
-                value={windowEnd}
-                onChange={(e) => setWindowEnd(e.target.value)}
-              />
-            </label>
-            <label>
-              Reservation cutoff (your local time)
-              <input
-                required
-                className={field}
-                type="datetime-local"
-                value={cutoff}
-                onChange={(e) => setCutoff(e.target.value)}
-              />
-            </label>
-            <label>
-              Payment deadline
-              <input
-                required
-                className={field}
-                type="datetime-local"
-                value={deadline}
-                onChange={(e) => setDeadline(e.target.value)}
-              />
-            </label>
-            <label>
-              Replacement cutoff
-              <input
-                required
-                className={field}
-                type="datetime-local"
-                value={replacement}
-                onChange={(e) => setReplacement(e.target.value)}
-              />
-            </label>
-            <label>
-              Maximum participants per date
-              <input
-                required
-                className={field}
-                type="number"
-                min="1"
-                max="80"
-                value={capacity}
-                onChange={(e) => setCapacity(Number(e.target.value))}
-              />
-            </label>
-          </div>
-          <fieldset>
-            <legend className="font-bold">Existing main lunch products</legend>
-            <p className="text-xs">
-              Select main lunch portions only. Their existing options remain
-              available.
-            </p>
-            <div className="mt-2 flex flex-wrap gap-3">
-              {products.map((p) => (
-                <label key={p.id}>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(eligible[p.id])}
-                    onChange={(e) =>
-                      setEligible((old) => {
-                        const copy = { ...old };
-                        if (e.target.checked) copy[p.id] = 1;
-                        else delete copy[p.id];
-                        return copy;
-                      })
-                    }
-                  />{" "}
-                  {p.name}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <label className="block">
-            <input
-              type="checkbox"
-              checked={free}
-              onChange={(e) => setFree(e.target.checked)}
-            />{" "}
-            Enable free delivery
-          </label>
-          {free && (
-            <div className="flex gap-2">
-              <input
-                aria-label="Free delivery threshold"
-                className={field}
-                type="number"
-                min="1"
-                value={threshold}
-                onChange={(e) => setThreshold(Number(e.target.value))}
-              />
-              <select
-                aria-label="Threshold counting method"
-                className={field}
-                disabled={mode === "same_address"}
-                value={mode === "same_address" ? "meals" : countBy}
-                onChange={(e) => setCountBy(e.target.value)}
-              >
-                <option value="meals">Eligible meals</option>
-                <option value="addresses">Distinct addresses</option>
-              </select>
-            </div>
-          )}
-          <details>
-            <summary className="cursor-pointer font-bold">
-              Advanced settings
-            </summary>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <label>
-                Maximum merchant subsidy for all dates (RM)
-                <input
-                  className={field}
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={subsidy}
-                  onChange={(e) => setSubsidy(Number(e.target.value))}
-                />
-              </label>
-              {mode === "same_address" && (
-                <label>
-                  Fixed customer delivery charge, whole route (RM)
-                  <input
-                    className={field}
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    placeholder="Use provider quotation"
-                    value={fixed}
-                    onChange={(e) => setFixed(e.target.value)}
-                  />
-                </label>
-              )}
-            </div>
-          </details>
-          <button className={button} disabled={busy}>
-            Create Group
-          </button>
-        </form>
+        <LunchCreateGroupForm
+          storeId={storeId}
+          onCreated={async (groupId) => {
+            setCreating(false);
+            await refresh();
+            await detail(groupId);
+          }}
+        />
       )}
       <div className="grid gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
         <nav className="space-y-2" aria-label="Lunch groups">
@@ -957,30 +556,46 @@ export function LunchGroupPanel({ storeId }: { storeId: string }) {
                 </p>
               )}
               {group.members?.map((m) => (
-                <button
-                  key={m.uid}
-                  className="flex w-full flex-wrap items-center justify-between gap-2 p-3 text-left hover:bg-emerald-50"
-                  onClick={() => {
-                    setSelected(selected?.uid === m.uid ? undefined : m);
-                    setFunds(false);
-                    setReference("");
-                  }}
-                >
-                  <span>
-                    <strong>{m.name}</strong>
-                    <span className="ml-2 text-sm">
-                      {statusLabel(m.status)}
+                <div key={m.uid} className="flex items-center gap-2 pr-3">
+                  <button
+                    className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 p-3 text-left hover:bg-emerald-50"
+                    onClick={() => {
+                      setSelected(selected?.uid === m.uid ? undefined : m);
+                      setFunds(false);
+                      setReference("");
+                    }}
+                  >
+                    <span>
+                      <strong>{m.name}</strong>
+                      <span className="ml-2 text-sm">
+                        {statusLabel(m.status)}
+                      </span>
                     </span>
-                  </span>
-                  <span className="text-sm">
-                    {Object.values<{ portions: number }>(m.days).reduce(
-                      (n, d) => n + d.portions,
-                      0,
-                    )}{" "}
-                    portions across dates
-                    {m.financial ? ` · ${money(m.financial.totalMinor)}` : ""} →
-                  </span>
-                </button>
+                    <span className="text-sm">
+                      {Object.values<{ portions: number }>(m.days).reduce(
+                        (n, d) => n + d.portions,
+                        0,
+                      )}{" "}
+                      portions across dates
+                      {m.financial
+                        ? ` · ${money(m.financial.totalMinor)}`
+                        : ""}{" "}
+                      →
+                    </span>
+                  </button>
+                  {m.receipt && (
+                    <button
+                      className="shrink-0 rounded-full border px-3 py-2 text-xs font-bold"
+                      onClick={() => {
+                        setSelected(m);
+                        setFunds(false);
+                        setReference("");
+                      }}
+                    >
+                      Review Payment
+                    </button>
+                  )}
+                </div>
               ))}
             </div>
             {selected && (
@@ -1013,22 +628,11 @@ export function LunchGroupPanel({ storeId }: { storeId: string }) {
                     .join(", ")}
                 </p>
                 {selected.receipt && (
-                  <button
-                    className={secondary}
-                    onClick={async () => {
-                      try {
-                        const r = await lunchCall<{ url: string }>(
-                          "receipt_view",
-                          { groupId: group.groupId, customerId: selected.uid },
-                        );
-                        window.open(r.url, "_blank", "noopener");
-                      } catch (e) {
-                        setError(errorText(e));
-                      }
-                    }}
-                  >
-                    Review Payment Receipt
-                  </button>
+                  <LunchReceiptPreview
+                    groupId={group.groupId}
+                    customerId={selected.uid}
+                    receiptHash={selected.receipt.hash}
+                  />
                 )}
                 {selected.status === "payment_review" && (
                   <>

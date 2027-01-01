@@ -1,0 +1,15 @@
+✔ real Auth Emulator OTP exchange yields a verified phone identity, rejecting a different audience (0.57475ms)
+✔ minimal create defaults, merchant QR reuse and actual verified-phone join use authoritative identity (127.038083ms)
+✔ non-phone and disabled Auth Emulator identities cannot bypass the verified-phone boundary (19.326625ms)
+✔ unchanged Lalamove adapter sends one actual multi-stop quotation payload; no booking transport exists in this check (77.153417ms)
+✔ receipt persists in Storage Emulator and remains Payment Review after a separate application process reloads it (153.241709ms)
+✔ Storage Rules deny unauthenticated and customer direct access; only authorized merchant can obtain receipt preview (80.178541ms)
+✔ merchant actual-funds confirmation is transactional and exposes a confirmed order/paid amount only to its owner (80.84325ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 915.588792

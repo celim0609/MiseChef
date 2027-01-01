@@ -1,0 +1,13 @@
+✔ Pending shows estimates and no payment controls (3.651333ms)
+✔ Awaiting Payment shows exact final amount and existing merchant QR with Save/Upload (19.952125ms)
+✔ Payment Review protects evidence and contains no repeat-payment action (1.20975ms)
+✔ Recorded/Paid shows confirmed order and paid amount, never an outstanding payable (1.2995ms)
+✔ Create Group primary form stays compact; eligibility/capacity/deadline overrides are collapsed (7.570667ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 124.3235

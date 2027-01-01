@@ -55,6 +55,8 @@ export type LunchGroup = {
   location: { formattedAddress: string };
   radiusKm: number;
   status: string;
+  feeMode?: "auto_quote" | "fixed";
+  fixedChargeMinor?: number | null;
   eligibleProducts: Record<string, number>;
   days: LunchDay[];
   sharePath: string;
@@ -66,6 +68,9 @@ export type LunchGroup = {
     paymentDeadline?: string;
     receiptSubmitted: boolean;
     orderId: string;
+    orderNumber?: string;
+    paidAt?: string;
+    receipt?: { fileName: string; uploadedAt: string } | null;
   } | null;
   paymentMethod?: { name: string; qrCodeUrl: string; instructions: string };
   members?: LunchMember[];

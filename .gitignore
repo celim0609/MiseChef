@@ -14,3 +14,5 @@ coverage/
 !functions/.env.misechef-beta-fa4bf
 functions/.secret.local
 gha-creds-*.json
+
+.lunch-preview-data/

@@ -1,3 +1,8 @@
+import {
+  lunchDeadlines,
+  fixedFeeMinor,
+  defaultLunchEligibility,
+} from "./lunchGroupConfiguration.js";
 // Finalized lunch reservations extend deliveryGroups; legacy pilot records stay readable.
 import { createHash, randomUUID } from "node:crypto";
 import { HttpsError } from "firebase-functions/v2/https";
@@ -98,7 +103,30 @@ export const destinationKey = (address) => {
   ]);
 };
 export const validateLunchConfig = (input, now = new Date()) => {
-  const c = structuredClone(input || {});
+  const c = {
+    capacity: 20,
+    maxSubsidyMinor: 3000,
+    ...structuredClone(input || {}),
+  };
+  try {
+    Object.assign(c, lunchDeadlines(c));
+  } catch (error) {
+    fail(error.message, "invalid-argument");
+  }
+  c.feeMode ||= c.fixedChargeMinor == null ? "auto_quote" : "fixed";
+  if (!["auto_quote", "fixed"].includes(c.feeMode))
+    fail("Choose Lalamove Auto Quote or Fixed Fee.", "invalid-argument");
+  if (c.feeMode === "fixed" && Object.hasOwn(c, "fixedFeeInput")) {
+    try {
+      c.fixedChargeMinor = fixedFeeMinor(c.fixedFeeInput);
+    } catch (error) {
+      fail(error.message, "invalid-argument");
+    }
+  }
+  if (c.feeMode === "fixed" && c.fixedChargeMinor == null)
+    fail("Enter the fixed delivery fee per day.", "invalid-argument");
+  if (c.feeMode === "auto_quote" && c.fixedChargeMinor != null)
+    fail("Auto Quote cannot contain a fixed fee.", "invalid-argument");
   if (
     !c.name?.trim() ||
     c.name.length > 100 ||
@@ -125,7 +153,7 @@ export const validateLunchConfig = (input, now = new Date()) => {
     ![c.cutoff, c.paymentDeadline, c.replacementCutoff].every(instant) ||
     Date.parse(c.cutoff) <= now.getTime() ||
     Date.parse(c.paymentDeadline) <= Date.parse(c.cutoff) ||
-    Date.parse(c.replacementCutoff) < Date.parse(c.paymentDeadline) ||
+    Date.parse(c.replacementCutoff) <= Date.parse(c.paymentDeadline) ||
     Date.parse(c.replacementCutoff) >=
       Date.parse(`${c.dates[0]}T${c.window?.start}:00+08:00`)
   )
@@ -187,6 +215,7 @@ export const validateLunchConfig = (input, now = new Date()) => {
     freeDelivery: c.freeDelivery,
     location: c.location,
     radiusKm: c.mode === "nearby" ? c.radiusKm : 0,
+    feeMode: c.feeMode,
     fixedChargeMinor: c.fixedChargeMinor ?? null,
     eligibleProducts: c.eligibleProducts,
   };
@@ -423,11 +452,21 @@ export const createLunchGroup = async ({
   if (store.country !== "MY")
     fail("Lunch Group Delivery requires a Malaysian Store.");
   const location = await resolvePlace(input.locationPlaceId);
+  const { products } = await loadCatalog(db, storeId);
+  const priorConfig = (
+    await db.collection("groupDeliveryConfigs").doc(storeId).get()
+  ).data();
+  const eligibleProducts =
+    input.eligibleProducts ??
+    defaultLunchEligibility(products, priorConfig?.eligibleProducts);
   const config = validateLunchConfig(
-    { ...input, location: { ...location, unit: input.locationUnit || "" } },
+    {
+      ...input,
+      eligibleProducts,
+      location: { ...location, unit: input.locationUnit || "" },
+    },
     now,
   );
-  const { products } = await loadCatalog(db, storeId);
   for (const key of Object.keys(config.eligibleProducts))
     if (!products.some((p) => p.id === key && p.available === true))
       fail("Choose available lunch products from this Store.");
@@ -1143,6 +1182,7 @@ export const confirmLunchPayment = async (args) => {
     tx.update(membersRef(ref).doc(customerId), {
       status: "paid",
       orderId,
+      orderNumber: reference.orderNumber,
       paidAt: at,
       paidBy: uid,
     });
@@ -1364,6 +1404,10 @@ export const getLunchGroup = async (args) => {
     location: group.location,
     radiusKm: group.radiusKm,
     status: group.status,
+    feeMode:
+      group.feeMode ||
+      (group.fixedChargeMinor == null ? "auto_quote" : "fixed"),
+    fixedChargeMinor: group.fixedChargeMinor ?? null,
     eligibleProducts: group.eligibleProducts,
     days,
     sharePath: `/store/${store.slug}/group-delivery?group=${args.groupId}`,
@@ -1382,6 +1426,14 @@ export const getLunchGroup = async (args) => {
             "",
           receiptSubmitted: Boolean(mine.receipt),
           orderId: mine.orderId || "",
+          orderNumber: mine.orderNumber || "",
+          paidAt: mine.paidAt || "",
+          receipt: mine.receipt
+            ? {
+                fileName: mine.receipt.fileName,
+                uploadedAt: mine.receipt.uploadedAt,
+              }
+            : null,
         }
       : null,
     ...(mine?.financial
@@ -1545,7 +1597,14 @@ export const lunchManagerCatalog = async (args) => {
   };
   await requireGroupDeliveryManager({ db, uid, store });
   const catalog = await loadCatalog(db, storeId);
+  const priorConfig = (
+    await db.collection("groupDeliveryConfigs").doc(storeId).get()
+  ).data();
   return {
+    defaultEligibleProducts: defaultLunchEligibility(
+      catalog.products,
+      priorConfig?.eligibleProducts,
+    ),
     products: catalog.products
       .filter((p) => p.available === true)
       .map((p) => ({ id: p.id, name: p.name })),

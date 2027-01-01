@@ -1,0 +1,36 @@
+✔ join is pending only, idempotent, private and creates no order or provider booking (287.265292ms)
+✔ concurrent joins serialize capacity at the shared group document (3049.834041ms)
+✔ nearby validates server-resolved radius and quotes distinct actual stops (284.507125ms)
+✔ stale quotes and changed routes block closure; subsidy cap requires explicit review (291.843417ms)
+✔ closure snapshots immutable totals and requires manual funds confirmation (2937.53875ms)
+✔ reused evidence and transfer reference cannot create duplicate paid orders (95.378791ms)
+✔ expiry protects submitted receipts, records no-shows and releases replacement capacity (211.249458ms)
+✔ restriction is manager-authorized, audited and keyed to verified phone across UIDs (114.708291ms)
+✔ only fully reconciled paid routes release to fulfilment; accepted charges stay unchanged (150.537708ms)
+✔ call boundary rejects Production, Shared Beta, identity and scheduler spoofing (23.897792ms)
+✔ weekly reservation closes once, pays once, and reconciles five independent dates (191.683416ms)
+✔ provider stop limits create genuine bounded multi-stop trips instead of per-address estimates (382.496041ms)
+✔ route changes during provider calls invalidate quotation persistence (83.272208ms)
+✔ late evidence and pre-cutoff scheduled closure are rejected; disputed receipts need audited review (144.880583ms)
+✔ final reconciliation rejects zero paid participation and unapproved provider shortfalls (200.091334ms)
+✔ scheduled cutoff closes once with server snapshots; customer cancellation before cutoff has no no-show (221.280125ms)
+[2027-01-01T05:04:56.318Z]  @firebase/firestore: Firestore (12.15.0): GrpcConnection RPC 'Write' stream 0x47109fba error. Code: 7 Message: 7 PERMISSION_DENIED:
+false for 'create' @ L1840, false for 'create' @ L2084, false for 'update' @ L1840, false for 'update' @ L2084
+[2027-01-01T05:04:56.334Z]  @firebase/firestore: Firestore (12.15.0): GrpcConnection RPC 'Write' stream 0x47109fbb error. Code: 7 Message: 7 PERMISSION_DENIED:
+false for 'create' @ L1842, false for 'create' @ L2084, false for 'update' @ L1842, false for 'update' @ L2084
+[2027-01-01T05:04:56.350Z]  @firebase/firestore: Firestore (12.15.0): GrpcConnection RPC 'Write' stream 0x47109fbc error. Code: 7 Message: 7 PERMISSION_DENIED:
+false for 'create' @ L2084, false for 'update' @ L2084
+[2027-01-01T05:04:56.361Z]  @firebase/firestore: Firestore (12.15.0): GrpcConnection RPC 'Write' stream 0x47109fbd error. Code: 7 Message: 7 PERMISSION_DENIED:
+false for 'create' @ L2084, false for 'update' @ L2084
+[2027-01-01T05:04:56.375Z]  @firebase/firestore: Firestore (12.15.0): GrpcConnection RPC 'Write' stream 0x47109fbe error. Code: 7 Message: 7 PERMISSION_DENIED:
+false for 'create' @ L2084, false for 'update' @ L2084
+✔ Firestore Rules deny direct reads and writes of private group data and identity/payment safeguards (1006.226042ms)
+✔ closure stops ordinary new joins; only genuinely released slots accept replacements (242.983ms)
+ℹ tests 18
+ℹ suites 0
+ℹ pass 18
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13611.566791

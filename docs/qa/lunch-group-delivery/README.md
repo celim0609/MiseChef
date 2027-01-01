@@ -1,5 +1,7 @@
 # Lunch Group Delivery — local acceptance candidate
 
+> Historical candidate report. The [final consolidated refinement report](../lunch-group-refinement/README.md) supersedes its UX and environment-verification status.
+
 This candidate extends the existing `deliveryGroups` and `groupDeliveryReservations` collections, the existing Store and Weekly Plans UI, the existing cart, and POS Group Delivery. It is isolated from deployed environments. It is **not yet approved for Production activation**.
 
 ## Baseline and candidate
