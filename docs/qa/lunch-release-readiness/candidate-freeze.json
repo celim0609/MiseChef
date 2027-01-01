@@ -1,0 +1,24 @@
+{
+  "approvedUI": "d2bcb2134c9ee77c8c75ea1e14b71ee36b4d5de7",
+  "releaseCandidate": "d2bcb2134c9ee77c8c75ea1e14b71ee36b4d5de7",
+  "recoveryCandidate": "caafcebd5bb455e7ffefd11570a5e6f81e2e0b40",
+  "releaseBranch": "release/lunch-group-final-d2bcb21",
+  "recoveryBranch": "recovery/lunch-group-final-d2bcb21",
+  "recoveryIsDescendant": true,
+  "recoveryChangedPaths": [
+    "docs/qa/lunch-release-recovery/README.md",
+    "docs/qa/lunch-release-recovery/recovery-integration.txt",
+    "docs/qa/lunch-release-recovery/recovery-unit.txt",
+    "functions/lunchGroupCall.js",
+    "functions/lunchGroupRecovery.test.js",
+    "tests/lunchGroupRecovery.integration.test.mjs"
+  ],
+  "allSourceUIUnchanged": true,
+  "financialDomainProviderRulesEndpointUnchanged": true,
+  "frozenFiles": {
+    "src/modules/store/LunchCustomerOrderView.tsx": "1a032ae577302193bb0ccfed233f790731336a3f",
+    "src/modules/store/LunchCustomerOrderDetails.tsx": "c8df0150367aa7e0d2f416795e634e2a79f423f0",
+    "src/modules/store/LunchReservationPayment.tsx": "34404987569c21964b962edee072d7cc838d6488",
+    "src/modules/store/lunchCustomerPresentation.ts": "249c489fe744f96f434dde913b6189d50e67e462"
+  }
+}

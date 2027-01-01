@@ -1,0 +1,49 @@
+{
+  "status": "HOLD",
+  "uiApproval": {
+    "sha": "d2bcb2134c9ee77c8c75ea1e14b71ee36b4d5de7",
+    "approved": true,
+    "scopeFrozen": true
+  },
+  "releaseCandidate": {
+    "sha": "d2bcb2134c9ee77c8c75ea1e14b71ee36b4d5de7",
+    "tree": "f6fedccf3c5ebda0f0401c4c2c2249026063fef9",
+    "ref": "release/lunch-group-final-d2bcb21",
+    "activation": "emulator-only",
+    "productionDeployable": false
+  },
+  "compatibleRecoveryCandidate": {
+    "sha": "caafcebd5bb455e7ffefd11570a5e6f81e2e0b40",
+    "tree": "2e911482e2f66494c44fdf35f13f6e997a71827b",
+    "ref": "recovery/lunch-group-final-d2bcb21",
+    "mode": "pause new create/reserve; preserve existing financial/payment/receipt/expiry paths",
+    "activation": "emulator-only"
+  },
+  "protectedValidation": {
+    "controllerRef": "ce74688a4103f7efebe06faf3b23c33e80a62663",
+    "workflow": "validate-beta-candidate.yml",
+    "releaseRun": 53134849204,
+    "recoveryRun": 53135540174,
+    "deployments": false,
+    "releaseResult": "success",
+    "releasePassingTests": 2232,
+    "recoveryResult": "success",
+    "recoveryPassingTests": 2234
+  },
+  "pendingApprovals": [
+    "dedicated isolated Firebase project/resource setup and billing allowance",
+    "Sandbox account and secure credential binding",
+    "specific real SMS number, recipient consent and attempt limit",
+    "any later cloud activation change and compatible recovery revalidation",
+    "explicit final Production release approval through protected process"
+  ],
+  "prohibitedActionsPerformed": {
+    "productionDeployment": false,
+    "sharedBetaModification": false,
+    "providerBooking": false,
+    "realSMS": false,
+    "externalProviderVerification": false,
+    "cloudReceiptUpload": false,
+    "secretPayloadRead": false
+  }
+}

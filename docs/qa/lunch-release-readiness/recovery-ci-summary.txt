@@ -1,0 +1,67 @@
+# tests 10
+# pass 10
+# fail 0
+# skipped 0
+Resolved candidate SHA: caafcebd5bb455e7ffefd11570a5e6f81e2e0b40
+Trusted gate root: /home/runner/work/MiseChef/MiseChef/trusted-gate
+Candidate root: /home/runner/work/MiseChef/MiseChef/candidate
+Beta capability contract passed: 30 capabilities, 35/77 protected/discovered Functions, 31 routes, 14 Storage paths, 4 indexes, 3 Hosting rewrites.
+Running 186 candidate frontend/model test files.
+# tests 1051
+# pass 1051
+# fail 0
+# skipped 0
+Running 101 candidate Functions test files.
+# tests 1013
+# pass 1013
+# fail 0
+# skipped 0
+Running mandatory candidate suite: Recipe Rules
+# tests 29
+# pass 29
+# fail 0
+# skipped 0
+PASS: Recipe Rules
+Running mandatory candidate suite: Resume Import Rules
+# tests 2
+# pass 2
+# fail 0
+# skipped 0
+PASS: Resume Import Rules
+Running mandatory candidate suite: Chef Profile Rules
+# tests 21
+# pass 21
+# fail 0
+# skipped 0
+PASS: Chef Profile Rules
+Running mandatory candidate suite: Personal Expenses Rules
+# tests 14
+# pass 14
+# fail 0
+# skipped 0
+PASS: Personal Expenses Rules
+Running mandatory candidate suite: Store Payment / Order Rules
+# tests 82
+# pass 82
+# fail 0
+# skipped 0
+PASS: Store Payment / Order Rules
+Running mandatory candidate suite: Store Sets Rules
+# tests 5
+# pass 5
+# fail 0
+# skipped 0
+PASS: Store Sets Rules
+Running mandatory candidate suite: Homepage Promotions Rules
+# tests 3
+# pass 3
+# fail 0
+# skipped 0
+PASS: Homepage Promotions Rules
+Running mandatory candidate suite: Business Entitlement Rules
+# tests 4
+# pass 4
+# fail 0
+# skipped 0
+PASS: Business Entitlement Rules
+All protected candidate regression suites passed with no skips.

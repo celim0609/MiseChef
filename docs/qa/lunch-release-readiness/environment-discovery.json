@@ -1,0 +1,45 @@
+{
+  "checkedAt": "2027-01-01T11:59:59.296304+00:00",
+  "mode": "read-only metadata only; no secret payload read",
+  "visibleMiseChefFirebaseProjects": [
+    "misechef-beta-fa4bf",
+    "misechef-fa4bf"
+  ],
+  "approvedDedicatedCloudProjectFound": false,
+  "isolatedEmulatorProject": "demo-misechef-lunch-refinement",
+  "sandboxConfiguration": {
+    "source": "functions/lalamoveSandbox.js",
+    "projectMapping": "misechef-beta-fa4bf -> sandbox",
+    "host": "https://rest.sandbox.lalamove.com",
+    "credentialReferences": [
+      "projects/16155495480/secrets/LALAMOVE_API_KEY/versions/1",
+      "projects/16155495480/secrets/LALAMOVE_API_SECRET/versions/1"
+    ],
+    "versionStates": [
+      "ENABLED",
+      "ENABLED"
+    ],
+    "payloadRead": false,
+    "accountIdentity": "Not established from secret metadata; no provider request made",
+    "existingPriorEvidence": "docs/qa/remaining-pos-delivery-ready-to-sell/README.md"
+  },
+  "authentication": {
+    "emulator": "scripts/lunch-group-preview/emulatorSession.mjs",
+    "cloudBetaConfigReadHTTPStatus": 403,
+    "configuredCloudTestPhones": "unknown; neither phone values nor codes read",
+    "realSMSSent": false
+  },
+  "credentialLocations": {
+    "githubBetaServiceAccount": "GitHub Environment beta / FIREBASE_SERVICE_ACCOUNT_MISECHEF_BETA (name verified; value not accessed)",
+    "localGoogleAccess": "existing gcloud user session; no service-account credential configured for isolated cloud verification"
+  },
+  "externalVerification": "not started; explicit approval required by latest user instruction",
+  "sharedBetaModified": false,
+  "productionVerificationRequestsAfterLatestInstruction": false,
+  "cloudStorage": {
+    "existingConfiguredBucket": "misechef-beta-fa4bf.firebasestorage.app",
+    "configurationReference": ".firebaserc targets / misechef-beta-fa4bf / storage / beta-default",
+    "dedicatedIsolatedBucketIdentified": false,
+    "cloudObjectAccessAttempted": false
+  }
+}
