@@ -652,3 +652,132 @@ test("closure stops ordinary new joins; only genuinely released slots accept rep
   assert.equal((await get(group, "bob")).mine.status, "pending");
   await assert.rejects(() => join(group, "carol"), /capacity/);
 });
+
+test("customer order projection contains only the authorized reservation address, meal/options and notes", async () => {
+  const group = await make({ mode: "nearby" });
+  await join(group, "alice", {
+    notes: "ALICE OWN NOTES",
+    address: { placeId: "home", unit: "A-03" },
+    selections: [
+      {
+        productId: "lunch-chicken",
+        quantity: 2,
+        selectedOptions: [{ groupId: "lunch-extras", optionId: "rice" }],
+      },
+    ],
+  });
+  await join(group, "bob", {
+    notes: "PRIVATE BOB NOTES",
+    address: { placeId: "school", unit: "PRIVATE BOB UNIT" },
+  });
+  const view = await get(group, "alice");
+  assert.equal(view.mine.notes, "ALICE OWN NOTES");
+  assert.equal(
+    view.mine.deliveryDays[0].address.formattedAddress,
+    fixturePlaces.home.formattedAddress,
+  );
+  assert.equal(view.mine.deliveryDays[0].address.unit, "A-03");
+  assert.equal(view.mine.deliveryDays[0].items[0].quantity, 2);
+  assert.equal(
+    view.mine.deliveryDays[0].items[0].options[0].name,
+    "Extra rice",
+  );
+  assert.ok(view.mine.deliveryDays[0].items[0].photoUrl);
+  assert.doesNotMatch(
+    JSON.stringify(view),
+    /PRIVATE BOB|Synthetic School Reception/,
+  );
+  const anonymous = await lunch.getLunchGroup(args(group));
+  assert.equal(anonymous.mine, null);
+  assert.doesNotMatch(
+    JSON.stringify(anonymous),
+    /ALICE OWN NOTES|PRIVATE BOB|A-03/,
+  );
+});
+test("weekly customer details use immutable meal/option snapshots, with saved discount and date-specific addresses", async () => {
+  const { getWeeklyDates } = await import(
+    "../functions/storeWeeklyMealPlan.js"
+  );
+  const dates = getWeeklyDates(fixtureConfig(data).dates[0]);
+  const group = await make({ duration: "week", dates, mode: "nearby" });
+  await join(group, "alice", {
+    notes: "No cutlery.",
+    addresses: Object.fromEntries(
+      dates.map((date, index) => [
+        date,
+        { placeId: index === 2 ? "school" : "home", unit: `Unit ${index + 1}` },
+      ]),
+    ),
+    selections: [
+      {
+        productId: "weekly-lunch",
+        quantity: 1,
+        healthyLunchWeekMonday: dates[0],
+        selectedMealOptions: [
+          { serviceDate: dates[1], optionGroupId: "extras", optionId: "egg" },
+          {
+            serviceDate: dates[2],
+            optionGroupId: "rice-exchange",
+            optionId: "brown-rice",
+          },
+        ],
+      },
+    ],
+  });
+  const plan = db.collection("storeProducts").doc("weekly-lunch");
+  const old = (await plan.get()).data();
+  try {
+    await plan.update({
+      "rotationWeeks.week1.meals.mon.name": "CHANGED LIVE MENU",
+      "rotationWeeks.week1.meals.mon.photoUrl":
+        "https://example.test/changed.png",
+    });
+    const view = await get(group);
+    assert.equal(view.mine.deliveryDays.length, 5);
+    assert.equal(
+      view.mine.deliveryDays[0].items[0].name,
+      "Monday herb chicken",
+    );
+    assert.equal(
+      view.mine.deliveryDays[1].items[0].options[0].name,
+      "Extra egg",
+    );
+    assert.equal(
+      view.mine.deliveryDays[2].items[0].options[0].label,
+      "Exchange",
+    );
+    assert.equal(
+      view.mine.deliveryDays[2].address.formattedAddress,
+      fixturePlaces.school.formattedAddress,
+    );
+    assert.equal(view.mine.pricing.discounts[0].amountMinor, 950);
+    assert.equal(view.mine.pricing.mealSubtotalMinor, 6750);
+    assert.equal(view.mine.mealMinor, 5800);
+    assert.doesNotMatch(
+      JSON.stringify(view.mine),
+      /CHANGED LIVE MENU|changed.png/,
+    );
+  } finally {
+    await plan.set(old);
+  }
+});
+test("closed customer results retain accepted delivery charges even with expired quotes and permanently closed participation", async () => {
+  const group = await make();
+  await join(group);
+  await quote(group);
+  await close(group);
+  const before = (await get(group)).mine.financial;
+  await db
+    .collection("deliveryGroups")
+    .doc(group)
+    .update({ replacementCutoff: "2000-01-01T00:00:00Z", quotes: {} });
+  const view = await get(group);
+  assert.deepEqual(view.mine.financial, before);
+  assert.equal(view.participation.permanentlyClosed, true);
+  assert.equal(view.participation.accepting, false);
+  assert.equal(view.participation.replacements, false);
+  assert.equal(
+    view.days[0].estimatedFeeMinor,
+    before.days[view.days[0].date].deliveryMinor,
+  );
+});

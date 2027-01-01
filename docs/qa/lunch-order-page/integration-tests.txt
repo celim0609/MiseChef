@@ -1,0 +1,39 @@
+✔ join is pending only, idempotent, private and creates no order or provider booking (287.905666ms)
+✔ concurrent joins serialize capacity at the shared group document (3042.33625ms)
+✔ nearby validates server-resolved radius and quotes distinct actual stops (316.4205ms)
+✔ stale quotes and changed routes block closure; subsidy cap requires explicit review (274.563458ms)
+✔ closure snapshots immutable totals and requires manual funds confirmation (3190.508708ms)
+✔ reused evidence and transfer reference cannot create duplicate paid orders (80.564333ms)
+✔ expiry protects submitted receipts, records no-shows and releases replacement capacity (197.685125ms)
+✔ restriction is manager-authorized, audited and keyed to verified phone across UIDs (101.944167ms)
+✔ only fully reconciled paid routes release to fulfilment; accepted charges stay unchanged (140.470625ms)
+✔ call boundary rejects Production, Shared Beta, identity and scheduler spoofing (18.904ms)
+✔ weekly reservation closes once, pays once, and reconciles five independent dates (113.283083ms)
+✔ provider stop limits create genuine bounded multi-stop trips instead of per-address estimates (298.807209ms)
+✔ route changes during provider calls invalidate quotation persistence (62.597125ms)
+✔ late evidence and pre-cutoff scheduled closure are rejected; disputed receipts need audited review (118.841334ms)
+✔ final reconciliation rejects zero paid participation and unapproved provider shortfalls (182.602125ms)
+✔ scheduled cutoff closes once with server snapshots; customer cancellation before cutoff has no no-show (211.848583ms)
+[2027-01-01T11:08:06.950Z]  @firebase/firestore: Firestore (12.15.0): GrpcConnection RPC 'Write' stream 0x3e0bee1b error. Code: 7 Message: 7 PERMISSION_DENIED:
+false for 'create' @ L1840, false for 'create' @ L2084, false for 'update' @ L1840, false for 'update' @ L2084
+[2027-01-01T11:08:06.961Z]  @firebase/firestore: Firestore (12.15.0): GrpcConnection RPC 'Write' stream 0x3e0bee1c error. Code: 7 Message: 7 PERMISSION_DENIED:
+false for 'create' @ L1842, false for 'create' @ L2084, false for 'update' @ L1842, false for 'update' @ L2084
+[2027-01-01T11:08:06.969Z]  @firebase/firestore: Firestore (12.15.0): GrpcConnection RPC 'Write' stream 0x3e0bee1d error. Code: 7 Message: 7 PERMISSION_DENIED:
+false for 'create' @ L2084, false for 'update' @ L2084
+[2027-01-01T11:08:06.977Z]  @firebase/firestore: Firestore (12.15.0): GrpcConnection RPC 'Write' stream 0x3e0bee1e error. Code: 7 Message: 7 PERMISSION_DENIED:
+false for 'create' @ L2084, false for 'update' @ L2084
+[2027-01-01T11:08:06.984Z]  @firebase/firestore: Firestore (12.15.0): GrpcConnection RPC 'Write' stream 0x3e0bee1f error. Code: 7 Message: 7 PERMISSION_DENIED:
+false for 'create' @ L2084, false for 'update' @ L2084
+✔ Firestore Rules deny direct reads and writes of private group data and identity/payment safeguards (937.088667ms)
+✔ closure stops ordinary new joins; only genuinely released slots accept replacements (136.267292ms)
+✔ customer order projection contains only the authorized reservation address, meal/options and notes (57.530875ms)
+✔ weekly customer details use immutable meal/option snapshots, with saved discount and date-specific addresses (38.393416ms)
+✔ closed customer results retain accepted delivery charges even with expired quotes and permanently closed participation (74.047ms)
+ℹ tests 21
+ℹ suites 0
+ℹ pass 21
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13459.045875

@@ -17,6 +17,16 @@ export type LunchDay = {
   estimatedFeeMinor: number | null;
   slots: number;
 };
+export type LunchCustomerDay = {
+  date: string;
+  address: { formattedAddress: string; unit: string } | null;
+  items: {
+    name: string;
+    photoUrl: string;
+    quantity: number;
+    options: { label: string; name: string; quantity: number }[];
+  }[];
+};
 export type LunchFinancial = {
   mealMinor: number;
   deliveryMinor: number;
@@ -61,7 +71,18 @@ export type LunchGroup = {
   days: LunchDay[];
   sharePath: string;
   storeSlug: string;
+  participation?: {
+    accepting: boolean;
+    replacements: boolean;
+    permanentlyClosed: boolean;
+  };
   mine: {
+    deliveryDays?: LunchCustomerDay[];
+    notes?: string;
+    pricing?: {
+      mealSubtotalMinor: number;
+      discounts: { label: string; amountMinor: number }[];
+    };
     status: string;
     mealMinor: number;
     financial?: LunchFinancial;

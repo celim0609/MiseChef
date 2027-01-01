@@ -1,4 +1,8 @@
 import {
+  ownLunchOrderDetails,
+  lunchParticipation,
+} from "./lunchGroupCustomerView.js";
+import {
   lunchDeadlines,
   fixedFeeMinor,
   defaultLunchEligibility,
@@ -1410,11 +1414,13 @@ export const getLunchGroup = async (args) => {
     fixedChargeMinor: group.fixedChargeMinor ?? null,
     eligibleProducts: group.eligibleProducts,
     days,
+    participation: lunchParticipation(group, days),
     sharePath: `/store/${store.slug}/group-delivery?group=${args.groupId}`,
     storeSlug: store.slug,
     mine: mine
       ? {
           status: mine.status,
+          ...ownLunchOrderDetails(mine),
           portions: Object.fromEntries(
             Object.entries(mine.days).map(([d, v]) => [d, v.portions]),
           ),

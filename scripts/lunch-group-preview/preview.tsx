@@ -92,9 +92,9 @@ function Preview() {
             ))}
           </div>
           <p className="text-sm">
-            Use Alice, Bob and Carol to make reservations. Switch to Owner in
-            Merchant POS to close a group, verify a sample receipt and reconcile
-            delivery.
+            Alice has the same-address lunch, Bob the nearby lunch, and Carol
+            the weekly lunches. Choose Owner in Merchant POS to close a group,
+            review a synthetic receipt and confirm payment.
           </p>
         </main>
       )}

@@ -44,7 +44,8 @@
     "test:lunch": "node --test functions/lunchGroupDelivery.test.js",
     "test:lunch:integration": "node --test tests/lunchGroupDelivery.integration.test.mjs",
     "test:lunch:refinement": "node --test tests/lunchGroupRefinement.ui.test.mjs",
-    "test:lunch:isolated": "node --test tests/lunchGroupRefinement.isolated.test.mjs"
+    "test:lunch:isolated": "node --test tests/lunchGroupRefinement.isolated.test.mjs",
+    "test:lunch:order-page": "node --test tests/lunchOrderPage.ui.test.mjs"
   },
   "dependencies": {
     "@stripe/react-stripe-js": "^6.8.0",

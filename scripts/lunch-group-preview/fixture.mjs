@@ -224,6 +224,20 @@ export const fixtureData = (monday = fixtureMonday()) => {
                       },
                     ],
                   },
+                  {
+                    id: "rice-exchange",
+                    name: "Rice exchange",
+                    type: "exchange",
+                    selection: "single",
+                    required: false,
+                    options: [
+                      {
+                        id: "brown-rice",
+                        name: "Brown rice instead of white rice",
+                        priceAdjustmentMinor: 100,
+                      },
+                    ],
+                  },
                 ],
               },
             ]),

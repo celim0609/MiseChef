@@ -40,14 +40,22 @@ const financial = {
   deliveryMinor: 501,
   totalMinor: 1791,
   paymentDeadline: "2027-01-03T08:00:00.000Z",
-  days: {},
+  days: {
+    "2027-01-04": {
+      mealMinor: 1290,
+      deliveryMinor: 501,
+      freeDeliveryApproved: false,
+    },
+  },
 };
 const base = {
   name: "Lunch",
   status: "closed",
-  days: [{ estimatedFeeMinor: 501 }],
+  dates: ["2027-01-04"],
+  days: [{ date: "2027-01-04", estimatedFeeMinor: 501 }],
   mine: {
     status: "pending",
+    deliveryDays: [{ date: "2027-01-04", address: null, items: [] }],
     mealMinor: 1290,
     orderId: "order-1",
     orderNumber: "MC-0103-ABCD",
@@ -86,7 +94,7 @@ test("Pending shows estimates and no payment controls", () => {
 test("Awaiting Payment shows exact final amount and existing merchant QR with Save/Upload", () => {
   const html = render("awaiting_payment");
   for (const text of [
-    "Total payable",
+    "Finalized total",
     "RM 17.91",
     "Merchant payment QR",
     "Save QR",
@@ -97,9 +105,9 @@ test("Awaiting Payment shows exact final amount and existing merchant QR with Sa
 });
 test("Payment Review protects evidence and contains no repeat-payment action", () => {
   const html = render("payment_review");
-  assert.match(html, /Awaiting merchant confirmation/);
+  assert.match(html, /Receipt submitted/);
   assert.match(html, /sample.png/);
-  assert.match(html, /Amount submitted/);
+  assert.match(html, /Your place stays reserved/);
   assert.doesNotMatch(
     html,
     /Upload Payment Receipt|Merchant payment QR|Total payable|Pay by/,
@@ -107,8 +115,8 @@ test("Payment Review protects evidence and contains no repeat-payment action", (
 });
 test("Recorded/Paid shows confirmed order and paid amount, never an outstanding payable", () => {
   const html = render("paid");
-  assert.match(html, /Recorded \/ Paid/);
-  assert.match(html, /Paid amount/);
+  assert.match(html, /Payment Summary/);
+  assert.match(html, /Total paid/);
   assert.match(html, /MC-0103-ABCD/);
   assert.doesNotMatch(
     html,

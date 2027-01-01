@@ -1,8 +1,7 @@
-import LunchReservationPayment from "./LunchReservationPayment";
+import LunchCustomerOrderView from "./LunchCustomerOrderView";
 import LunchReceiptPreview from "./LunchReceiptPreview";
 import LunchCreateGroupForm from "./LunchCreateGroupForm";
 import React, { useEffect, useRef, useState } from "react";
-import QRCode from "qrcode";
 import {
   lunchCall,
   lunchLocal,
@@ -276,107 +275,15 @@ export function LunchGroupPage({ groupId }: { groupId: string }) {
     }
   };
   return (
-    <main className="mx-auto max-w-2xl space-y-5 p-4 py-8 text-on-surface">
-      <a
-        className="font-bold text-primary"
-        href={group ? `/store/${group.storeSlug}` : "#"}
-      >
-        ← Store
-      </a>
-      <header>
-        <p className="text-xs font-bold uppercase tracking-widest text-secondary">
-          MiseChef · Lunch together
-        </p>
-        <h1 className="mt-2 text-3xl font-bold text-primary">
-          {group?.name || "Lunch Group Delivery"}
-        </h1>
-      </header>
-      {error && (
-        <p role="alert" className="rounded-xl bg-red-50 p-3 text-red-800">
-          {error}
-        </p>
-      )}
-      {notice && <p role="status">{notice}</p>}
-      {group && (
-        <>
-          <div className="flex flex-wrap justify-between gap-2">
-            <span className="rounded-full bg-emerald-100 px-3 py-1 text-sm font-bold">
-              {statusLabel(group.status)}
-            </span>
-            <span className="text-sm">
-              {group.mode === "same_address"
-                ? "Same Address"
-                : `Nearby · ${group.radiusKm} km radius`}
-            </span>
-          </div>
-          <p>{group.location.formattedAddress}</p>
-          {group.mine?.financial ? (
-            <details>
-              <summary className="cursor-pointer text-sm font-bold">
-                Delivery details and group progress
-              </summary>
-              <div className="mt-3">
-                <LunchProgress group={group} />
-              </div>
-            </details>
-          ) : (
-            <>
-              <LunchProgress group={group} />
-              <p className="text-sm">
-                Reservation cutoff {localTime(group.cutoff)} MYT. Free delivery
-                is subject to final merchant approval.
-              </p>
-            </>
-          )}
-          <LunchReservationPayment group={group} busy={busy} perform={act} />
-          {(!group.mine ||
-            ["expired", "cancelled"].includes(group.mine.status)) &&
-            group.status !== "finalized" &&
-            group.days.some((d) => d.slots > 0) && (
-              <a
-                className={`${button} inline-block`}
-                href={`/store/${group.storeSlug}?lunchGroup=${groupId}`}
-              >
-                Join Group → Existing Menu / Weekly Plans
-              </a>
-            )}
-          <div className="flex flex-wrap gap-2">
-            <button
-              className={secondary}
-              onClick={() =>
-                void navigator.clipboard
-                  .writeText(new URL(group.sharePath, location.origin).href)
-                  .then(() => setNotice("Group link copied."))
-              }
-            >
-              Copy group link
-            </button>
-            <a
-              className={secondary}
-              target="_blank"
-              rel="noreferrer"
-              href={`https://wa.me/?text=${encodeURIComponent(`${group.name} ${new URL(group.sharePath, location.origin).href}`)}`}
-            >
-              WhatsApp
-            </a>
-            <button
-              className={secondary}
-              onClick={async () => {
-                const url = await QRCode.toDataURL(
-                  new URL(group.sharePath, location.origin).href,
-                );
-                const a = document.createElement("a");
-                a.href = url;
-                a.download = "misechef-lunch-group.png";
-                a.click();
-              }}
-            >
-              Save group QR
-            </button>
-          </div>
-        </>
-      )}
-    </main>
+    <LunchCustomerOrderView
+      group={group}
+      busy={busy}
+      error={error}
+      notice={notice}
+      perform={act}
+      setError={setError}
+      setNotice={setNotice}
+    />
   );
 }
 export function LunchGroupPanel({ storeId }: { storeId: string }) {

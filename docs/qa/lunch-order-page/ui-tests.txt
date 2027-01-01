@@ -1,0 +1,20 @@
+✔ Pending shows estimates and no payment controls (12.012166ms)
+✔ Awaiting Payment shows exact final amount and existing merchant QR with Save/Upload (0.700875ms)
+✔ Payment Review protects evidence and contains no repeat-payment action (0.352334ms)
+✔ Recorded/Paid shows confirmed order and paid amount, never an outstanding payable (0.249041ms)
+✔ Create Group primary form stays compact; eligibility/capacity/deadline overrides are collapsed (1.419459ms)
+✔ all four sections appear visibly in order with one customer-friendly status and no expansion needed (13.204041ms)
+✔ weekly order shows all dates, purchased meals, thumbnails, options, exchanges and notes with only own addresses (2.853042ms)
+✔ single-day order stays complete without displaying other weekly service dates (1.097916ms)
+✔ Awaiting Payment uses finalized per-date fees and the merchant QR, without technical quote warnings (2.126625ms)
+✔ Payment Under Review retains complete order and amount without requesting another payment (1.852875ms)
+✔ paid/permanently closed page shows the order reference and total paid with no invitation actions (1.793ms)
+✔ open groups retain sharing; expired payment and closed participation never invite a late payment (2.975875ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 96.388166

@@ -73,20 +73,36 @@ const existingGroups = await db
   .where("storeId", "==", fixtureStoreId)
   .get();
 for (const changes of [
-  {},
+  { name: "Office lunch · Order clarity" },
   {
-    name: "Nearby lunch · Distinct destinations",
+    name: "Nearby lunch · Order clarity",
     mode: "nearby",
     freeDelivery: { enabled: true, countBy: "addresses", threshold: 3 },
   },
   {
-    name: "Weekly office lunch · Mon–Fri",
+    name: "Weekly lunch · Order clarity",
     duration: "week",
     dates: getWeeklyDates(fixtureConfig(data).dates[0]),
   },
 ]) {
   const input = fixtureConfig(data, changes);
-  const prior = existingGroups.docs.find((d) => d.data().name === input.name);
+  const deliveryAt = Date.parse(
+    `${input.dates[0]}T${input.window.start}:00+08:00`,
+  );
+  input.cutoff = new Date(
+    Math.min(Date.now() + 12 * 3600000, deliveryAt - 5 * 3600000),
+  ).toISOString();
+  delete input.paymentDeadline;
+  delete input.replacementCutoff;
+  const prior = existingGroups.docs.find((doc) => {
+    const g = doc.data();
+    return (
+      g.name === input.name &&
+      g.status === "collecting" &&
+      Date.parse(g.cutoff) > Date.now() + 3600000 &&
+      g.date === input.dates[0]
+    );
+  });
   groups.push(
     prior
       ? {
@@ -152,6 +168,81 @@ const fixtureIdentity = async (key) => {
   const decoded = await auth.verifyIdToken(session.idToken, true);
   return { uid: decoded.uid, token: decoded };
 };
+// Fresh, complete customer snapshots are created through the same verified reservation workflow.
+const week = getWeeklyDates(fixtureConfig(data).dates[0]);
+const reservations = [
+  {
+    identity: "alice",
+    input: {
+      name: "Alice Lunch",
+      notes: "Please label my two lunch boxes.",
+      selections: [
+        {
+          productId: "lunch-chicken",
+          quantity: 2,
+          selectedOptions: [
+            { groupId: "lunch-extras", optionId: "rice" },
+            { groupId: "lunch-extras", optionId: "egg" },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    identity: "bob",
+    input: {
+      name: "Bob Lunch",
+      notes: "Please call on arrival.",
+      address: { placeId: "home", unit: "A-03" },
+      selections: [{ productId: "lunch-veggie", quantity: 1 }],
+    },
+  },
+  {
+    identity: "carol",
+    input: {
+      name: "Carol Weekly",
+      notes: "No cutlery, please. Label each lunch with its service date.",
+      selections: [
+        {
+          productId: "weekly-lunch",
+          quantity: 1,
+          healthyLunchWeekMonday: week[0],
+          selectedMealOptions: [
+            { serviceDate: week[1], optionGroupId: "extras", optionId: "egg" },
+            {
+              serviceDate: week[2],
+              optionGroupId: "rice-exchange",
+              optionId: "brown-rice",
+            },
+          ],
+        },
+      ],
+    },
+  },
+];
+for (const [index, reservation] of reservations.entries()) {
+  const identity = await fixtureIdentity(reservation.identity),
+    groupId = groups[index].groupId;
+  const invoke = (action, input = {}) =>
+    lunchGroupOperation({
+      db,
+      request: { auth: identity, data: { action, groupId, ...input } },
+      projectId,
+      provider,
+      places,
+      bucket,
+    });
+  const current = await invoke("get");
+  if (!current.mine)
+    await invoke("reserve", {
+      input: { requestId: crypto.randomUUID(), ...reservation.input },
+    });
+  try {
+    await invoke("quote");
+  } catch (error) {
+    if (error.code !== "resource-exhausted") throw error;
+  }
+}
 app.post("/__lunch/api", async (req, res) => {
   try {
     let identity;
