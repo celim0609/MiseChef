@@ -25,6 +25,12 @@ export const lunchGroupOperation = async ({
   const { action, ...input } = request.data || {};
   if (!uid && action !== "get")
     throw new HttpsError("unauthenticated", "Sign in to continue.");
+  // Compatible forward recovery: stop new commitments while servicing existing reservations.
+  if (["create", "reserve"].includes(action))
+    throw new HttpsError(
+      "failed-precondition",
+      "New lunch reservations are temporarily paused. Existing reservations and payment review remain available.",
+    );
   if (uid) await consumeGroupDeliveryRate({ db, uid });
   const args = {
     ...input,
