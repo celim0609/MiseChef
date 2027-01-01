@@ -1,0 +1,24 @@
+{
+  "appName": "MiseChef Messaging",
+  "appAndTestSenderCreated": "user reported; not independently confirmed",
+  "managerAccess": "Existing Chrome WhatsApp Manager tab requires Meta login",
+  "developerDashboard": "Official app-dashboard URL returned Page Not Found in current session",
+  "templates": "not inspected; authentication availability not confirmed",
+  "accountEligibility": "not confirmed",
+  "businessVerification": "not confirmed",
+  "billingCurrency": "not confirmed",
+  "authenticationInternationalEligibility": "not confirmed",
+  "liveNumberCoexistenceEligibility": "not confirmed",
+  "metaTokensReadOrExported": false,
+  "messagesSent": 0,
+  "paidMessagesSent": 0,
+  "billingActivated": false,
+  "liveBusinessNumberConnected": false,
+  "productionOrSharedBetaChanged": false,
+  "credentialDiscovery": {
+    "environmentVariables": "No Meta/WhatsApp/WABA credential names found in current process",
+    "sharedBetaSecretMetadata": "No matching Meta/WhatsApp/Facebook/WABA secret references found; no payloads read",
+    "isolatedProjectSecretManager": "API disabled; not enabled during proposal stage"
+  },
+  "approvedApplication": "d2bcb2134c9ee77c8c75ea1e14b71ee36b4d5de7"
+}
