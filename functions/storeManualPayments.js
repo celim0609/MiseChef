@@ -10,6 +10,13 @@ import {
 } from './storeNotifications.js';
 import { hasActiveBusinessEntitlement } from './subscriptionFoundation.js';
 
+// Shared manual-review fields; receipt upload alone never invokes this transition.
+export const manualPaymentApprovalFields = (uid, now = new Date().toISOString()) => ({
+  status: 'Paid', 'payment.status': PAYMENT_STATUS.paid,
+  'payment.reviewedAt': FieldValue.serverTimestamp(), 'payment.reviewedBy': uid,
+  'payment.updatedAt': now, updatedAt: now
+});
+
 const MANUAL_METHODS = new Set(['cash_on_pickup', 'touch_n_go_qr', 'duitnow_qr', 'bank_transfer']);
 const RECEIPT_METHODS = new Set(['touch_n_go_qr', 'duitnow_qr', 'bank_transfer']);
 const RECEIPT_TYPES = new Map([
@@ -175,7 +182,7 @@ export const reviewManualStorePayment = async ({ db, uid, orderId, decision }) =
   }
   const approved = decision === 'approve';
   const now = new Date().toISOString();
-  const update = {
+  const update = approved ? manualPaymentApprovalFields(uid, now) : {
     status: approved ? 'Paid' : 'Payment Rejected',
     'payment.status': approved ? PAYMENT_STATUS.paid : PAYMENT_STATUS.rejected,
     'payment.reviewedAt': FieldValue.serverTimestamp(),

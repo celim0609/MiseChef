@@ -1,0 +1,12 @@
+{
+  "kind": "misechef-production-release",
+  "version": 1,
+  "buildId": "9059e83a-3cde-4a7b-8abb-4ee95d112a4a",
+  "builtAt": "2026-12-31T04:18:29.283Z",
+  "sourceCommit": "bd4ec7b13fb1a06c864f61909aa9f631e1fbc469",
+  "sourceTree": "8d410f37a7deb45b18b186406391f768f1487fca",
+  "protectedBaseline": "98649c6dd735dd6b703465069005ae5902317a1b",
+  "entryAsset": "/assets/index-Dfk4ZVZr.js",
+  "entryAssetSha256": "44573c7cc3d6903a927364f00467680e94ea3dac3cedaf6b1c8ecda6feeb0136",
+  "storeShellAsset": "/assets/index-Dfk4ZVZr.js"
+}

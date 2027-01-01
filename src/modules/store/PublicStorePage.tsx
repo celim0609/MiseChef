@@ -1,3 +1,5 @@
+import { LunchAddress, LunchCartSummary } from './LunchGroupDelivery';
+import { lunchCall, lunchEnabled, type LunchGroup } from './services/lunchGroupService';
 import CompactDeliverySchedule from './CompactDeliverySchedule';
 import DeliveryTimeSelect from './DeliveryTimeSelect';
 import { deliveryTimeSelectionReducer, emptyDeliveryTimeSelection, finalDeliveryTime, hasDeliveryOverrides, type DeliveryDaySelection } from './deliveryTimeSelection';
@@ -174,6 +176,13 @@ function PaymentMethodIcon({ methodId }: { methodId: StorePaymentMethodId }) {
 }
 
 export default function PublicStorePage({ slug, productSlug, setId, promotionId, groupOrder, currentUser }: { slug: string; productSlug?: string; setId?: string; promotionId?: string; groupOrder?: PublicGroupOrder; currentUser?: User | null }) {
+  const [lunchGroupId, setLunchGroupId] = useState(() => lunchEnabled ? new URLSearchParams(window.location.search).get('lunchGroup') || '' : '');
+  const [lunchGroup, setLunchGroup] = useState<LunchGroup>();
+  const [lunchAddress, setLunchAddress] = useState({placeId: '', unit: ''});
+  const [lunchAddresses, setLunchAddresses] = useState<Record<string,{placeId:string;unit:string}>>({});
+  const lunchAttempt = useRef(crypto.randomUUID());
+  useEffect(()=>{if(lunchGroup){setPickupDate(lunchGroup.dates[0]);setFulfilmentMethod('pickup');}},[lunchGroup?.groupId]);
+  useEffect(() => { if (!lunchGroupId) return; let live = true; void lunchCall<LunchGroup>('get', {groupId:lunchGroupId}).then(g => {if(g.storeSlug!==slug)throw new Error('This group belongs to a different Store.');if(live)setLunchGroup(g);}).catch(e => {if(live)setCheckoutError((e as Error).message);}); return () => {live=false;}; }, [lunchGroupId]);
   const catalogueTopRef = useRef<HTMLElement | null>(null);
   const hotDealsSectionRef = useRef<HTMLElement | null>(null);
   const catalogueEndRef = useRef<HTMLDivElement | null>(null);
@@ -245,7 +254,7 @@ export default function PublicStorePage({ slug, productSlug, setId, promotionId,
   });
   const confirmationKey = placedOrder ? `${placedOrder.orderNumber}:${placedOrder.paymentStatus}` : '';
   const checkoutRecoveryKey = `${CHECKOUT_RECOVERY_KEY_PREFIX}${window.location.pathname}`;
-  const storeDraftKey = `${STORE_DRAFT_KEY_PREFIX}${slug}`;
+  const storeDraftKey = `${STORE_DRAFT_KEY_PREFIX}${slug}${lunchGroupId ? `:lunch:${lunchGroupId}` : ''}`;
   const deliveryPlacesSessionRef = useRef(crypto.randomUUID());
   const deliveryQuoteRequestRef = useRef(0);
   const deliveryDestinationSelectionRef = useRef(0);
@@ -836,8 +845,8 @@ export default function PublicStorePage({ slug, productSlug, setId, promotionId,
       ? group.options.map(option => option.productId)
       : []))
   ), [data?.sets]);
-  const drinkProducts = useMemo(() => (data?.products || []).filter(product => drinkProductIds.has(product.id)), [data?.products, drinkProductIds]);
-  const mainProducts = useMemo(() => (data?.products || []).filter(product => !drinkProductIds.has(product.id)), [data?.products, drinkProductIds]);
+  const drinkProducts = useMemo(() => (data?.products || []).filter(product => !lunchGroupId && drinkProductIds.has(product.id)), [data?.products, drinkProductIds,lunchGroupId]);
+  const mainProducts = useMemo(() => (data?.products || []).filter(product => !drinkProductIds.has(product.id) && (!lunchGroupId || Boolean(lunchGroup?.eligibleProducts[product.id]))), [data?.products, drinkProductIds,lunchGroupId,lunchGroup]);
   const promotionByProduct = useMemo(() => new Map(publicPromotions.map(item => [item.productId, item])), [publicPromotions]);
   const requestedPromotion = useMemo(() => promotionId ? publicPromotions.find(item => item.id === promotionId) || null : null, [promotionId, publicPromotions]);
   const promotionProducts = useMemo(() => (data?.products || []).filter(product => promotionByProduct.has(product.id)), [data?.products, promotionByProduct]);
@@ -1041,6 +1050,7 @@ export default function PublicStorePage({ slug, productSlug, setId, promotionId,
   };
 
   const startAddingSet = (set: StoreSet) => {
+    if(lunchGroupId){setCheckoutError('Sets are not eligible for this lunch group.');setIsCheckoutOpen(true);return;}
     if (!data || getStoreSetUnavailableReason(set, data.products)) return;
     const defaults = getDefaultStoreSetSelections(set, data.products);
     setConfiguredSetItems(Object.fromEntries(set.groups.map(group => [
@@ -1069,6 +1079,8 @@ export default function PublicStorePage({ slug, productSlug, setId, promotionId,
   };
 
   const startAddingProduct = (product: StoreProduct, selectedChoice?: HealthyLunchChoice) => {
+    if(lunchGroupId && (!lunchGroup || !lunchGroup.eligibleProducts[product.id])) {setCheckoutError('Only eligible main lunches and their options may join this group.');setIsCheckoutOpen(true);return;}
+    if(lunchGroup && selectedChoice && (selectedChoice.mode==='week' ? lunchGroup.duration!=='week'||selectedChoice.date!==lunchGroup.dates[0] : !lunchGroup.dates.includes(selectedChoice.date))) {setCheckoutError('Choose a service date in this lunch group.');setIsCheckoutOpen(true);return;}
     if (isWeeklyMealPlan(product) && data && hasDatedMenu(product)) {
       const choice = selectedChoice || healthyChoices[product.id] || { mode: 'week', date: '' };
       if (choice.mode === 'day') {
@@ -1123,6 +1135,19 @@ export default function PublicStorePage({ slug, productSlug, setId, promotionId,
   const startPayment = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!data || isPlacingOrder || paymentStartRef.current) return;
+    if (lunchGroupId) {
+      if (!lunchGroup) {setCheckoutError('Load a valid lunch group before reserving.');return;}
+      paymentStartRef.current=true;setIsPlacingOrder(true);setCheckoutError('');
+      try {
+        await lunchCall('reserve',{groupId:lunchGroupId,input:{requestId:lunchAttempt.current,name:customerName,phone,notes,
+          address:lunchAddress,addresses:lunchAddresses,
+          selections:cart.map(({key,...line})=>({...line,...(!line.healthyLunchDate&&!line.healthyLunchWeekMonday?{serviceDate:pickupDate||lunchGroup.dates[0]}:{})}))}});
+        sessionStorage.removeItem(storeDraftKey);
+        window.location.assign(lunchGroup.sharePath);
+      } catch(error) {setCheckoutError((error as Error).message);}
+      finally {paymentStartRef.current=false;setIsPlacingOrder(false);}
+      return;
+    }
     if(promotionCodeInput.trim() && !appliedPromotionCode) {setCheckoutError('Apply your promotion code to this cart, or remove it before payment.');return;}
     if (cartDetails.some(detail => detail.mealOptionError)) { setCheckoutError('Review your Healthy Lunch options before checkout.'); return; }
     if (weeklyCartPlan && cart[0]?.selectedMealOptions?.length && cart[0].healthyLunchWeekMonday !== (fulfilmentMethod === 'delivery' ? deliveryDate : pickupDate)) { setCheckoutError('The service week changed. Remove the plan and select its meal options again.'); return; }
@@ -1335,7 +1360,8 @@ export default function PublicStorePage({ slug, productSlug, setId, promotionId,
     return <div className="h-[520px] animate-pulse rounded-3xl bg-surface-container-low" aria-label="Loading Store" />;
   }
 
-  const { store, products, sets } = data;
+  const { store, products, sets: normalSets } = data;
+  const sets = lunchGroupId ? [] : normalSets;
   const region = getRegionConfiguration(store.country);
   const storeWhatsApp = store.storeContact.whatsapp;
   const bulkOrderWhatsAppUrl = getBusinessWhatsAppUrl(storeWhatsApp);
@@ -1344,14 +1370,14 @@ export default function PublicStorePage({ slug, productSlug, setId, promotionId,
     : null;
   const groupLoginReturnTo = groupOrder
     ? `/login?returnTo=${encodeURIComponent(`/group/${encodeURIComponent(groupOrder.shareCode)}`)}`
-    : '/login';
+    : lunchGroupId ? `/login?returnTo=${encodeURIComponent(window.location.pathname+window.location.search)}` : '/login';
   const productPriceLabel = (product: StoreProduct) => `${formatRegionCurrency(product.price, store.currency)}${hasDatedMenu(product) ? ' · 5-Day Plan' : ''}`;
   const renderWeeklyMeals = (product: StoreProduct, monday = '') => {
     if (!isWeeklyMealPlan(product)) return null;
-    const weeks = [...new Set([...(store.pickupEnabled ? availablePlanMondays(product, 'pickup', pickupClock, true) : []), ...(store.delivery?.enabled ? availablePlanMondays(product, 'delivery', pickupClock, true) : [])])].sort();
-    const dayDates = availableHealthyDays(product, pickupClock, true);
+    const weeks = [...new Set([...(store.pickupEnabled ? availablePlanMondays(product, 'pickup', pickupClock, true) : []), ...(store.delivery?.enabled ? availablePlanMondays(product, 'delivery', pickupClock, true) : [])])].sort().filter(date=>!lunchGroup || lunchGroup.duration==='week' && lunchGroup.dates[0]===date);
+    const dayDates = availableHealthyDays(product, pickupClock, true).filter(date=>!lunchGroup || lunchGroup.dates.includes(date));
     const share = productSlug ? readWeeklyShare(product, window.location.search) : null;
-    const choice = healthyChoices[product.id] || weeklyShareChoice(product, share, weeks, dayDates) || { mode: 'week' as const, date: '' };
+    const choice = healthyChoices[product.id] || weeklyShareChoice(product, share, weeks, dayDates) || { mode: lunchGroup?.duration==='day' ? 'day' as const : 'week' as const, date: lunchGroup?.dates[0] || '' };
     const previewOnly = Boolean(share && !healthyChoices[product.id] && !choice.date);
     const displayChoice = previewOnly ? { ...choice, date: weeklySharePreviewDate(product, share) } : choice;
     // Closed menus remain viewable; the existing availability checks still govern adding.
@@ -1796,7 +1822,7 @@ export default function PublicStorePage({ slug, productSlug, setId, promotionId,
                 ))}
               </div>
               <div className="mt-4 border-t border-surface-container-high pt-4">
-                <div className="mb-3 min-w-0 space-y-1.5 font-sans text-xs">
+                {!lunchGroupId && <div className="mb-3 min-w-0 space-y-1.5 font-sans text-xs">
                   <label htmlFor="checkout-promo-code" className="block font-bold text-on-surface-variant">Have a promo code?</label>
                   <div className="flex min-w-0 items-center gap-2">
                     <input id="checkout-promo-code" aria-label="Member promotion code" aria-describedby="checkout-promo-help" value={promotionCodeInput} maxLength={32} onChange={event=>{setPromotionCodeInput(event.target.value.toUpperCase());setPromotionCodePreview(null);setPromotionCodeMessage('');checkoutAttemptIdRef.current=crypto.randomUUID();}} className="min-h-10 min-w-0 flex-1 rounded-lg border border-surface-container-high bg-surface px-3 py-2 text-sm" placeholder="Enter code" autoComplete="off" />
@@ -1813,7 +1839,7 @@ export default function PublicStorePage({ slug, productSlug, setId, promotionId,
                   {promotionCodeMessage&&<p role="alert" className="break-words leading-snug text-error">{promotionCodeMessage}</p>}
                   {promotionCodeInput&&!appliedPromotionCode&&!promotionCodeMessage&&<p className="leading-snug text-on-surface-variant">Apply the code again after changing your cart or fulfilment date.</p>}
                   {appliedPromotionCode&&<PromotionCodeSummary snapshot={appliedPromotionCode}/>}
-                </div>
+                </div>}
                 <dl className="space-y-2 font-sans text-sm font-bold text-on-surface-variant">
                 {cartDetails.filter(item => item.weeklyPriceSnapshot).map(item => <div key={item.line.productId} className="text-sm"><p>Original Price: {formatRegionCurrency(item.weeklyPriceSnapshot!.originalPrice * item.line.quantity, store.currency)}</p><p>Discount: {formatRegionCurrency(item.weeklyPriceSnapshot!.discountAmount * item.line.quantity, store.currency)}</p><p>Final Weekly Price: {formatRegionCurrency(item.weeklyPriceSnapshot!.finalWeeklyPrice * item.line.quantity, store.currency)} (meal options added separately)</p></div>)}
                 <div className="flex justify-between gap-3"><dt>Items subtotal</dt><dd className="text-primary">{formatRegionCurrency(cartTotal, store.currency)}</dd></div>
@@ -1823,7 +1849,7 @@ export default function PublicStorePage({ slug, productSlug, setId, promotionId,
                 <div className="flex justify-between gap-3 border-t border-surface-container-high pt-2 text-base font-extrabold text-primary"><dt>Total</dt><dd>{fulfilmentMethod === 'delivery' && !deliveryQuoteReady ? 'Pending delivery fee' : formatRegionCurrency(checkoutTotal, store.currency)}</dd></div>
                 </dl>
 
-                {fulfilmentMethod === 'pickup' && !multiScheduleEnabled && selectedPickupLocation && <dl aria-label="Pickup Details" className="mt-4 space-y-1 rounded-xl bg-surface-container-low p-3 font-sans text-sm font-bold text-primary">
+                {!lunchGroupId && fulfilmentMethod === 'pickup' && !multiScheduleEnabled && selectedPickupLocation && <dl aria-label="Pickup Details" className="mt-4 space-y-1 rounded-xl bg-surface-container-low p-3 font-sans text-sm font-bold text-primary">
                   <dt className="text-xs font-extrabold uppercase tracking-[0.16em] text-secondary">Pickup Details</dt>
                   <div><dt className="inline text-on-surface-variant">Location: </dt><dd className="inline">{selectedPickupLocation.name}</dd></div>
                   <div><dt className="inline text-on-surface-variant">Date: </dt><dd className="inline">{formatPickupDateLabel(pickupDate, store.country)}</dd></div>
@@ -1834,8 +1860,9 @@ export default function PublicStorePage({ slug, productSlug, setId, promotionId,
 
               <form id="store-checkout-form" onSubmit={startPayment} className="mt-5 flex flex-col gap-5 pb-4">
                 <fieldset disabled={isPlacingOrder} className="contents">
+                {lunchGroup && <div className="order-first space-y-3"><LunchCartSummary group={lunchGroup} subtotal={cartTotal} dates={weeklyCartPlan ? lunchGroup.dates : healthyDayCart ? [...new Set(cart.flatMap(line=>line.healthyLunchDate ? [line.healthyLunchDate] : []))] : [pickupDate || lunchGroup.dates[0]]}/>{lunchGroup.duration==='week'&&!weeklyCartPlan&&!healthyDayCart&&<label className="block text-sm font-bold">Lunch service date<select aria-label="Lunch service date" className="mt-1 w-full rounded-xl border p-3" value={pickupDate} onChange={e=>setPickupDate(e.target.value)}>{lunchGroup.dates.map(d=><option key={d} value={d}>{d}</option>)}</select></label>}{lunchGroup.mode==='nearby' && <><LunchAddress onChange={setLunchAddress}/>{lunchGroup.duration==='week' && <details><summary>Different delivery address by day</summary>{lunchGroup.dates.map(date=><div key={date} className="mt-3"><LunchAddress label={date} onChange={address=>setLunchAddresses(old=>({...old,[date]:address}))}/></div>)}</details>}</>}<button type="button" className="text-sm underline" onClick={()=>{setLunchGroupId('');setLunchGroup(undefined);const url=new URL(window.location.href);url.searchParams.delete('lunchGroup');window.history.replaceState(null,'',url);}}>Leave group ordering</button></div>}
                 {import.meta.env.VITE_FIREBASE_PROJECT_ID === 'misechef-beta-fa4bf' && !groupOrder && <GroupDeliveryStoreLink slug={slug} />}
-                {paymentMethods.length === 1 ? (
+                {!lunchGroupId && (paymentMethods.length === 1 ? (
                   <section aria-label="Payment method" className="order-4 flex items-center justify-between rounded-xl border border-surface-container-high px-3 py-3">
                     <span className="font-sans text-xs font-extrabold uppercase tracking-[0.16em] text-secondary">Payment</span>
                     <span className="inline-flex items-center gap-2 font-sans text-sm font-extrabold text-primary">{getStorePaymentMethodLabel(paymentMethods[0].id)} <CheckCircle2 className="h-4 w-4 text-emerald-700" aria-hidden="true" /></span>
@@ -1854,7 +1881,7 @@ export default function PublicStorePage({ slug, productSlug, setId, promotionId,
                       );
                     })}
                   </div>
-                </fieldset>}
+                </fieldset>)}
 
                 <section aria-labelledby="customer-details-heading" className="order-3">
                   <h3 id="customer-details-heading" className="font-sans text-xs font-extrabold uppercase tracking-[0.16em] text-secondary">Customer</h3>
@@ -1880,7 +1907,7 @@ export default function PublicStorePage({ slug, productSlug, setId, promotionId,
                   </div>
                 </section>
 
-                <section aria-labelledby="fulfilment-heading" className="order-1">
+                {!lunchGroupId && <section aria-labelledby="fulfilment-heading" className="order-1">
                   <h3 id="fulfilment-heading" className="font-sans text-xs font-extrabold uppercase tracking-[0.16em] text-secondary">Pickup or delivery</h3>
                 {store.orderCutoffTime && !weeklyCartPlan && !(healthyDayCart && cartDateAllowed) && <p className="mt-2 text-xs text-on-surface-variant">Orders placed after {formatPickupTimeLabel(store.orderCutoffTime)} will start from the next available day for pickup or delivery.</p>}
                   {(healthyDayCart || weeklyCartPlan) && cartDateAllowed && <HealthyLunchCheckoutDates dates={dayGroups.map(group => group.date)} method={fulfilmentMethod} />}
@@ -1889,7 +1916,7 @@ export default function PublicStorePage({ slug, productSlug, setId, promotionId,
                     <button type="button" onClick={() => { setFulfilmentMethod('pickup'); setDeliveryQuote(null); setDeliveryPriceConfirmation(null); }} className={`rounded-xl px-4 py-2.5 text-sm font-bold ${fulfilmentMethod === 'pickup' ? 'bg-primary text-on-primary' : 'bg-surface-container text-primary'}`}>Pickup</button>
                     {store.delivery?.enabled && store.delivery.fulfilment.preOrder.enabled && !groupOrder && <button type="button" disabled={afterOrderCutoff && !store.delivery.fulfilment.preOrder.enabled} onClick={() => { setFulfilmentMethod('delivery'); setDeliveryMode('preorder'); setDeliveryPriceConfirmation(null); }} className={`rounded-xl px-4 py-2.5 text-sm font-bold ${fulfilmentMethod === 'delivery' ? 'bg-primary text-on-primary' : 'bg-surface-container text-primary'}`}>Delivery</button>}
                   </div>
-                </section>
+                </section>}
 
                 {fulfilmentMethod === 'delivery' && <section aria-labelledby="delivery-details-heading" className="order-2">
                   <h3 id="delivery-details-heading" className="font-sans text-xs font-extrabold uppercase tracking-[0.16em] text-secondary">Delivery Details</h3>
@@ -1933,7 +1960,7 @@ export default function PublicStorePage({ slug, productSlug, setId, promotionId,
                   </div>
                 </section>}
 
-                {fulfilmentMethod === 'pickup' && <section aria-labelledby="pickup-details-heading" className="order-2">
+                {!lunchGroupId && fulfilmentMethod === 'pickup' && <section aria-labelledby="pickup-details-heading" className="order-2">
                   <h3 id="pickup-details-heading" className="font-sans text-xs font-extrabold uppercase tracking-[0.16em] text-secondary">Pickup Details</h3>
                   <div className="mt-2 space-y-2">
                     {(!multiScheduleEnabled || weeklyCartPlan) && <label className="block">
@@ -1971,7 +1998,7 @@ export default function PublicStorePage({ slug, productSlug, setId, promotionId,
                   </div>
                 </section>}
 
-                {multiScheduleEnabled && <section aria-label={weeklyCartPlan ? 'Weekly schedule' : 'Selected days'} className="order-0 space-y-3">
+                {!lunchGroupId && <>{multiScheduleEnabled && <section aria-label={weeklyCartPlan ? 'Weekly schedule' : 'Selected days'} className="order-0 space-y-3">
                   <h3 className="font-bold text-primary">{weeklyCartPlan ? 'Weekly schedule' : 'Selected days'}</h3>
                   {fulfilmentMethod === 'delivery' ? <>
                     <DeliveryTimeSelect label="General delivery time — applies to all dates" hours={store.delivery.fulfilment.preOrder.deliveryHours} value={deliveryTime} onChange={setDeliveryTime} />
@@ -2005,7 +2032,7 @@ export default function PublicStorePage({ slug, productSlug, setId, promotionId,
                       {sharedPickupTimes.map(time => <option key={time} value={time}>{formatPickupTimeLabel(time, store.country)}</option>)}
                     </select>
                   </label>}
-                </section>}
+                </section>}</>}
 
 
                 {fulfilmentMethod === 'delivery' && <section aria-label="Final delivery times" className="order-1 space-y-3 rounded-xl border border-surface-container-high p-3">
@@ -2019,7 +2046,7 @@ export default function PublicStorePage({ slug, productSlug, setId, promotionId,
                   {deliveryOverrides && <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={deliverySelection.overridesConfirmed} onChange={event => updateDeliverySelection({type:'confirm',confirmed:event.target.checked})} />I confirm the per-date time overrides shown above.</label>}
                 </section>}
 
-                <section aria-labelledby="payment-instructions-heading" className="order-5 rounded-xl bg-surface-container-low p-3">
+                {!lunchGroupId && <section aria-labelledby="payment-instructions-heading" className="order-5 rounded-xl bg-surface-container-low p-3">
                   <h3 id="payment-instructions-heading" className="font-sans text-xs font-extrabold uppercase tracking-[0.16em] text-secondary">Payment Instructions</h3>
                   {paymentMethodId === 'stripe' || paymentMethodId === 'curlec' ? (
                     <p className="mt-2 font-sans text-sm font-bold leading-relaxed text-on-surface-variant">Your order details are saved first, then secure payment continues on the next step.</p>
@@ -2034,7 +2061,7 @@ export default function PublicStorePage({ slug, productSlug, setId, promotionId,
                       </p>
                     </>
                   )}
-                </section>
+                </section>}
 
                 {groupOrder && !currentUser && !isAccountSuggestionDismissed && (
                   <section aria-labelledby="group-account-suggestion-heading" className="order-6 rounded-2xl border border-secondary/25 bg-secondary/10 p-4">
@@ -2052,9 +2079,9 @@ export default function PublicStorePage({ slug, productSlug, setId, promotionId,
                 </fieldset>
               </form>
               <div className="mt-4 rounded-2xl border-t border-surface-container-high bg-white p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-                <button form="store-checkout-form" type="submit" disabled={isPlacingOrder || !deliveryQuoteReady || !cartDateAllowed} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-3.5 font-sans text-sm font-extrabold text-on-primary shadow-lg shadow-primary/20 disabled:opacity-50">
+                {lunchGroupId ? <button form="store-checkout-form" type="submit" disabled={isPlacingOrder || !lunchGroup} className="min-h-12 w-full rounded-full bg-primary px-5 py-3 font-bold text-on-primary disabled:opacity-50">{isPlacingOrder ? 'Submitting reservation…' : 'Confirm Group Order · No payment now'}</button> : <button form="store-checkout-form" type="submit" disabled={isPlacingOrder || !deliveryQuoteReady || !cartDateAllowed} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-3.5 font-sans text-sm font-extrabold text-on-primary shadow-lg shadow-primary/20 disabled:opacity-50">
                   {isPlacingOrder ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Processing payment…</> : fulfilmentMethod === 'delivery' && isRefreshingDeliveryQuote ? 'Checking delivery fee…' : fulfilmentMethod === 'delivery' && !deliveryQuoteReady ? isCalculatingDelivery ? 'Calculating delivery fee…' : checkoutError ? 'Delivery fee unavailable' : 'Delivery fee pending' : fulfilmentMethod === 'delivery' && deliveryPriceConfirmation ? `Confirm updated total · ${formatRegionCurrency(checkoutTotal, store.currency)}` : `${getPaymentActionLabel(paymentMethodId)} · ${formatRegionCurrency(checkoutTotal, store.currency)}`}
-                </button>
+                </button>}
               </div>
             </>
           ) : !placedOrder && canOrderPickup ? (

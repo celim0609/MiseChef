@@ -1,3 +1,5 @@
+import { LunchGroupPanel } from './LunchGroupDelivery';
+import { lunchEnabled } from './services/lunchGroupService';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { groupDeliveryReviewService as api, type GroupReviewDetail, type GroupReviewSummary } from './services/groupDeliveryReviewService';
 import GroupDeliveryReviewDetails from './GroupDeliveryReviewDetails';
@@ -5,6 +7,7 @@ import SmartDeliveryPlanner from './SmartDeliveryPlanner';
 import './smartDeliveryPlanner.css';
 const message=(e:unknown)=>e instanceof Error?e.message:'Please retry. / 请重试。';
 export default function GroupDeliveryReviewPanel({storeId,workspaceId}:{storeId:string;workspaceId:string}) {
+  if(lunchEnabled) return <LunchGroupPanel storeId={storeId}/>;
   return <SmartDeliveryPlanner storeId={storeId} workspaceId={workspaceId}/>;
 }
 // Retained for existing pilot records; Phase 1 planner does not activate this flow.

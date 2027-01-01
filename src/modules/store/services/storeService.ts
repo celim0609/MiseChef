@@ -554,6 +554,9 @@ export const storeService = {
   },
 
   async getPublicStore(slug: string, requestedSetId?: string): Promise<PublicStoreData | null> {
+    if (import.meta.env.DEV && import.meta.env.VITE_LUNCH_GROUP_LOCAL === 'true') {
+      const response=await fetch('/__lunch/store'); if(!response.ok) throw new Error('Local fixture unavailable.'); return response.json();
+    }
     if (import.meta.env.DEV && import.meta.env.VITE_STORE_QA_FIXTURE === 'true') {
       const { createPublicStoreQaFixture } = await import('../testing/publicStoreQaFixture');
       return createPublicStoreQaFixture(slug);

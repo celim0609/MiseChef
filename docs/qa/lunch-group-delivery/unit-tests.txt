@@ -1,0 +1,16 @@
+✔ minor allocations are exact, deterministic and reject unsafe money (0.788125ms)
+✔ destination identity normalizes unit labels but never merges separate units (0.214417ms)
+✔ compact configuration validates date, deadlines, radius, units and same-address thresholds (0.402458ms)
+✔ existing lunch options change subtotal and never increase main portions (8.571917ms)
+✔ five-day package uses existing discounted price and contributes separately to five dates (1.167625ms)
+✔ nearby divides by distinct destination, then participants at that destination (0.515833ms)
+✔ same address splits by separate orders; fixed customer cost is independent of provider (0.108458ms)
+✔ each weekly date has independent free-delivery progress and paid totals (0.068042ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 366.87075

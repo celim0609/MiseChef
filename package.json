@@ -39,7 +39,10 @@
     "test:store-sets:rules": "firebase emulators:exec --config firebase.rules-test.json --only firestore,storage --project demo-misechef-store-sets-rules \"node --test tests/storeSetsAccessControl.test.mjs\"",
     "test:recipes:rules": "firebase emulators:exec --config firebase.rules-test.json --only firestore --project demo-misechef-recipe-rules \"node --test tests/recipeWorkspaceAccessControl.test.mjs\"",
     "test:group-delivery": "node --test functions/groupDelivery.test.js && tsx --test src/modules/store/groupDeliveryPhase1.test.tsx",
-    "test:group-delivery:integration": "firebase emulators:exec --config firebase.rules-test.json --only firestore --project demo-misechef-group-delivery \"node --test tests/groupDeliveryIntegration.test.mjs\""
+    "test:group-delivery:integration": "firebase emulators:exec --config firebase.rules-test.json --only firestore --project demo-misechef-group-delivery \"node --test tests/groupDeliveryIntegration.test.mjs\"",
+    "preview:lunch": "node scripts/lunch-group-preview/server.mjs",
+    "test:lunch": "node --test functions/lunchGroupDelivery.test.js",
+    "test:lunch:integration": "node --test tests/lunchGroupDelivery.integration.test.mjs"
   },
   "dependencies": {
     "@stripe/react-stripe-js": "^6.8.0",

@@ -1,3 +1,5 @@
+import { LunchGroupPage } from './LunchGroupDelivery';
+import { lunchEnabled } from './services/lunchGroupService';
 import StorePaymentCheckout from './StorePaymentCheckout';
 import { storePaymentService } from './services/paymentService';
 import type { StorePaymentSession } from './types';
@@ -16,7 +18,7 @@ export function GroupDeliveryStoreLink({ slug }: { slug: string }) {
   if (!available) return null;
   return <a href={`/store/${encodeURIComponent(slug)}/group-delivery`} className="block rounded-2xl border border-primary/20 bg-primary/5 p-5 font-bold text-primary">Group lunch delivery / 午餐团购配送 →<span className="mt-2 block text-sm">10 lunch portions · Free delivery after approval / 满10份午餐，获批后免费配送</span></a>;
 }
-export default function PublicGroupDeliveryPage({ slug, currentUser }: { slug: string; currentUser: User | null }) {
+function LegacyPublicGroupDeliveryPage({ slug, currentUser }: { slug: string; currentUser: User | null }) {
   const [areaId, setAreaId] = useState(() => new URLSearchParams(window.location.search).get('area') || '');
   const [date, setDate] = useState(() => new URLSearchParams(window.location.search).get('date') || '');
   const [paymentMethod, setPaymentMethod] = useState('stripe');
@@ -204,4 +206,9 @@ export default function PublicGroupDeliveryPage({ slug, currentUser }: { slug: s
       </form>}</>}
     </>}
   </div>;
+}
+
+export default function PublicGroupDeliveryPage(props: { slug: string; currentUser: User | null }) {
+ const id = new URLSearchParams(window.location.search).get('group');
+ return lunchEnabled && id ? <LunchGroupPage groupId={id}/> : <LegacyPublicGroupDeliveryPage {...props}/>;
 }

@@ -1,3 +1,4 @@
+import { lunchEnabled } from '../store/services/lunchGroupService';
 import PublicGroupDeliveryPage from '../store/PublicGroupDeliveryPage';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ChefHat, Moon, Search, Sun } from 'lucide-react';
@@ -238,6 +239,7 @@ export default function PublicLayout({ pathname, currentUser, onSignOut }: { pat
       return <PublicStoreHomePage stores={publicDiscoverStores} status={storeStatus} />;
     }
 
+    if (route.page === 'group-delivery' && import.meta.env.DEV && lunchEnabled) return <PublicGroupDeliveryPage slug={route.slug} currentUser={currentUser}/>;
     if (route.page === 'group-delivery') return import.meta.env.VITE_FIREBASE_PROJECT_ID === 'misechef-beta-fa4bf'
       ? <PublicGroupDeliveryPage slug={route.slug} currentUser={currentUser} />
       : <PublicStorePage slug={route.slug} currentUser={currentUser} />;

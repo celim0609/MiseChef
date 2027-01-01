@@ -1,5 +1,6 @@
 export * from './index.js';
 export * from './smartDeliveryEndpoint.js';
+export * from './lunchGroupEndpoint.js';
 
 import { readFileSync } from 'node:fs';
 import { getFirestore } from 'firebase-admin/firestore';
