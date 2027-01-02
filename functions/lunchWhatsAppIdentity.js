@@ -10,7 +10,7 @@ export async function requireWaCustomer(db, user) {
     db.collection('stores').where('createdBy', '==', user.uid).limit(1).get(),
   ]);
   const p = profile.data() || {};
-  if (user.disabled || Object.keys(user.customClaims || {}).length
+  if (user.disabled || user.multiFactor?.enrolledFactors?.length || Object.keys(user.customClaims || {}).length
     || user.email?.toLowerCase() === 'celim0609@gmail.com'
     || !members.empty || !workspaces.empty || !companies.empty || !stores.empty
     || p.companyId || p.companyRole || p.isSuperAdmin || p.isAdmin

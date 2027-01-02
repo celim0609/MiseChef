@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WA_POLICY, waPhone, waKey, waMatches, waLimit, requireWaIsolation } from './lunchWhatsAppOtpPolicy.js';
-import { createMetaTestOtpProvider } from './lunchWhatsAppProvider.js';
+import { createMetaTestOtpProvider, META_OTP_TEST_ASSET } from './lunchWhatsAppProvider.js';
 const secret = 'synthetic-test-secret-'.repeat(4);
 test('OTP policy binds phone, browser and purpose, and uses a server key', () => {
   assert.equal(waPhone('+601100000002'), '+601100000002');
@@ -22,11 +22,13 @@ test('OTP isolation rejects Production and Shared Beta before any provider use',
   for (const project of ['misechef-fa4bf', 'misechef-beta-fa4bf']) assert.throws(() => requireWaIsolation({ projectId: project }, project), /isolated/);
 });
 const proof = () => ({ mode: 'meta-test-only', verifiedTestNumber: true, verifiedAt: new Date().toISOString(),
-  phoneNumberId: '111', messagingAccountId: '222', pricing: { verifiedFreeTest: true, maximumPaidAmount: 0 },
-  template: { name: 'test_auth', language: 'en_US', category: 'AUTHENTICATION', status: 'APPROVED' }, recipients: ['+601100000002'] });
+  ...META_OTP_TEST_ASSET, pricing: { verifiedFreeTest: true, maximumPaidAmount: 0 },
+  template: { name: META_OTP_TEST_ASSET.templateName, language: 'en', category: 'AUTHENTICATION', status: 'APPROVED' }, recipients: ['+601100000002'] });
 test('Meta provider fails closed on missing proof, paid pricing, wrong recipient, stale metadata or utility template', async () => {
   for (const alter of [() => null, p => ({ ...p, verifiedTestNumber: false }), p => ({ ...p, verifiedAt: '2020-01-01T00:00:00Z' }),
     p => ({ ...p, pricing: { verifiedFreeTest: true, maximumPaidAmount: 1 } }), p => ({ ...p, recipients: [] }),
+    p => ({ ...p, phoneNumberId: '111' }), p => ({ ...p, messagingAccountId: '222' }),
+    p => ({ ...p, template: { ...p.template, name: 'another_auth' } }),
     p => ({ ...p, template: { ...p.template, category: 'UTILITY' } })]) {
     let touched = false;
     const p = createMetaTestOtpProvider({ proof: alter(proof()), readAccessToken: () => { touched = true; }, fetcher: () => { touched = true; } });
@@ -44,10 +46,10 @@ test('Meta transport pins the test sender/template and only emits authentication
   } });
   await p.send({ phone: '+601100000002', code: '123456' });
   assert.equal(calls.length, 2);
-  assert.ok(calls[0].url.startsWith('https://graph.facebook.com/v27.0/222/message_templates?'));
-  assert.equal(calls[1].url, 'https://graph.facebook.com/v27.0/111/messages');
+  assert.ok(calls[0].url.startsWith(`https://graph.facebook.com/v27.0/${META_OTP_TEST_ASSET.messagingAccountId}/message_templates?`));
+  assert.equal(calls[1].url, `https://graph.facebook.com/v27.0/${META_OTP_TEST_ASSET.phoneNumberId}/messages`);
   assert.equal(calls[1].options.redirect, 'error');
-  assert.equal(JSON.parse(calls[1].options.body).template.name, 'test_auth');
+  assert.equal(JSON.parse(calls[1].options.body).template.name, META_OTP_TEST_ASSET.templateName);
   await assert.rejects(() => p.send({ phone: '+601100000003', code: '123456' }));
   assert.equal(calls.length, 2);
 });
@@ -56,4 +58,12 @@ test('Meta errors do not expose token, provider body or phone to the caller', as
   const p = createMetaTestOtpProvider({ proof: proof(), readAccessToken: async () => token,
     fetcher: async () => { throw Error(token); } });
   await assert.rejects(() => p.authorize('+601100000002'), e => !JSON.stringify(e).includes(token) && !e.message.includes(token));
+  const credentialError = createMetaTestOtpProvider({ proof: proof(), readAccessToken: async () => { throw Error(token); } });
+  await assert.rejects(() => credentialError.authorize('+601100000002'), e => !e.message.includes(token));
+});
+test('changing caller-owned proof after construction cannot replace approved test assets or add a recipient', async () => {
+  const config=proof();let touched=false;
+  const provider=createMetaTestOtpProvider({proof:config,readAccessToken:async()=>{touched=true;}});
+  config.recipients.push('+601100000003');config.phoneNumberId='111';
+  await assert.rejects(()=>provider.authorize('+601100000003'),/require verification/);assert.equal(touched,false);
 });

@@ -1,6 +1,9 @@
 import { waFail, waPhone } from './lunchWhatsAppOtpPolicy.js';
 
-export function createMetaTestOtpProvider({ proof, readAccessToken, fetcher = fetch, clock = () => Date.now() }) {
+// IDs were verified in the approved Meta test environment. Configuration cannot select a live sender.
+export const META_OTP_TEST_ASSET = Object.freeze({ phoneNumberId: '1571409862719585', messagingAccountId: '1729510025188977', templateName: 'misechef_test_phone_otp' });
+export function createMetaTestOtpProvider({ proof: inputProof, readAccessToken, fetcher = fetch, clock = () => Date.now() }) {
+  const proof = inputProof && structuredClone(inputProof);
   let checkedAt = null;
   const check = phone => {
     waPhone(phone);
@@ -8,9 +11,9 @@ export function createMetaTestOtpProvider({ proof, readAccessToken, fetcher = fe
       || proof.pricing?.verifiedFreeTest !== true || proof.pricing.maximumPaidAmount !== 0
       || !Number.isFinite(Date.parse(proof.verifiedAt)) || clock() - Date.parse(proof.verifiedAt) > 86400_000
       || Date.parse(proof.verifiedAt) > clock() + 60_000
-      || !/^\d+$/.test(proof.phoneNumberId || '') || !/^\d+$/.test(proof.messagingAccountId || '')
+      || proof.phoneNumberId !== META_OTP_TEST_ASSET.phoneNumberId || proof.messagingAccountId !== META_OTP_TEST_ASSET.messagingAccountId
       || proof.template?.category !== 'AUTHENTICATION' || proof.template?.status !== 'APPROVED'
-      || !/^[a-z0-9_]+$/.test(proof.template.name || '') || !/^[a-z]{2}(?:_[A-Z]{2})?$/.test(proof.template.language || '')
+      || proof.template.name !== META_OTP_TEST_ASSET.templateName || !/^[a-z]{2}(?:_[A-Z]{2})?$/.test(proof.template.language || '')
       || !Array.isArray(proof.recipients) || !proof.recipients.includes(phone))
       waFail('failed-precondition', 'Meta test sender, authentication template and free-test pricing require verification.');
   };
@@ -19,7 +22,9 @@ export function createMetaTestOtpProvider({ proof, readAccessToken, fetcher = fe
     const allowed = method === 'GET' && path.startsWith(`${proof.messagingAccountId}/message_templates?`)
       || method === 'POST' && path === `${proof.phoneNumberId}/messages`;
     if (!allowed) waFail('permission-denied', 'Meta operation is outside the isolated test scope.');
-    const token = await readAccessToken();
+    let token;
+    try { token = await readAccessToken(); }
+    catch { waFail('failed-precondition', 'Meta test credential is unavailable.'); }
     if (typeof token !== 'string' || token.length < 40)
       waFail('failed-precondition', 'Meta test credential is unavailable.');
     let response;

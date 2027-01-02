@@ -113,6 +113,13 @@ test('WhatsApp-only login cannot mint a merchant or staff identity',async()=>{
  const c=await t.start();await assert.rejects(()=>t.verify(c),/existing sign-in/);
  assert.equal((await t.db.collection('lunchWaSessions').get()).size,0);
 });
+test('WhatsApp-only login cannot bypass an enrolled Firebase second factor',async()=>{
+ const t=await setup();await t.auth.createUser({uid:'mfa-customer',phoneNumber:phone});
+ await t.auth.updateUser('mfa-customer',{multiFactor:{enrolledFactors:[{uid:'synthetic-mfa-factor',factorId:'phone',phoneNumber:'+601100000009',displayName:'Synthetic second factor'}]}});
+ assert.equal((await t.auth.getUser('mfa-customer')).multiFactor.enrolledFactors.length,1);
+ const c=await t.start();await assert.rejects(()=>t.verify(c),/existing sign-in/);
+ assert.equal((await t.db.collection('lunchWaSessions').get()).size,0);
+});
 test('OTP private records remain inaccessible through direct client Firestore Rules',async()=>{
  const id=`demo-misechef-wa-rules-${randomUUID().slice(0,8)}`,[host,port]=process.env.FIRESTORE_EMULATOR_HOST.split(':');
  const env=await initializeTestEnvironment({projectId:id,firestore:{host,port:Number(port),rules:readFileSync('firestore.rules','utf8')}});

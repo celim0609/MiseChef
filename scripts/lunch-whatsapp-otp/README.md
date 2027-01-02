@@ -5,7 +5,7 @@ This is a separate loopback-only test harness, not a replacement for the approve
 Start a dedicated demo emulator (no cloud credentials required):
 
 ```sh
-firebase emulators:start --only auth,firestore --project demo-misechef-lunch-whatsapp-otp --config scripts/lunch-whatsapp-otp/emulators.json
+firebase emulators:start --only auth,firestore --project demo-misechef-lunch-whatsapp-otp --config firebase.whatsapp-otp-test.json
 ```
 
 In another shell:
