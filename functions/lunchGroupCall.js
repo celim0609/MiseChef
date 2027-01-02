@@ -1,6 +1,7 @@
 import { HttpsError } from "firebase-functions/v2/https";
 import * as lunch from "./lunchGroupDelivery.js";
 import { consumeGroupDeliveryRate } from "./groupDeliveryPlaces.js";
+import { resolveLunchWhatsAppPhone } from "./lunchWhatsAppIdentity.js";
 // Candidate activation remains emulator-only until the protected release review.
 export const requireLunchCandidateEnvironment = (project) => {
   if (
@@ -19,6 +20,7 @@ export const lunchGroupOperation = async ({
   places,
   bucket,
   projectId,
+  customerAuth,
 }) => {
   requireLunchCandidateEnvironment(projectId);
   const uid = request.auth?.uid;
@@ -30,7 +32,9 @@ export const lunchGroupOperation = async ({
     ...input,
     db,
     uid,
-    verifiedPhone: request.auth?.token?.phone_number,
+    verifiedPhone: action === "reserve"
+      ? await resolveLunchWhatsAppPhone({ db, auth: customerAuth, requestAuth: request.auth })
+      : request.auth?.token?.phone_number,
     resolvePlace: (id) => places.resolve(id),
     provider,
     bucket,

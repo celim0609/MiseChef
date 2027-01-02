@@ -1,5 +1,7 @@
 # Lunch Group Delivery — WhatsApp OTP proposal
 
+**Implementation update:** the user subsequently approved isolated implementation and rejected mandatory 30-day re-verification for normal valid sessions. The freshness proposal below is historical and superseded. See the [isolated implementation and security report](../lunch-whatsapp-implementation/README.md) for implemented limits, verified results and remaining access gates. Meta Manager access was subsequently available and an isolated Authentication/Copy Code template was submitted; it is In review. Paid messaging, live-number connection and deployment remain unapproved.
+
 **Decision requested:** approve the isolated implementation described below after account eligibility is checked. No runtime authentication code, template submission, credential generation, message sending, billing activation or deployment was performed during this proposal stage. The accepted application remains `d2bcb2134c9ee77c8c75ea1e14b71ee36b4d5de7`.
 
 ## Recommendation and verified status

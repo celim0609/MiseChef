@@ -1,0 +1,58 @@
+✔ join is pending only, idempotent, private and creates no order or provider booking (252.989375ms)
+✔ concurrent joins serialize capacity at the shared group document (2667.39875ms)
+✔ nearby validates server-resolved radius and quotes distinct actual stops (127.009083ms)
+✔ stale quotes and changed routes block closure; subsidy cap requires explicit review (109.030292ms)
+✔ closure snapshots immutable totals and requires manual funds confirmation (3567.267167ms)
+✔ reused evidence and transfer reference cannot create duplicate paid orders (91.326125ms)
+✔ expiry protects submitted receipts, records no-shows and releases replacement capacity (195.525292ms)
+✔ restriction is manager-authorized, audited and keyed to verified phone across UIDs (106.07675ms)
+✔ only fully reconciled paid routes release to fulfilment; accepted charges stay unchanged (134.918917ms)
+✔ call boundary rejects Production, Shared Beta, identity and scheduler spoofing (20.823792ms)
+✔ weekly reservation closes once, pays once, and reconciles five independent dates (113.110375ms)
+✔ provider stop limits create genuine bounded multi-stop trips instead of per-address estimates (330.5205ms)
+✔ route changes during provider calls invalidate quotation persistence (72.921542ms)
+✔ late evidence and pre-cutoff scheduled closure are rejected; disputed receipts need audited review (135.263833ms)
+✔ final reconciliation rejects zero paid participation and unapproved provider shortfalls (207.469666ms)
+✔ scheduled cutoff closes once with server snapshots; customer cancellation before cutoff has no no-show (203.122084ms)
+[2027-01-02T02:05:57.688Z]  @firebase/firestore: Firestore (12.15.0): GrpcConnection RPC 'Write' stream 0x42d0e522 error. Code: 7 Message: 7 PERMISSION_DENIED:
+false for 'create' @ L1840, false for 'create' @ L2084, false for 'update' @ L1840, false for 'update' @ L2084
+[2027-01-02T02:05:57.696Z]  @firebase/firestore: Firestore (12.15.0): GrpcConnection RPC 'Write' stream 0x42d0e523 error. Code: 7 Message: 7 PERMISSION_DENIED:
+false for 'create' @ L1842, false for 'create' @ L2084, false for 'update' @ L1842, false for 'update' @ L2084
+[2027-01-02T02:05:57.703Z]  @firebase/firestore: Firestore (12.15.0): GrpcConnection RPC 'Write' stream 0x42d0e524 error. Code: 7 Message: 7 PERMISSION_DENIED:
+false for 'create' @ L2084, false for 'update' @ L2084
+[2027-01-02T02:05:57.710Z]  @firebase/firestore: Firestore (12.15.0): GrpcConnection RPC 'Write' stream 0x42d0e525 error. Code: 7 Message: 7 PERMISSION_DENIED:
+false for 'create' @ L2084, false for 'update' @ L2084
+[2027-01-02T02:05:57.715Z]  @firebase/firestore: Firestore (12.15.0): GrpcConnection RPC 'Write' stream 0x42d0e526 error. Code: 7 Message: 7 PERMISSION_DENIED:
+false for 'create' @ L2084, false for 'update' @ L2084
+✔ Firestore Rules deny direct reads and writes of private group data and identity/payment safeguards (934.536458ms)
+✔ closure stops ordinary new joins; only genuinely released slots accept replacements (132.291208ms)
+✔ customer order projection contains only the authorized reservation address, meal/options and notes (46.351083ms)
+✔ weekly customer details use immutable meal/option snapshots, with saved discount and date-specific addresses (34.1065ms)
+✔ closed customer results retain accepted delivery charges even with expired quotes and permanently closed participation (65.129ms)
+✔ real Auth Emulator OTP exchange yields a verified phone identity, rejecting a different audience (0.696917ms)
+✔ minimal create defaults, merchant QR reuse and actual verified-phone join use authoritative identity (371.211541ms)
+✔ non-phone and disabled Auth Emulator identities cannot bypass the verified-phone boundary (28.710917ms)
+✔ unchanged Lalamove adapter sends one actual multi-stop quotation payload; no booking transport exists in this check (221.938917ms)
+✔ receipt persists in Storage Emulator and remains Payment Review after a separate application process reloads it (347.199875ms)
+✔ Storage Rules deny unauthenticated and customer direct access; only authorized merchant can obtain receipt preview (77.767458ms)
+✔ merchant actual-funds confirmation is transactional and exposes a confirmed order/paid amount only to its owner (107.05675ms)
+✔ Pending shows estimates and no payment controls (14.181833ms)
+✔ Awaiting Payment shows exact final amount and existing merchant QR with Save/Upload (1.84875ms)
+✔ Payment Review protects evidence and contains no repeat-payment action (0.526083ms)
+✔ Recorded/Paid shows confirmed order and paid amount, never an outstanding payable (0.313417ms)
+✔ Create Group primary form stays compact; eligibility/capacity/deadline overrides are collapsed (4.269417ms)
+✔ all four sections appear visibly in order with one customer-friendly status and no expansion needed (24.094667ms)
+✔ weekly order shows all dates, purchased meals, thumbnails, options, exchanges and notes with only own addresses (5.643ms)
+✔ single-day order stays complete without displaying other weekly service dates (1.986458ms)
+✔ Awaiting Payment uses finalized per-date fees and the merchant QR, without technical quote warnings (3.207375ms)
+✔ Payment Under Review retains complete order and amount without requesting another payment (2.314875ms)
+✔ paid/permanently closed page shows the order reference and total paid with no invitation actions (3.215292ms)
+✔ open groups retain sharing; expired payment and closed participation never invite a late payment (4.888291ms)
+ℹ tests 40
+ℹ suites 0
+ℹ pass 40
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 18139.347083

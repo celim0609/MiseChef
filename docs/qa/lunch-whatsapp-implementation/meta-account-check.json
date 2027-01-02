@@ -1,0 +1,47 @@
+{
+  "checkedAtUtc": "2027-01-02T02:14:32.772978+00:00",
+  "access": "Meta Manager available; prior sign-in blocker resolved",
+  "businessId": "1317705891415791",
+  "messagingAccountId": "1729510025188977",
+  "messagingAccountName": "Test Messaging Account",
+  "sender": {
+    "type": "Meta Test Number",
+    "displayName": "Test Number",
+    "number": "+15556611494",
+    "phoneNumberId": "1571409862719585",
+    "phoneSettingsStatus": "Pending",
+    "messagesSent": 0,
+    "recipientsAdded": 0,
+    "recipientCapacity": 5
+  },
+  "authenticationTemplate": {
+    "name": "misechef_test_phone_otp",
+    "category": "Authentication",
+    "languageDisplay": "English",
+    "apiLanguageCode": "not yet inspected",
+    "deliveryMethod": "Copy Code",
+    "securityRecommendation": true,
+    "codeExpiryMinutes": 5,
+    "messageValidityMinutes": 5,
+    "status": "In review",
+    "messagesSent": 0,
+    "submittedUnderApproval": "isolated WhatsApp OTP implementation and testing"
+  },
+  "accountCurrency": "unverified",
+  "accountSpecificPricing": "unverified",
+  "confirmedFreeAuthenticationTestEntitlement": false,
+  "credentialReadOrExported": false,
+  "billingActivated": false,
+  "paidMessages": 0,
+  "realSmsAttempts": 0,
+  "liveBusinessNumberChanged": false,
+  "productionOrSharedBetaChanged": false,
+  "pending": [
+    "Template approval and exact API schema/language verification",
+    "Test sender Pending status/send eligibility",
+    "Confirmed zero-charge test entitlement/account pricing",
+    "Exact approved recipient; currently none added",
+    "Secure Secret Manager credential reference and least-privilege access",
+    "Actual handset delivery and sign-in test"
+  ]
+}

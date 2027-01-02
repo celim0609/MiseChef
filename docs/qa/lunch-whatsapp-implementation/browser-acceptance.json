@@ -1,0 +1,30 @@
+{
+  "deliveryMode": "simulated",
+  "externalMessages": 0,
+  "desktop": {
+    "existingUidRetained": "existing-customer",
+    "signIn": "passed",
+    "reloadWithoutOtp": "passed",
+    "resendCooldownVisible": true
+  },
+  "mobile": {
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "signIn": "passed",
+    "reloadWithoutOtp": "passed",
+    "layout": "passed",
+    "viewportReset": true
+  },
+  "metaActualDelivery": "blocked; Authentication template In review, zero-charge eligibility/credentials/recipient approval pending",
+  "sessionTokensInspectedOrExported": false,
+  "compatibleRecovery": {
+    "mode": "disabled",
+    "serverRestart": "passed",
+    "existingCustomerSession": "retained existing-customer",
+    "newUnauthenticatedStartHttpStatus": 412,
+    "externalMessages": 0,
+    "previewRestoredTo": "simulated"
+  }
+}

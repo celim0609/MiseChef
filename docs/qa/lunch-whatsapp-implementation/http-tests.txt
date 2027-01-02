@@ -1,0 +1,12 @@
+✔ origin and host checks reject cross-site/different-host requests before any OTP (11.002208ms)
+✔ context is created from HttpOnly cookies and socket; body and proxy identities are ignored (5.84925ms)
+✔ existing verified Firebase session avoids sends; invalid and revoked tokens fail closed (2.083ms)
+✔ JSON size and unexpected exceptions do not expose request bodies (1.421458ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 140.624291

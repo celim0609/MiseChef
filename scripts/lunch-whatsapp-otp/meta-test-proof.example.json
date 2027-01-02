@@ -1,0 +1,10 @@
+{
+  "mode": "meta-test-only",
+  "verifiedTestNumber": false,
+  "verifiedAt": null,
+  "phoneNumberId": null,
+  "messagingAccountId": null,
+  "template": {"category":"AUTHENTICATION","status":null,"name":null,"language":"en_US"},
+  "pricing": {"verifiedFreeTest":false,"maximumPaidAmount":0},
+  "recipients": []
+}

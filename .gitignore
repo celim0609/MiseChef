@@ -16,3 +16,4 @@ functions/.secret.local
 gha-creds-*.json
 
 .lunch-preview-data/
+scripts/lunch-whatsapp-otp/meta-test-proof.local.json

@@ -1,0 +1,29 @@
+✔ existing Firebase customer UID is retained; only a digest is stored; custom token has no forged phone/provider claims (468.110958ms)
+✔ concurrent request replay sends once and remains idempotent after application reconstruction (3775.200584ms)
+✔ OTP is browser-bound, expires server-side, and is rejected after a resend (412.080542ms)
+✔ single-use verification remains atomic under concurrent correct-code submissions (3378.367875ms)
+✔ guess limits survive resends and the phone lock cannot be bypassed by new request identifiers (485.060666ms)
+✔ unknown send outcome never auto-retries and a delivered code can still be verified once (366.672292ms)
+✔ global zero-paid-spend batch ceiling is durable across numbers, devices and restarts (395.621625ms)
+✔ normal persistent customers have no mandatory 30-day OTP; stopping sends preserves their sessions (375.103375ms)
+✔ disabled users, revocation, phone changes and forged session bindings are denied (370.725584ms)
+✔ a verified phone is not silently merged into a different signed-in UID (346.092583ms)
+✔ WhatsApp-only login cannot mint a merchant or staff identity (355.903459ms)
+[2027-01-02T02:07:22.658Z]  @firebase/firestore: Firestore (12.15.0): GrpcConnection RPC 'Write' stream 0x2fec99fb error. Code: 7 Message: 7 PERMISSION_DENIED:
+false for 'create' @ L2084, false for 'update' @ L2084
+[2027-01-02T02:07:22.665Z]  @firebase/firestore: Firestore (12.15.0): GrpcConnection RPC 'Write' stream 0x2fec99fc error. Code: 7 Message: 7 PERMISSION_DENIED:
+false for 'create' @ L2084, false for 'update' @ L2084
+[2027-01-02T02:07:22.672Z]  @firebase/firestore: Firestore (12.15.0): GrpcConnection RPC 'Write' stream 0x2fec99fd error. Code: 7 Message: 7 PERMISSION_DENIED:
+false for 'create' @ L2084, false for 'update' @ L2084
+[2027-01-02T02:07:22.678Z]  @firebase/firestore: Firestore (12.15.0): GrpcConnection RPC 'Write' stream 0x2fec99fe error. Code: 7 Message: 7 PERMISSION_DENIED:
+false for 'create' @ L2084, false for 'update' @ L2084
+✔ OTP private records remain inaccessible through direct client Firestore Rules (751.993458ms)
+✔ WhatsApp verified identity completes the unchanged reservation/manual receipt/payment lifecycle (524.228542ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 12395.347666

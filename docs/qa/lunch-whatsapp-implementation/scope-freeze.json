@@ -1,0 +1,48 @@
+{
+  "checkedAtUtc": "2027-01-02T02:10:23.085094+00:00",
+  "approvedCandidate": "d2bcb2134c9ee77c8c75ea1e14b71ee36b4d5de7",
+  "protectedPaths": {
+    "src": {
+      "unchanged": true,
+      "approvedGitObject": "3cb43b6f81ba20c0994695067c6698e9cd9d58e7"
+    },
+    "functions/lunchGroupDelivery.js": {
+      "unchanged": true,
+      "approvedGitObject": "3135b3e91ed33be521cd4d332cef91846de2e337"
+    },
+    "functions/lalamoveSandbox.js": {
+      "unchanged": true,
+      "approvedGitObject": "292ba23b266868a277d0b6391fab9f60ed4db68c"
+    },
+    "functions/index.js": {
+      "unchanged": true,
+      "approvedGitObject": "0074988e7640992a9c7b68cbfe5f44e424dff0a6"
+    },
+    "functions/entry.js": {
+      "unchanged": true,
+      "approvedGitObject": "8498fff317d6bb690d5d42889baf7d4a68d68216"
+    },
+    "firestore.rules": {
+      "unchanged": true,
+      "approvedGitObject": "abc03f063bcad4c2fd963f3427222420765b25d2"
+    },
+    "storage.rules": {
+      "unchanged": true,
+      "approvedGitObject": "aa8eb23e65e2df978ebd1bc528f76f3a17f26feb"
+    },
+    "firestore.indexes.json": {
+      "unchanged": true,
+      "approvedGitObject": "86ce5e51cf4450b64fc6f84e1dca827699dce140"
+    },
+    "firebase.json": {
+      "unchanged": true,
+      "approvedGitObject": "9b99cabc08bf778fcbd9a2caeeb253d517694c31"
+    },
+    ".github": {
+      "unchanged": true,
+      "approvedGitObject": "73845d945f967f8417e8ffc7a5f516368640a450"
+    }
+  },
+  "existingCodeChange": "functions/lunchGroupCall.js: trusted optional customerAuth and phone attestation resolver for reserve only",
+  "deploymentOrCloudRegistrationChanged": false
+}
